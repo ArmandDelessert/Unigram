@@ -72,7 +72,7 @@
                                 <Run Text="{CustomResource Rename}" />
                             </Hyperlink>
                         </TextBlock>
-                        <controls:HeaderedControl Footer="{CustomResource ClearOtherSessionsHelp}"
+                        <controls:HeaderedControl x:Name="CurrentHeader"
                                                   Padding="0">
                             <Button Click="{x:Bind ViewModel.TerminateCurrent}"
                                     Style="{StaticResource EmptyButtonStyle}">
@@ -80,10 +80,12 @@
                                                    Background="Transparent" />
                             </Button>
 
-                            <controls:SettingsButton Content="{CustomResource TerminateAllSessions}"
+                            <controls:SettingsButton x:Name="TerminateAll"
+                                                     Content="{CustomResource TerminateAllSessions}"
                                                      Click="{x:Bind ViewModel.TerminateOthers}"
                                                      Foreground="{ThemeResource DangerButtonForeground}"
-                                                     Glyph="&#xE98B;" />
+                                                     Glyph="&#xE98B;"
+                                                     Visibility="Collapsed" />
                         </controls:HeaderedControl>
                     </StackPanel>
                 </controls:SettingsPanel>
@@ -94,7 +96,9 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
             <ListView.Footer>
-                <controls:SettingsPanel IsFooter="True">
+                <controls:SettingsPanel x:Name="Footer"
+                                        IsFooter="True"
+                                        Visibility="Collapsed">
                     <controls:SettingsFooter Text="{CustomResource SessionsListInfo}" />
 
                     <controls:HeaderedControl Header="{CustomResource TerminateOldSessionHeader}">

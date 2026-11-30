@@ -31,9 +31,9 @@ namespace Telegram.ViewModels.Settings
             Items = new RangeObservableCollection<KeyedList<KeyedGroup, Session>>();
         }
 
-        protected override async Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
+        protected override Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
         {
-            await UpdateSessionsAsync();
+            return UpdateSessionsAsync();
         }
 
         private int _sessionTtl;
