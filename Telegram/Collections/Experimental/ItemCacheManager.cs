@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Windows.UI.Xaml;
@@ -43,11 +44,27 @@ namespace Telegram.Collections
 
         // List of ranges for items that are not present in the cache
         internal ItemIndexRangeList _requests;
+        private bool _requestsStale;
 
-        private ItemIndexRange[] _trackedRanges;
+        // The list's ranges sorted and merged, kept as indexes so that taking new ones allocates
+        // nothing. The list reports them on every frame it scrolls.
+        private int[] _trackedFirst = new int[4];
+        private int[] _trackedLast = new int[4];
+        private int[] _nextFirst = new int[4];
+        private int[] _nextLast = new int[4];
+        private int _trackedCount;
 
-        // list of ranges for items that are present in the cache
-        private ItemIndexRangeList _cachedResults;
+        private int _visibleFirst = -1;
+        private int _visibleLast = -1;
+
+        // A block on screen is fetched once the visible range has held still this long, and any
+        // other once all the ranges have. A list scrolling fast moves its visible range every
+        // frame, and the cache window then grows a row per layout pass: waiting on the window
+        // would hold back the screen, and not waiting would fetch the window in pieces.
+        private static readonly long SettleTicks = Stopwatch.Frequency * 20 / 1000;
+        private long _movedAt;
+        private long _changedAt;
+
         // Range of items that is currently being requested
         private ItemIndexRange _requestInProgress;
         // Used to be able to cancel outstanding requests
@@ -68,16 +85,11 @@ namespace Telegram.Collections
         {
             _cacheBlocks = new List<CacheEntryBlock>();
             _requests = new ItemIndexRangeList();
-            _cachedResults = new ItemIndexRangeList();
             _fetchDataCallback = callback;
             _maxBatchFetchSize = batchsize;
             //set up a timer that is used to delay fetching data so that we can catch up if the list is scrolling fast
             _timer = new DispatcherTimer();
-            _timer.Tick += (sender, args) =>
-            {
-                FetchData();
-            };
-            _timer.Interval = new TimeSpan(20 * 10000);
+            _timer.Tick += OnTimerTick;
 
 #if DEBUG
             _debugName = debugName;
@@ -94,6 +106,7 @@ namespace Telegram.Collections
             _stopped = true;
             _cancelTokenSource?.Cancel();
             _timer.Stop();
+            _timer.Tick -= OnTimerTick;
         }
 
         /// <summary>
@@ -110,7 +123,7 @@ namespace Telegram.Collections
                 {
                     if (index >= block.FirstIndex && index <= block.LastIndex)
                     {
-                        return block.Items[index - block.FirstIndex];
+                        return block[index - block.FirstIndex];
                     }
                 }
                 return default(T);
@@ -123,9 +136,7 @@ namespace Telegram.Collections
                     CacheEntryBlock block = _cacheBlocks[i];
                     if (index >= block.FirstIndex && index <= block.LastIndex)
                     {
-                        block.Items[index - block.FirstIndex] = value;
-                        //register that we have the result in the cache
-                        if (value != null) { _cachedResults.Add((uint)index, 1); }
+                        block[index - block.FirstIndex] = value;
                         return;
                     }
                     // We have moved past the block where the item is supposed to live
@@ -149,64 +160,132 @@ namespace Telegram.Collections
                 CacheEntryBlock block = _cacheBlocks[insertBeforeBlock - 1];
                 if (block.LastIndex == index - 1)
                 {
-                    T[] newItems = new T[block.Length + 1];
-                    Array.Copy(block.Items, newItems, (int)block.Length);
-                    newItems[block.Length] = value;
-                    _cacheBlocks[insertBeforeBlock - 1] = new CacheEntryBlock(block.FirstIndex, newItems);
+                    block.Append(value);
                     return;
                 }
             }
 
-            CacheEntryBlock newBlock = new(index, new T[] { value });
-            _cacheBlocks.Insert(insertBeforeBlock, newBlock);
+            _cacheBlocks.Insert(insertBeforeBlock, new CacheEntryBlock(index, value));
         }
 
         /// <summary>
-        /// Updates the desired item range of the cache, discarding items that are not needed, and figuring out which items need to be requested. It will then kick off a fetch if required.
+        /// Takes the list's ranges. What they need from the cache is worked out once they have held
+        /// still, so a list reporting new ones on every frame costs nothing here.
         /// </summary>
-        /// <param name="ranges">New set of ranges the cache should hold</param>
-        public void UpdateRanges(ItemIndexRange visibleRange, ItemIndexRange[] ranges)
+        public void UpdateRanges(ItemIndexRange visibleRange, IReadOnlyList<ItemIndexRange> ranges)
         {
-            //Normalize ranges to get a unique set of discontinuous ranges
-            ranges = NormalizeRanges(ranges);
+            var changed = SetTrackedRanges(ranges);
 
-            // Fail fast if the ranges haven't changed
-            if (!HasRangesChanged(ranges)) { return; }
+            var first = visibleRange.FirstIndex;
+            var last = visibleRange.LastIndex;
+            var now = Stopwatch.GetTimestamp();
 
-            //figure out what items need to be fetched because we don't have them in the cache
-            _requests = new ItemIndexRangeList(ranges);
-            _trackedRanges = ranges;
-
-            foreach (CacheEntryBlock cached in _cacheBlocks)
+            if (first != _visibleFirst || last != _visibleLast)
             {
-                _requests.Subtract(new ItemIndexRange(cached.FirstIndex, cached.Length));
+                _visibleFirst = first;
+                _visibleLast = last;
+                _movedAt = now;
             }
 
-            StartFetchData();
-
-#if TRACE_DATASOURCE
-            s = "└ Pending requests: ";
-            foreach (ItemIndexRange range in requests)
+            if (changed)
             {
-                s += range.FirstIndex + "->" + range.LastIndex + " ";
+                _requestsStale = true;
+                _changedAt = now;
+                StartFetchData(SettleTicks);
             }
-            Debug.WriteLine(s);
-#endif 
         }
 
-        // Compares the new ranges against the previous ones to see if they have changed
-        private bool HasRangesChanged(ItemIndexRange[] ranges)
+        // Sorts and merges the ranges into the spare buffers, and swaps them in if they differ.
+        private bool SetTrackedRanges(IReadOnlyList<ItemIndexRange> ranges)
         {
-            if (_trackedRanges?.Length != ranges.Length)
+            var count = ranges.Count;
+            if (count > _nextFirst.Length)
             {
-                return true;
+                _nextFirst = new int[count];
+                _nextLast = new int[count];
             }
 
-            for (int i = 0; i < ranges.Length; i++)
+            var sorted = 0;
+
+            for (int i = 0; i < count; i++)
             {
-                ItemIndexRange r = ranges[i];
-                ItemIndexRange block = _trackedRanges[i];
-                if (r.FirstIndex != block.FirstIndex || r.LastIndex != block.LastIndex)
+                var range = ranges[i];
+                var first = range.FirstIndex;
+                var last = range.LastIndex;
+
+                if (first > last)
+                {
+                    continue;
+                }
+
+                // The list reports a handful of ranges, mostly in order already.
+                var j = sorted++;
+                for (; j > 0 && _nextFirst[j - 1] > first; j--)
+                {
+                    _nextFirst[j] = _nextFirst[j - 1];
+                    _nextLast[j] = _nextLast[j - 1];
+                }
+
+                _nextFirst[j] = first;
+                _nextLast[j] = last;
+            }
+
+            var merged = 0;
+
+            for (int i = 0; i < sorted; i++)
+            {
+                if (merged > 0 && _nextFirst[i] <= _nextLast[merged - 1] + 1)
+                {
+                    _nextLast[merged - 1] = Math.Max(_nextLast[merged - 1], _nextLast[i]);
+                }
+                else
+                {
+                    _nextFirst[merged] = _nextFirst[i];
+                    _nextLast[merged] = _nextLast[i];
+                    merged++;
+                }
+            }
+
+            if (merged == _trackedCount)
+            {
+                var same = true;
+
+                for (int i = 0; i < merged && same; i++)
+                {
+                    same = _nextFirst[i] == _trackedFirst[i] && _nextLast[i] == _trackedLast[i];
+                }
+
+                if (same)
+                {
+                    return false;
+                }
+            }
+
+            var swapFirst = _trackedFirst;
+            var swapLast = _trackedLast;
+
+            _trackedFirst = _nextFirst;
+            _trackedLast = _nextLast;
+            _trackedCount = merged;
+
+            _nextFirst = swapFirst;
+            _nextLast = swapLast;
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the list holds the item at <paramref name="index"/>, or is about to.
+        /// </summary>
+        public bool IsTracked(int index)
+        {
+            for (int i = 0; i < _trackedCount; i++)
+            {
+                if (index < _trackedFirst[i])
+                {
+                    return false;
+                }
+
+                if (index <= _trackedLast[i])
                 {
                     return true;
                 }
@@ -215,70 +294,132 @@ namespace Telegram.Collections
             return false;
         }
 
+        // The tracked ranges, less what the cache holds.
+        private void UpdateRequests()
+        {
+            _requestsStale = false;
+            _requests.Clear();
+
+            if (_trackedCount == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _trackedCount; i++)
+            {
+                _requests.Add(new ItemIndexRange(_trackedFirst[i], (uint)(_trackedLast[i] - _trackedFirst[i] + 1)));
+            }
+
+            var low = _trackedFirst[0];
+            var high = _trackedLast[_trackedCount - 1];
+
+            foreach (CacheEntryBlock cached in _cacheBlocks)
+            {
+                if (cached.LastIndex >= low && cached.FirstIndex <= high)
+                {
+                    _requests.Subtract(new ItemIndexRange(cached.FirstIndex, (uint)cached.Count));
+                }
+            }
+        }
+
         /// <summary>
         /// An index no request spans: a block reaching past it is cut short there, and the rest
         /// stays pending for the next one. 0 when there is none.
         /// </summary>
         public int Seam { get; set; }
 
-        // Gets the first block of items that we don't have values for
-        public ItemIndexRange GetFirstRequestBlock(int maxsize = 50)
+        // The block on screen first, then the one nearest to it, so a list that jumps far fills in
+        // where it landed and outward from there.
+        private ItemIndexRange GetFirstRequestBlock(int maxsize = 50)
         {
-            if (_requests.Count > 0)
+            ItemIndexRange nearest = null;
+            var distance = int.MaxValue;
+            var before = false;
+
+            for (int i = 0; i < _requests.Count; i++)
             {
-                var range = _requests[0];
+                var range = _requests[i];
 
-                var length = Math.Min((int)range.Length, maxsize);
-                if (Seam > range.FirstIndex && Seam < range.FirstIndex + length)
+                if (range.LastIndex < _visibleFirst)
                 {
-                    length = Seam - range.FirstIndex;
+                    if (_visibleFirst - range.LastIndex < distance)
+                    {
+                        nearest = range;
+                        distance = _visibleFirst - range.LastIndex;
+                        before = true;
+                    }
+
+                    continue;
                 }
 
-                if (length < range.Length)
+                // The ranges are sorted, so none after this one is nearer.
+                if (range.FirstIndex <= _visibleLast || range.FirstIndex - _visibleLast < distance)
                 {
-                    range = new ItemIndexRange(range.FirstIndex, (uint)length);
+                    nearest = range;
+                    before = false;
                 }
 
-                return range;
+                break;
             }
-            return null;
+
+            if (nearest == null)
+            {
+                return null;
+            }
+
+            int start, end;
+
+            // Above the screen, the end nearest to it.
+            if (before)
+            {
+                end = nearest.LastIndex + 1;
+                start = Math.Max(nearest.FirstIndex, end - maxsize);
+
+                if (Seam > start && Seam < end)
+                {
+                    start = Seam;
+                }
+            }
+            else
+            {
+                start = Math.Max(nearest.FirstIndex, _visibleFirst);
+                end = Math.Min(nearest.LastIndex + 1, start + maxsize);
+
+                if (Seam > start && Seam < end)
+                {
+                    end = Seam;
+                }
+            }
+
+            if (start == nearest.FirstIndex && end == nearest.LastIndex + 1)
+            {
+                return nearest;
+            }
+
+            return new ItemIndexRange(start, (uint)(end - start));
         }
 
-        // Throttling function for fetching data. Forces a wait of 20ms before making the request.
-        // If another fetch is requested in that time, it will reset the timer, so we don't fetch data if the view is actively scrolling
-        public void StartFetchData()
+        // Never restarted: the tick checks how long the ranges have held still, and comes back for
+        // the rest of the wait.
+        private void StartFetchData(long delay)
         {
-            if (_stopped)
+            if (_stopped || _timer.IsEnabled)
             {
                 return;
             }
 
-            // Verify if an active request is still needed
-            if (_requestInProgress != null)
-            {
-                if (_requests.Intersects(_requestInProgress))
-                {
-                    return;
-                }
-                else
-                {
-                    //cancel the existing request
-#if TRACE_DATASOURCE
-                    Debug.WriteLine("> " + debugName + " Cancelling request: " + requestInProgress.FirstIndex + "->" + requestInProgress.LastIndex);
-#endif
-                    _cancelTokenSource.Cancel();
-                }
-            }
-
-            //Using a timer to delay fetching data by 20ms, if another range comes in that time, then the timer is reset.
-            _timer.Stop();
+            _timer.Interval = TimeSpan.FromTicks(delay * TimeSpan.TicksPerSecond / Stopwatch.Frequency);
             _timer.Start();
         }
 
         public delegate Task<ItemCacheRange<T>> fetchDataCallbackHandler(ItemIndexRange range, CancellationToken ct);
 
-        // Called by the timer to make a request for data
-        public async void FetchData()
+        private void OnTimerTick(object sender, object e)
+        {
+            FetchData();
+        }
+
+        private async void FetchData()
         {
             //Stop the timer so we don't get fired again unless data is requested
             _timer.Stop();
@@ -286,6 +427,11 @@ namespace Telegram.Collections
             if (_stopped)
             {
                 return;
+            }
+
+            if (_requestsStale)
+            {
+                UpdateRequests();
             }
 
             if (_requestInProgress != null)
@@ -306,6 +452,21 @@ namespace Telegram.Collections
             }
 
             ItemIndexRange nextRequest = GetFirstRequestBlock(_maxBatchFetchSize);
+
+            if (nextRequest != null)
+            {
+                // Also on the way back from the last request, which would otherwise chain through
+                // every block a scrolling list passes.
+                var onScreen = nextRequest.FirstIndex <= _visibleLast && nextRequest.LastIndex >= _visibleFirst;
+                var held = Stopwatch.GetTimestamp() - (onScreen ? _movedAt : _changedAt);
+
+                if (held < SettleTicks)
+                {
+                    StartFetchData(SettleTicks - held);
+                    return;
+                }
+            }
+
             if (nextRequest != null)
             {
                 _cancelTokenSource = new CancellationTokenSource();
@@ -351,10 +512,8 @@ namespace Telegram.Collections
                                 this[cacheIndex] = newItem;
 
                                 // Fire CacheChanged so that the datasource can fire its INCC event, and do other work based on the item having data
-                                if (CacheChanged != null)
-                                {
-                                    CacheChanged(this, new CacheChangedEventArgs<T>() { OldItem = oldItem, NewItem = newItem, ItemIndex = cacheIndex });
-                                }
+                                var handler = CacheChanged;
+                                handler?.Invoke(this, new CacheChangedEventArgs<T>() { OldItem = oldItem, NewItem = newItem, ItemIndex = cacheIndex });
                             }
                         }
 
@@ -377,44 +536,15 @@ namespace Telegram.Collections
                 catch (OperationCanceledException) { }
                 finally
                 {
-                    _requestInProgress = null;
-                    // Start another request if required
-                    FetchData();
-                }
-            }
-        }
-
-
-        /// <summary>
-        /// Merges a set of ranges to form a new set of non-contiguous ranges
-        /// </summary>
-        /// <param name="ranges">The list of ranges to merge</param>
-        /// <returns>A smaller set of merged ranges</returns>
-        private ItemIndexRange[] NormalizeRanges(ItemIndexRange[] ranges)
-        {
-            List<ItemIndexRange> results = new();
-            foreach (ItemIndexRange range in ranges)
-            {
-                bool handled = false;
-                for (int i = 0; i < results.Count; i++)
-                {
-                    ItemIndexRange existing = results[i];
-                    if (range.ContiguousOrOverlaps(existing))
+                    // A request cancelled for a newer one ends after that one has started, and
+                    // that one carries on when it is done.
+                    if (_requestInProgress == nextRequest)
                     {
-                        results[i] = existing.Combine(range);
-                        handled = true;
-                        break;
-                    }
-                    else if (range.FirstIndex < existing.FirstIndex)
-                    {
-                        results.Insert(i, range);
-                        handled = true;
-                        break;
+                        _requestInProgress = null;
+                        FetchData();
                     }
                 }
-                if (!handled) { results.Add(range); }
             }
-            return results.ToArray();
         }
 
 
@@ -435,9 +565,9 @@ namespace Telegram.Collections
         {
             foreach (CacheEntryBlock entry in _cacheBlocks)
             {
-                for (int i = 0; i < entry.Items.Length; i++)
+                for (int i = 0; i < entry.Count; i++)
                 {
-                    if (entry.Items[i] != null && predicate(entry.Items[i]))
+                    if (entry[i] != null && predicate(entry[i]))
                     {
                         return entry.FirstIndex + i;
                     }
@@ -452,29 +582,50 @@ namespace Telegram.Collections
         {
             foreach (CacheEntryBlock entry in _cacheBlocks)
             {
-                int index = Array.IndexOf<T>(entry.Items, value);
+                int index = entry.IndexOf(value);
                 if (index != -1) return index + entry.FirstIndex;
             }
             return -1;
         }
 
-        // Type for the cache blocks
+        // A run of consecutive items. A batch arrives one item at a time, so it grows by doubling.
         class CacheEntryBlock
         {
-            public T[] Items { get; }
+            private T[] _items;
+
+            public CacheEntryBlock(int firstIndex, T item)
+            {
+                _items = new T[4];
+                _items[0] = item;
+                FirstIndex = firstIndex;
+                Count = 1;
+            }
 
             public int FirstIndex { get; }
 
-            public int LastIndex { get; }
+            public int Count { get; private set; }
 
-            public uint Length { get; }
+            public int LastIndex => FirstIndex + Count - 1;
 
-            public CacheEntryBlock(int firstIndex, T[] items)
+            public T this[int index]
             {
-                Items = items;
-                FirstIndex = firstIndex;
-                LastIndex = firstIndex + items.Length - 1;
-                Length = (uint)items.Length;
+                get => _items[index];
+                set => _items[index] = value;
+            }
+
+            public void Append(T item)
+            {
+                if (Count == _items.Length)
+                {
+                    Array.Resize(ref _items, Count * 2);
+                }
+
+                _items[Count++] = item;
+            }
+
+            public int IndexOf(T item)
+            {
+                return Array.IndexOf(_items, item, 0, Count);
             }
         }
     }

@@ -93,6 +93,7 @@ namespace Telegram.Collections
         private int _count = 0;
 
         private ItemCacheManager<MessageWithOwner> _itemCache;
+        private bool _disposed;
 
         private readonly SemaphoreSlim _gettingPositions = new(1);
 
@@ -132,7 +133,7 @@ namespace Telegram.Collections
 
         public async void SetFilter(SearchMessagesFilter filter)
         {
-            if (_itemCache == null)
+            if (_disposed)
             {
                 return;
             }
@@ -142,8 +143,18 @@ namespace Telegram.Collections
             _filter = filter;
             await LoadPositionsAsync(false);
 
+            if (_disposed)
+            {
+                return;
+            }
+
+            // Another call may have made a cache of its own in the meantime.
+            StopItemCache();
+
             _itemCache = CreateItemCache();
-            CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+
+            var handler = CollectionChanged;
+            handler?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
         }
 
         /// <summary>
@@ -215,9 +226,10 @@ namespace Telegram.Collections
                 _gettingPositions.Release();
             }
 
-            if (raise)
+            if (raise && !_disposed)
             {
-                CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+                var handler = CollectionChanged;
+                handler?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
             }
         }
 
@@ -485,9 +497,12 @@ namespace Telegram.Collections
 
         #endregion
 
-        //Required for the IItemsRangeInfo interface
+        // The list never calls it: it keeps the last source of ranges it had even once its items
+        // come from elsewhere.
         public void Dispose()
         {
+            _disposed = true;
+
             if (_itemCache != null)
             {
                 StopItemCache();
@@ -508,9 +523,15 @@ namespace Telegram.Collections
             foreach (ItemIndexRange r in trackedItems) { s += string.Format(" {0}->{1}", r.FirstIndex, r.LastIndex); }
             Debug.WriteLine(s);
 #endif
-            // We know that the visible range is included in the broader range so don't need to hand it to the UpdateRanges call
-            // Update the cache of items based on the new set of ranges. It will callback for additional data if required
-            _itemCache?.UpdateRanges(visibleRange, trackedItems.ToArray());
+            // The list goes on reporting ranges here after its items come from elsewhere, as they
+            // do while searching, and those are the other source's indexes. It stops listening for
+            // changes when it lets go of this one.
+            if (CollectionChanged == null)
+            {
+                return;
+            }
+
+            _itemCache?.UpdateRanges(visibleRange, trackedItems);
         }
 
         // Callback from itemcache that it needs items to be retrieved
@@ -715,9 +736,11 @@ namespace Telegram.Collections
             {
                 SetFilter(_filter);
             }
-            else if (CollectionChanged != null)
+            else if (_itemCache.IsTracked(args.ItemIndex))
             {
-                CollectionChanged(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, args.OldItem, args.NewItem, args.ItemIndex));
+                // One the list has scrolled past stays in the cache, and is read when it comes back.
+                var handler = CollectionChanged;
+                handler?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, args.OldItem, args.NewItem, args.ItemIndex));
             }
         }
 
