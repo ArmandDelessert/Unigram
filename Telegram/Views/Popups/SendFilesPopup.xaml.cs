@@ -287,11 +287,6 @@ namespace Telegram.Views.Popups
 
         public long PaidMessageStarCount { get; private set; }
 
-        /// <summary>
-        /// Opens the editor on the first item once the popup is on screen.
-        /// </summary>
-        public bool EditOnOpen { get; set; }
-
         public SendFilesPopup(ComposeViewModel viewModel, StorageMediaSource source, Func<StorageMedia, bool> validating, bool media, ChatPermissions permissions, bool ttlAllowed, bool schedule, bool savedMessages, bool editing)
         {
             InitializeComponent();
@@ -375,8 +370,6 @@ namespace Telegram.Views.Popups
                 : Visibility.Visible;
 
             MoreButton.Margin = new Thickness(0, -62, editing ? 40 : 80, 0);
-
-            Opened += OnOpened;
 
             UpdateView();
             UpdatePanel();
@@ -1467,16 +1460,6 @@ namespace Telegram.Views.Popups
         private void Album_ItemClick(object sender, StorageMedia args)
         {
             Edit(args, sender as UIElement);
-        }
-
-        private void OnOpened(ModalPopup sender, ModalPopupOpenedEventArgs args)
-        {
-            Opened -= OnOpened;
-
-            if (EditOnOpen && Items.Count > 0)
-            {
-                Edit(Items[0], null);
-            }
         }
 
         private async void Edit(StorageMedia media, UIElement source)

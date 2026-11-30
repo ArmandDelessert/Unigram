@@ -247,13 +247,35 @@ namespace Telegram.ViewModels
             }
 
             var storage = await CreateRemoteMediaAsync(animation.AnimationValue, true);
-            if (storage != null)
+            if (storage == null)
             {
-                SendFilesAsync(StorageMediaSource.FromMedia(new[] { storage }), null, true, composer, edit);
+                return;
             }
+
+            if (edit)
+            {
+                var confirmed = await EditBeforeSendingAsync(storage);
+                if (!confirmed)
+                {
+                    return;
+                }
+            }
+
+            SendFilesAsync(StorageMediaSource.FromMedia(new[] { storage }), null, true, composer);
         }
 
         #endregion
+
+        /// <summary>
+        /// Opens the editor on its own, ahead of the send popup: closing it drops the send too.
+        /// </summary>
+        protected async Task<bool> EditBeforeSendingAsync(StorageMedia storage)
+        {
+            var popup = new EditMediaPopup(XamlRoot, ClientService, storage);
+
+            var confirm = await popup.ShowAsync();
+            return confirm == ModalPopupResult.Primary;
+        }
 
         /// <summary>
         /// Downloads a file already on Telegram and types it for the send popup, remembering where
@@ -590,8 +612,7 @@ namespace Telegram.ViewModels
         }
 
         /// <param name="composer">What to send with in place of the composer, read by the caller before its first await.</param>
-        /// <param name="edit">Whether the editor opens on the first item along with the popup.</param>
-        protected async void SendFilesAsync(StorageMediaSource source, FormattedText caption, bool media, ComposerSnapshot composer = null, bool edit = false)
+        protected async void SendFilesAsync(StorageMediaSource source, FormattedText caption, bool media, ComposerSnapshot composer = null)
         {
             if (Chat is not Chat chat)
             {
@@ -664,7 +685,6 @@ namespace Telegram.ViewModels
 
             var popup = new SendFilesPopup(this, source, Validating, media, permissions, chat.Type is ChatTypePrivate && !self, CanSchedule, self, false);
             popup.Caption = caption;
-            popup.EditOnOpen = edit;
 
             if (ClientService.TryGetSupergroupFull(chat, out SupergroupFullInfo fullInfo))
             {

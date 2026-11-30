@@ -327,13 +327,19 @@ namespace Telegram.ViewModels
                 return;
             }
 
+            var confirmed = await EditBeforeSendingAsync(storage);
+            if (!confirmed || message.ChatId != _chat?.Id)
+            {
+                return;
+            }
+
             // Not the composer's: its reply and draft are left for the user to send on their own.
             var composer = new ComposerSnapshot
             {
                 ReplyTo = new InputMessageReplyToMessage(message.Id, null, 0, string.Empty)
             };
 
-            SendFilesAsync(StorageMediaSource.FromMedia(new[] { storage }), string.Empty.AsFormattedText(), true, composer, true);
+            SendFilesAsync(StorageMediaSource.FromMedia(new[] { storage }), string.Empty.AsFormattedText(), true, composer);
         }
 
         public async void EditCurrent()
