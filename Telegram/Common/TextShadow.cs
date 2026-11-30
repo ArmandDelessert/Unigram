@@ -34,8 +34,6 @@ namespace Telegram.Common
     /// </remarks>
     public sealed partial class TextShadow
     {
-        private static readonly Dictionary<string, bool> _installed = new();
-
         private readonly SpriteVisual _visual;
         private readonly OutlineMask _mask;
         private readonly CompositionPathGeometry _geometry;
@@ -227,31 +225,13 @@ namespace Telegram.Common
             {
                 var family = entry.Trim();
 
-                if (family.IndexOf('#') >= 0 || IsInstalled(family))
+                if (family.IndexOf('#') >= 0 || CanvasFonts.IsInstalled(family))
                 {
                     return family;
                 }
             }
 
             return families[0].Trim();
-        }
-
-        private static bool IsInstalled(string family)
-        {
-            lock (_installed)
-            {
-                if (_installed.TryGetValue(family, out bool installed))
-                {
-                    return installed;
-                }
-
-                using var matching = CanvasFontSet.GetSystemFontSet().GetMatchingFonts(family, FontWeights.Normal, FontStretch.Normal, FontStyle.Normal);
-
-                installed = matching.Fonts.Count > 0;
-                _installed[family] = installed;
-
-                return installed;
-            }
         }
     }
 }

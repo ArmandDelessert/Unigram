@@ -52,6 +52,14 @@ namespace Telegram.Common
             }
         }
 
+        /// <summary>
+        /// Whether a family is installed on the system, by any of its localized names.
+        /// </summary>
+        public static bool IsInstalled(string family)
+        {
+            return !string.IsNullOrEmpty(family) && NativeUtils.IsFontFamilyInstalled(family);
+        }
+
         private static bool IsPackaged(string family)
         {
             return family != null && family.IndexOf('#') >= 0;

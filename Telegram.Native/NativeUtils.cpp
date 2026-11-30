@@ -1537,6 +1537,7 @@ namespace winrt::Telegram::Native::implementation
     struct CanvasFonts
     {
         winrt::com_ptr<IDWriteFactory> Factory;
+        winrt::com_ptr<IDWriteFontCollection> System;
         std::unique_ptr<FontChains> Chains;
     };
 
@@ -1549,10 +1550,9 @@ namespace winrt::Telegram::Native::implementation
                 CanvasFonts result;
                 winrt::check_hresult(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<::IUnknown**>(result.Factory.put())));
 
-                winrt::com_ptr<IDWriteFontCollection> system;
-                winrt::check_hresult(result.Factory->GetSystemFontCollection(system.put()));
+                winrt::check_hresult(result.Factory->GetSystemFontCollection(result.System.put()));
 
-                result.Chains = std::make_unique<FontChains>(result.Factory, system, std::wstring(AppModel::InstalledPath()), std::wstring());
+                result.Chains = std::make_unique<FontChains>(result.Factory, result.System, std::wstring(AppModel::InstalledPath()), std::wstring());
                 return result;
             }();
 
@@ -1594,6 +1594,14 @@ namespace winrt::Telegram::Native::implementation
         DWRITE_TEXT_RANGE range{ static_cast<UINT32>(characterIndex), static_cast<UINT32>(characterCount) };
         winrt::check_hresult(layout->SetFontCollection(resolved->Collection.get(), range));
         winrt::check_hresult(layout->SetFontFamilyName(resolved->Family.c_str(), range));
+    }
+
+    bool NativeUtils::IsFontFamilyInstalled(hstring const& fontFamily)
+    {
+        UINT32 index;
+        BOOL exists = FALSE;
+
+        return SUCCEEDED(GetCanvasFonts().System->FindFamilyName(fontFamily.c_str(), &index, &exists)) && exists;
     }
 
 } // namespace winrt::Telegram::Native::implementation

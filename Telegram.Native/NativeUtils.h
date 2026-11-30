@@ -57,6 +57,7 @@ namespace winrt::Telegram::Native::implementation
 
         static winrt::Windows::Foundation::IInspectable CreateCanvasTextFormat(hstring const& fontFamily);
         static void SetCanvasFontFamily(winrt::Windows::Foundation::IInspectable const& textLayout, int32_t characterIndex, int32_t characterCount, hstring const& fontFamily);
+        static bool IsFontFamilyInstalled(hstring const& fontFamily);
 
         static hstring GetCurrentCulture();
         static hstring GetKeyboardCulture();

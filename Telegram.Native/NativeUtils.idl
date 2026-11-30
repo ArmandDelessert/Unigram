@@ -84,6 +84,11 @@ namespace Telegram.Native
         // CanvasTextLayout.SetFontFamily, by the same rules.
         static void SetCanvasFontFamily(Object textLayout, Int32 characterIndex, Int32 characterCount, String fontFamily);
 
+        // Looked up in the system font collection, which matches a family's name in any language.
+        // Never through CanvasFontSet.GetSystemFontSet: DirectWrite builds that set in process on
+        // every call, and has crashed doing it.
+        static Boolean IsFontFamilyInstalled(String fontFamily);
+
         static String GetCurrentCulture();
         static String GetKeyboardCulture();
 
