@@ -8,6 +8,7 @@
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
 using System.Numerics;
+using Telegram.Common;
 using Telegram.Navigation;
 using Windows.UI;
 using Windows.UI.Composition;
@@ -84,13 +85,10 @@ namespace Telegram.Controls
             //
             // Rooted with using: Win2D's UWP projection has no GC.KeepAlive, so a geometry whose
             // only reference is a temporary can be finalized while CombineWith is still running.
-            using var format = new CanvasTextFormat
-            {
-                FontFamily = AppPaths.GetCanvasFontFamily(ContentPresenter.FontFamily.Source),
-                FontSize = (float)ContentPresenter.FontSize,
-                HorizontalAlignment = CanvasHorizontalAlignment.Center,
-                VerticalAlignment = CanvasVerticalAlignment.Center
-            };
+            using var format = CanvasFonts.CreateTextFormat(ContentPresenter.FontFamily.Source);
+            format.FontSize = (float)ContentPresenter.FontSize;
+            format.HorizontalAlignment = CanvasHorizontalAlignment.Center;
+            format.VerticalAlignment = CanvasVerticalAlignment.Center;
 
             using var layout = new CanvasTextLayout(device, text, format, size.X, size.Y);
             using var glyph = CanvasGeometry.CreateText(layout);

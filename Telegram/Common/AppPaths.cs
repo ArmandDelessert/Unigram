@@ -83,24 +83,6 @@ namespace Telegram
                 : new Uri(Path.Combine(LocalPath, relativePath));
         }
 
-        private static string _installedUri;
-
-        /// <summary>
-        /// A XAML font family in the form Win2D can load. Win2D opens an <c>ms-appx:</c> font with
-        /// GetFileFromApplicationUriAsync, which fails E_INVALIDARG without package identity. The
-        /// Windows App SDK build takes a <c>file:</c> URI to the same file instead.
-        /// </summary>
-        public static string GetCanvasFontFamily(string source)
-        {
-            if (_packaged || source == null || !source.Contains("ms-appx:///", StringComparison.OrdinalIgnoreCase))
-            {
-                return source;
-            }
-
-            _installedUri ??= new Uri(InstalledPath + "\\").AbsoluteUri;
-            return source.Replace("ms-appx:///", _installedUri, StringComparison.OrdinalIgnoreCase);
-        }
-
         // A debug build keeps a profile of its own, so that it can run beside the installed app:
         // two processes cannot share the TDLib databases. AppModelPaths.h switches on _DEBUG to the
         // same name, which holds as long as the natives are built in the app's configuration.
@@ -128,8 +110,6 @@ namespace Telegram
         public static string TemporaryPath => ApplicationData.Current.TemporaryFolder.Path;
 
         public static string LocalCachePath => ApplicationData.Current.LocalCacheFolder.Path;
-
-        public static string GetCanvasFontFamily(string source) => source;
 
         public static FolderItem LocalFolder => ApplicationData.Current.LocalFolder;
 

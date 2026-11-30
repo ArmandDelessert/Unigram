@@ -91,12 +91,9 @@ namespace Telegram.Common
 
             var compositor = BootStrapper.Current.Compositor;
 
-            using var format = new CanvasTextFormat
-            {
-                FontFamily = AppPaths.GetCanvasFontFamily(key.Family),
-                FontSize = key.Size,
-                WordWrapping = CanvasWordWrapping.NoWrap
-            };
+            using var format = CanvasFonts.CreateTextFormat(key.Family);
+            format.FontSize = key.Size;
+            format.WordWrapping = CanvasWordWrapping.NoWrap;
 
             // Rooted with using: Win2D's UWP projection has no GC.KeepAlive, so a geometry whose
             // only reference is a temporary can be finalized while CompositionPath is reading it.

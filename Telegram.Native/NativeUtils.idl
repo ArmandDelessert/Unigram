@@ -75,6 +75,15 @@ namespace Telegram.Native
         static TextDirectionality GetDirectionality(String value, Int32 offset, Int32 length);
         //static Int32 GetDirectionality(char16 value);
 
+        // A Microsoft.Graphics.Canvas.Text.CanvasTextFormat for a XAML font family, its fonts
+        // loaded from their files: given a URI, Win2D waits on StorageFile on the calling thread,
+        // and unpackaged that call pumps messages, which XAML fail-fasts on inside layout. Null
+        // when no family in the chain exists. FontFamily must not be set on it afterwards.
+        static Object CreateCanvasTextFormat(String fontFamily);
+
+        // CanvasTextLayout.SetFontFamily, by the same rules.
+        static void SetCanvasFontFamily(Object textLayout, Int32 characterIndex, Int32 characterCount, String fontFamily);
+
         static String GetCurrentCulture();
         static String GetKeyboardCulture();
 

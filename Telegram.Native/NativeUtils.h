@@ -55,6 +55,9 @@ namespace winrt::Telegram::Native::implementation
         static winrt::Telegram::Native::TextDirectionality GetDirectionality(hstring const& value, int32_t offset, int32_t length);
         //static int32_t GetDirectionality(char16 value);
 
+        static winrt::Windows::Foundation::IInspectable CreateCanvasTextFormat(hstring const& fontFamily);
+        static void SetCanvasFontFamily(winrt::Windows::Foundation::IInspectable const& textLayout, int32_t characterIndex, int32_t characterCount, hstring const& fontFamily);
+
         static hstring GetCurrentCulture();
         static hstring GetKeyboardCulture();
 

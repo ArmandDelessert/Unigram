@@ -626,17 +626,19 @@ namespace Telegram.Controls
 
         private CanvasTextFormat GetFormat()
         {
-            return _format ??= new CanvasTextFormat
+            if (_format == null)
             {
-                FontFamily = AppPaths.GetCanvasFontFamily(FontFamily?.Source) ?? string.Empty,
-                FontSize = (float)FontSize,
-                FontWeight = FontWeight,
-                FontStyle = FontStyle,
-                FontStretch = FontStretch,
-                WordWrapping = CanvasWordWrapping.NoWrap,
-                HorizontalAlignment = CanvasHorizontalAlignment.Left,
-                VerticalAlignment = CanvasVerticalAlignment.Top
-            };
+                _format = CanvasFonts.CreateTextFormat(FontFamily?.Source);
+                _format.FontSize = (float)FontSize;
+                _format.FontWeight = FontWeight;
+                _format.FontStyle = FontStyle;
+                _format.FontStretch = FontStretch;
+                _format.WordWrapping = CanvasWordWrapping.NoWrap;
+                _format.HorizontalAlignment = CanvasHorizontalAlignment.Left;
+                _format.VerticalAlignment = CanvasVerticalAlignment.Top;
+            }
+
+            return _format;
         }
 
         private void OnFontChanged(DependencyObject sender, DependencyProperty dp)

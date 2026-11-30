@@ -9,9 +9,11 @@
 #include "InternalsRT/CoreWindowHelpers.h"
 
 #include "FatalError.h"
+#include "AppModelPaths.h"
+#include "DirectTextLayout.h"
+#include "RichMathSurface.h" // Completes the type DirectTextLayout.h holds a com_ptr to.
 
 #ifdef WINUI3
-#include "AppModelPaths.h"
 #include <psapi.h>
 #endif
 
@@ -1483,6 +1485,115 @@ namespace winrt::Telegram::Native::implementation
         hstring result = winrt::to_hstring(std::string(buffer, byteLength - 1));
         delete[] buffer;
         return result;
+    }
+
+    // Win2D's interop interfaces, declared here because nothing in this project references Win2D.
+    // Their IIDs and layouts are the same in its UWP and Windows App SDK builds.
+    struct __declspec(uuid("695C440D-04B3-4EDD-BFD9-63E51E9F7202")) ICanvasFactoryNative : ::IInspectable
+    {
+        virtual HRESULT STDMETHODCALLTYPE GetOrCreate(::IUnknown* device, ::IUnknown* resource, float dpi, ::IInspectable** wrapper) = 0;
+    };
+
+    struct __declspec(uuid("5F10688D-EA55-4D55-A3B0-4DDB55C0C20A")) ICanvasResourceWrapperNative : ::IUnknown
+    {
+        virtual HRESULT STDMETHODCALLTYPE GetNativeResource(::IUnknown* device, float dpi, REFIID iid, void** resource) = 0;
+    };
+
+    // Straight from Win2D's .dll: unpackaged, nothing registers its classes for
+    // RoGetActivationFactory. It sits in the installed folder in every flavour.
+    static winrt::com_ptr<ICanvasFactoryNative> const& GetCanvasFactory()
+    {
+        static winrt::com_ptr<ICanvasFactoryNative> const factory = []
+            {
+                HMODULE module = GetModuleHandle2(L"Microsoft.Graphics.Canvas.dll");
+                if (module == nullptr)
+                {
+                    auto path = std::wstring(AppModel::InstalledPath()) + L"\\Microsoft.Graphics.Canvas.dll";
+                    module = LoadLibraryEx2(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+                }
+
+                if (module == nullptr)
+                {
+                    winrt::throw_last_error();
+                }
+
+                auto entry = reinterpret_cast<HRESULT(WINAPI*)(HSTRING, void**)>(GetProcAddress(module, "DllGetActivationFactory"));
+                if (entry == nullptr)
+                {
+                    winrt::throw_last_error();
+                }
+
+                // The device's factory is the one that implements it.
+                hstring const name{ L"Microsoft.Graphics.Canvas.CanvasDevice" };
+                winrt::com_ptr<::IInspectable> activation;
+                winrt::check_hresult(entry(static_cast<HSTRING>(winrt::get_abi(name)), activation.put_void()));
+
+                return activation.as<ICanvasFactoryNative>();
+            }();
+
+        return factory;
+    }
+
+    struct CanvasFonts
+    {
+        winrt::com_ptr<IDWriteFactory> Factory;
+        std::unique_ptr<FontChains> Chains;
+    };
+
+    // One for the process: a Win2D text format belongs to no device. Without a monospace family,
+    // which only feeds the fallback, and that a Win2D format has no way to carry.
+    static CanvasFonts const& GetCanvasFonts()
+    {
+        static CanvasFonts const fonts = []
+            {
+                CanvasFonts result;
+                winrt::check_hresult(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<::IUnknown**>(result.Factory.put())));
+
+                winrt::com_ptr<IDWriteFontCollection> system;
+                winrt::check_hresult(result.Factory->GetSystemFontCollection(system.put()));
+
+                result.Chains = std::make_unique<FontChains>(result.Factory, system, std::wstring(AppModel::InstalledPath()), std::wstring());
+                return result;
+            }();
+
+        return fonts;
+    }
+
+    winrt::Windows::Foundation::IInspectable NativeUtils::CreateCanvasTextFormat(hstring const& fontFamily)
+    {
+        auto const& fonts = GetCanvasFonts();
+
+        auto resolved = fonts.Chains->Resolve(fontFamily);
+        if (resolved == nullptr)
+        {
+            return nullptr;
+        }
+
+        // Size 20 and no locale are Win2D's own defaults. A wrapped format keeps its collection
+        // through every property set afterwards except FontFamily, which drops it.
+        winrt::com_ptr<IDWriteTextFormat> format;
+        winrt::check_hresult(fonts.Factory->CreateTextFormat(resolved->Family.c_str(), resolved->Collection.get(), DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 20.0f, L"", format.put()));
+
+        winrt::Windows::Foundation::IInspectable wrapper;
+        winrt::check_hresult(GetCanvasFactory()->GetOrCreate(nullptr, format.get(), 0, reinterpret_cast<::IInspectable**>(winrt::put_abi(wrapper))));
+
+        return wrapper;
+    }
+
+    void NativeUtils::SetCanvasFontFamily(winrt::Windows::Foundation::IInspectable const& textLayout, int32_t characterIndex, int32_t characterCount, hstring const& fontFamily)
+    {
+        auto resolved = GetCanvasFonts().Chains->Resolve(fontFamily);
+        if (resolved == nullptr)
+        {
+            return;
+        }
+
+        winrt::com_ptr<IDWriteTextLayout> layout;
+        winrt::check_hresult(textLayout.as<ICanvasResourceWrapperNative>()->GetNativeResource(nullptr, 0, __uuidof(IDWriteTextLayout), layout.put_void()));
+
+        DWRITE_TEXT_RANGE range{ static_cast<UINT32>(characterIndex), static_cast<UINT32>(characterCount) };
+        winrt::check_hresult(layout->SetFontCollection(resolved->Collection.get(), range));
+        winrt::check_hresult(layout->SetFontFamilyName(resolved->Family.c_str(), range));
     }
 
 } // namespace winrt::Telegram::Native::implementation
