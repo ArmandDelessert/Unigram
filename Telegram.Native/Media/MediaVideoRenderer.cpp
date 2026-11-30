@@ -320,45 +320,68 @@ namespace winrt::Telegram::Native::Media::implementation
 
     bool MediaVideoRenderer::Render(uint64_t session, AVFrame const* frame, MediaVideoFormat const& format)
     {
-        std::lock_guard<std::mutex> lock(m_lock);
+        bool drawn = false;
+        bool presented = false;
 
-        if (session != m_session || m_lost || !m_swapChain || m_frame == nullptr)
         {
-            return false;
+            std::lock_guard<std::mutex> lock(m_lock);
+
+            if (session != m_session || m_lost || !m_swapChain || m_frame == nullptr)
+            {
+                return false;
+            }
+
+            // Decoded before the device was replaced, and dropped by the seek that follows. Drawn, it
+            // would fail, and the failure be taken for the processor's.
+            if (frame->format == AV_PIX_FMT_D3D11 && !IsOnDevice(frame, m_device.get()))
+            {
+                return false;
+            }
+
+            av_frame_unref(m_frame);
+
+            if (av_frame_ref(m_frame, frame) < 0)
+            {
+                return false;
+            }
+
+            m_format = format;
+
+            drawn = Draw(true, presented);
         }
 
-        // Decoded before the device was replaced, and dropped by the seek that follows. Drawn, it
-        // would fail, and the failure be taken for the processor's.
-        if (frame->format == AV_PIX_FMT_D3D11 && !IsOnDevice(frame, m_device.get()))
+        // Outside the lock: the swap chain takes its panel lock, which is held around the size
+        // handler that takes this one.
+        if (presented)
         {
-            return false;
+            Owner(m_owner)->Presented();
         }
 
-        av_frame_unref(m_frame);
-
-        if (av_frame_ref(m_frame, frame) < 0)
-        {
-            return false;
-        }
-
-        m_format = format;
-
-        return Draw(true);
+        return drawn;
     }
 
     void MediaVideoRenderer::Refresh(uint64_t session)
     {
-        std::lock_guard<std::mutex> lock(m_lock);
+        bool presented = false;
 
-        if (session != m_session || m_lost || !m_resized || !m_swapChain || m_frame == nullptr || m_frame->data[0] == nullptr)
         {
-            return;
+            std::lock_guard<std::mutex> lock(m_lock);
+
+            if (session != m_session || m_lost || !m_resized || !m_swapChain || m_frame == nullptr || m_frame->data[0] == nullptr)
+            {
+                return;
+            }
+
+            Draw(false, presented);
         }
 
-        Draw(false);
+        if (presented)
+        {
+            Owner(m_owner)->Presented();
+        }
     }
 
-    bool MediaVideoRenderer::Draw(bool upload)
+    bool MediaVideoRenderer::Draw(bool upload, bool& presented)
     {
         bool drawn = false;
 
@@ -414,7 +437,7 @@ namespace winrt::Telegram::Native::Media::implementation
 
         if (drawn)
         {
-            Present();
+            presented = Present();
         }
 
         return drawn;
@@ -505,7 +528,7 @@ namespace winrt::Telegram::Native::Media::implementation
         }
     }
 
-    void MediaVideoRenderer::Present()
+    bool MediaVideoRenderer::Present()
     {
         // A Present that blocks for the vblank holds the D3D runtime lock while it does, leaving the
         // hardware decoders a few calls per refresh, so the screen would set how fast video decodes.
@@ -521,6 +544,8 @@ namespace winrt::Telegram::Native::Media::implementation
         {
             DeviceLost(L"presenting", result);
         }
+
+        return SUCCEEDED(result);
     }
 
     void MediaVideoRenderer::CheckDevice()

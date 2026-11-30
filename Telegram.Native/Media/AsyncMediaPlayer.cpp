@@ -226,6 +226,7 @@ namespace winrt::Telegram::Native::Media::implementation
         if (stream)
         {
             m_engine->Open(std::make_shared<EngineSource>(stream), position);
+            ClearVideo();
         }
     }
 
@@ -245,6 +246,17 @@ namespace winrt::Telegram::Native::Media::implementation
         }
 
         m_engine->Open(std::move(items), std::clamp(rendition, 0, static_cast<int32_t>(renditions.Size()) - 1), automatic, position);
+        ClearVideo();
+    }
+
+    void AsyncMediaPlayer::ClearVideo()
+    {
+        // After Open, which has already moved the renderer to the new session, so nothing of the
+        // last video is drawn after this. The panel gets the swap chain back with the new first frame.
+        if (m_context)
+        {
+            m_context.Clear();
+        }
     }
 
     int32_t AsyncMediaPlayer::Rendition()

@@ -39,6 +39,7 @@ namespace winrt::Telegram::Native::Media::implementation
 
         bool IsLoaded() const noexcept { return m_loaded; }
 
+        // Takes the swap chain off the panel until the renderer presents again.
         void Clear();
 
         bool Create(bool subscribe = false);
@@ -68,6 +69,10 @@ namespace winrt::Telegram::Native::Media::implementation
         // Called on the panel's thread whenever the target size changes, so a paused renderer
         // can draw its frame again at the new size.
         void SizeChanged(std::function<void()> handler);
+
+        // Called by the renderer after each frame it presents, on its own thread and outside its
+        // lock. The first one since the swap chain was made or cleared hands it to the panel.
+        void Presented();
 
         // Builds a new device and swap chain once the old device is lost. They are created on the
         // calling thread, which may be any; swapping them in and handing them to the panel happens
@@ -104,13 +109,23 @@ namespace winrt::Telegram::Native::Media::implementation
         static bool CreateResources(Resources& resources);
         void Assign(Resources& resources);
 
-        // Hands the swap chain to the panel. On the panel's thread, under m_panelLock.
+        // Gives the panel the swap chain once a frame has been presented on it, and takes it away
+        // until then. On the panel's thread, under m_panelLock.
+        void BindLocked();
+
+        // BindLocked, then the scale and size of the swap chain. On the panel's thread, under
+        // m_panelLock.
         void ShowLocked();
+
+        // Runs BindLocked on the panel's thread.
+        void UpdateBinding();
 
         void OnAttach(SwapChainPanel const& oldPanel, SwapChainPanel const& newPanel,
             bool subscribe);
 
-        void OnDetach(SwapChainPanel const& oldPanel, winrt::event_token& scaleToken, winrt::event_token& sizeToken);
+        // Static because it may run after this is gone: OnAttach queues it for a panel on another
+        // thread.
+        static void OnDetach(SwapChainPanel const& oldPanel, winrt::event_token& scaleToken, winrt::event_token& sizeToken);
 
         void UpdateSize(int width, int height);
         void GetScale(float& scaleX, float& scaleY) const;
@@ -140,6 +155,14 @@ namespace winrt::Telegram::Native::Media::implementation
 
         // Set by Close, so that a recovery still in flight does not bring a closed swap chain back.
         std::atomic<bool> m_closed{ false };
+
+        // Whether the swap chain has had a frame since it was made or cleared. Until it has, the
+        // panel is not given it: on WinUI a bound swap chain cuts a hole through everything the
+        // panel covers, including the thumbnail shown until playback starts.
+        std::atomic<bool> m_presented{ false };
+
+        // What the panel was last given, so that SetSwapChain is called only on a change.
+        winrt::com_ptr<IDXGISwapChain1> m_bound;
 
         std::atomic<int32_t> m_targetWidth{ 0 };
         std::atomic<int32_t> m_targetHeight{ 0 };

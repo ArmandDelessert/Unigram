@@ -8,47 +8,21 @@
 #include <cmath>
 #include <format>
 #include <stdexcept>
+#include <utility>
 
 namespace winrt::Telegram::Native::Media::implementation
 {
     namespace
     {
-        // Held whenever this class touches the device context or swap chain that the renderer and
-        // the hardware decoders also drive from their own threads. A null mutex means Create()
-        // never got one, and then nothing locks, rather than everything deadlocking.
-        struct ContextLock
+        bool HasThreadAccess(UIElement const& element)
         {
-            explicit ContextLock(HANDLE mutex) noexcept
-                : m_mutex(mutex)
-            {
-                // WAIT_ABANDONED still hands the mutex over; only a failed wait leaves it unowned.
-                if (m_mutex != nullptr && WaitForSingleObjectEx(m_mutex, INFINITE, FALSE) == WAIT_FAILED)
-                {
-                    m_mutex = nullptr;
-                    m_failed = true;
-                }
-            }
-
-            ~ContextLock() noexcept
-            {
-                if (m_mutex != nullptr)
-                {
-                    ReleaseMutex(m_mutex);
-                }
-            }
-
-            ContextLock(const ContextLock&) = delete;
-            ContextLock& operator=(const ContextLock&) = delete;
-
-            bool Failed() const noexcept
-            {
-                return m_failed;
-            }
-
-        private:
-            HANDLE m_mutex;
-            bool m_failed = false;
-        };
+#ifdef WINUI3
+            // UIElement.Dispatcher still compiles here and is null at runtime.
+            return element.DispatcherQueue().HasThreadAccess();
+#else
+            return element.Dispatcher().HasThreadAccess();
+#endif
+        }
     }
 
     AsyncMediaPlayerSwapChain::AsyncMediaPlayerSwapChain(bool create)
@@ -77,35 +51,10 @@ namespace winrt::Telegram::Native::Media::implementation
 
     void AsyncMediaPlayerSwapChain::Clear()
     {
-        if (!m_swapChain)
-        {
-            return;
-        }
-
-        try
-        {
-            ContextLock lock(m_contextMutex);
-
-            if (lock.Failed())
-            {
-                return;
-            }
-
-            winrt::com_ptr<ID3D11Texture2D> backBuffer;
-            winrt::check_hresult(m_swapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.put())));
-
-            winrt::com_ptr<ID3D11RenderTargetView> renderTargetView;
-            winrt::check_hresult(m_d3d11Device->CreateRenderTargetView(backBuffer.get(), nullptr, renderTargetView.put()));
-
-            const float clearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-            m_deviceContext->ClearRenderTargetView(renderTargetView.get(), clearColor);
-
-            winrt::check_hresult(m_swapChain->Present(0, 0));
-        }
-        catch (...)
-        {
-            // All the remote procedure calls must be wrapped in a try-catch block
-        }
+        // Only taken off the panel: it gets the swap chain back with the next frame presented, which
+        // covers the buffers, so clearing them would be work on the UI thread for nothing.
+        m_presented = false;
+        UpdateBinding();
     }
 
     bool AsyncMediaPlayerSwapChain::Create(bool subscribe)
@@ -122,6 +71,7 @@ namespace winrt::Telegram::Native::Media::implementation
 
         Assign(resources);
         m_loaded = true;
+        m_presented = false;
 
         if (m_panel)
         {
@@ -347,8 +297,9 @@ namespace winrt::Telegram::Native::Media::implementation
                     {
                         self->Assign(*resources);
                         self->m_loaded = true;
+                        self->m_presented = false;
 
-                        if (self->m_panel && self->m_panel.Dispatcher().HasThreadAccess())
+                        if (self->m_panel && HasThreadAccess(self->m_panel))
                         {
                             self->ShowLocked();
                         }
@@ -394,19 +345,74 @@ namespace winrt::Telegram::Native::Media::implementation
         return true;
     }
 
-    void AsyncMediaPlayerSwapChain::ShowLocked()
+    void AsyncMediaPlayerSwapChain::BindLocked()
     {
+        IDXGISwapChain1* swapChain = m_loaded && m_presented.load() ? m_swapChain.get() : nullptr;
+
+        if (m_bound.get() == swapChain)
+        {
+            return;
+        }
+
         try
         {
-            winrt::check_hresult(m_panel.as<ISwapChainPanelNative>()->SetSwapChain(m_swapChain.get()));
-            UpdateScale();
+            winrt::check_hresult(m_panel.as<ISwapChainPanelNative>()->SetSwapChain(swapChain));
+            m_bound.copy_from(swapChain);
         }
         catch (winrt::hresult_error const& ex)
         {
             LOGGER_ERROR(L"SetSwapChain failed: 0x{:08X}", static_cast<uint32_t>(ex.code()));
         }
+    }
+
+    void AsyncMediaPlayerSwapChain::ShowLocked()
+    {
+        BindLocked();
+
+        try
+        {
+            UpdateScale();
+        }
+        catch (winrt::hresult_error const& ex)
+        {
+            LOGGER_ERROR(L"SetMatrixTransform failed: 0x{:08X}", static_cast<uint32_t>(ex.code()));
+        }
 
         UpdateSize();
+    }
+
+    void AsyncMediaPlayerSwapChain::UpdateBinding()
+    {
+        SwapChainPanel panel{ nullptr };
+
+        {
+            std::lock_guard<std::mutex> lock(m_panelLock);
+            panel = m_panel;
+        }
+
+        if (panel)
+        {
+            BeginOnUIThread(panel, [self = get_strong()]()
+                {
+                    std::lock_guard<std::mutex> lock(self->m_panelLock);
+
+                    // A panel attached since is bound by the attach, on its own thread.
+                    if (!self->m_closed && self->m_panel && HasThreadAccess(self->m_panel))
+                    {
+                        self->BindLocked();
+                    }
+                });
+        }
+    }
+
+    void AsyncMediaPlayerSwapChain::Presented()
+    {
+        if (m_presented.load(std::memory_order_relaxed) || m_presented.exchange(true))
+        {
+            return;
+        }
+
+        UpdateBinding();
     }
 
     void AsyncMediaPlayerSwapChain::Close()
@@ -432,7 +438,8 @@ namespace winrt::Telegram::Native::Media::implementation
             m_device3 = nullptr;
         }
 
-        OnAttach(m_panel, m_panel = nullptr, false);
+        auto panel = std::exchange(m_panel, nullptr);
+        OnAttach(panel, nullptr, false);
 
         if (m_swapChain)
         {
@@ -463,7 +470,11 @@ namespace winrt::Telegram::Native::Media::implementation
     void AsyncMediaPlayerSwapChain::Attach(SwapChainPanel const& panel, bool subscribe)
     {
         std::lock_guard<std::mutex> lock(m_panelLock);
-        OnAttach(m_panel, m_panel = panel, subscribe);
+
+        // Copied first: both parameters are references, and passing m_panel itself would make the
+        // old panel the new one by the time OnAttach reads it.
+        auto oldPanel = std::exchange(m_panel, panel);
+        OnAttach(oldPanel, panel, subscribe);
     }
 
     void AsyncMediaPlayerSwapChain::OnAttach(SwapChainPanel const& oldPanel, SwapChainPanel const& newPanel, bool subscribe)
@@ -478,17 +489,17 @@ namespace winrt::Telegram::Native::Media::implementation
             m_sizeChangedToken = {};
 
             // Detach from old panel
-            BeginOnUIThread(oldPanel, [this, oldPanel, scaleToken, sizeToken]() mutable
+            BeginOnUIThread(oldPanel, [oldPanel, scaleToken, sizeToken]() mutable
                 {
                     OnDetach(oldPanel, scaleToken, sizeToken);
                 });
         }
 
+        m_bound = nullptr;
+
         if (m_loaded && newPanel)
         {
-            // Get the native interface
-            auto panelNative = newPanel.as<ISwapChainPanelNative>();
-            winrt::check_hresult(panelNative->SetSwapChain(m_swapChain.get()));
+            BindLocked();
 
             if (subscribe)
             {
@@ -511,6 +522,7 @@ namespace winrt::Telegram::Native::Media::implementation
         {
             OnDetach(panel, m_compositionScaleChangedToken, m_sizeChangedToken);
             m_panel = nullptr;
+            m_bound = nullptr;
         }
     }
 
@@ -521,6 +533,7 @@ namespace winrt::Telegram::Native::Media::implementation
         {
             OnDetach(m_panel, m_compositionScaleChangedToken, m_sizeChangedToken);
             m_panel = nullptr;
+            m_bound = nullptr;
         }
     }
 

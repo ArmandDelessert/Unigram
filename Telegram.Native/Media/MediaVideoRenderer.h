@@ -82,10 +82,10 @@ namespace winrt::Telegram::Native::Media::implementation
             void Resize(int32_t width, int32_t height);
         };
 
-        bool Draw(bool upload);
+        bool Draw(bool upload, bool& presented);
         bool DrawProcessor(bool upload);
         bool DrawSoftware();
-        void Present();
+        bool Present();
         void BindFrameLatency();
 
         void DeviceLost(const wchar_t* stage, HRESULT result);

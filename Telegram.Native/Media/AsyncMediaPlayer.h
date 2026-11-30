@@ -137,6 +137,8 @@ namespace winrt::Telegram::Native::Media::implementation
 
         void OnDefaultAudioRenderDeviceChanged(winrt::Windows::Foundation::IInspectable const& sender, DefaultAudioRenderDeviceChangedEventArgs const& args);
 
+        void ClearVideo();
+
         winrt::event<Windows::Foundation::TypedEventHandler<
             winrt::Telegram::Native::Media::AsyncMediaPlayer,
             winrt::Telegram::Native::Media::AsyncMediaPlayerStateChangedEventArgs>> m_stateChanged;

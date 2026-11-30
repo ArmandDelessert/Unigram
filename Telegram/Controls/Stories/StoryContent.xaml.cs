@@ -290,6 +290,7 @@ namespace Telegram.Controls.Stories
                     SegmentsInactive.UpdateActiveStories(activeStories.Item, 48, true);
                 }
 
+                _player?.Stop();
                 _player?.Context.Clear();
             }
 
