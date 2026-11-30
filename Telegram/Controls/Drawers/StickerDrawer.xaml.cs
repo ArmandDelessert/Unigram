@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using Telegram.Collections;
 using Telegram.Common;
 using Telegram.Controls.Media;
 using Telegram.Streams;
@@ -15,6 +16,7 @@ using Telegram.ViewModels.Drawers;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Data;
 using Windows.UI.Xaml.Input;
 
 namespace Telegram.Controls.Drawers
@@ -50,6 +52,14 @@ namespace Telegram.Controls.Drawers
         // Pages the cloud half of the search results; idle at every other time, because nothing
         // else in this list has more to fetch.
         private ScrollViewerIncrementalLoader _loader;
+
+        // Groups the search results, which are still sets holding their own stickers. The saved
+        // list is a grouped view already.
+        private readonly CollectionViewSource _searchSource = new()
+        {
+            IsSourceGrouped = true,
+            ItemsPath = new PropertyPath("Stickers")
+        };
 
         private readonly Dictionary<StickerViewModel, SelectorItem> _itemIdToSelector = new();
         private long _selectedSetId;
@@ -124,8 +134,12 @@ namespace Telegram.Controls.Drawers
             // on the view model's collections alive past UnloadObject, and the view model can
             // still queue an Update from the aggregator.
             List.ItemsSource = null;
-            StickersSource.Source = null;
+            _searchSource.Source = null;
             Toolbar.ItemsSource = null;
+
+            // Only once the lists have let go of it: a change raised into a list that is tearing
+            // down crashes it.
+            ViewModel.Detach();
 
             if (_loader != null)
             {
@@ -170,10 +184,10 @@ namespace Telegram.Controls.Drawers
                     return;
                 }
 
-                var stickerSet = groupContainer.Content as StickerSetViewModel;
-                if (stickerSet != null)
+                if (groupContainer.Content is StickerGroup or StickerSetViewModel)
                 {
-                    ItemClick?.Invoke(this, new StickerDrawerItemClickEventArgs(sticker, stickerSet.Id != 0));
+                    var fromStickerSet = groupContainer.Content is StickerGroup { Id: not 0 } or StickerSetViewModel { Id: not 0 };
+                    ItemClick?.Invoke(this, new StickerDrawerItemClickEventArgs(sticker, fromStickerSet));
                 }
             }
         }
@@ -197,7 +211,7 @@ namespace Telegram.Controls.Drawers
 
         private void Toolbar_ItemClick(object sender, ItemClickEventArgs e)
         {
-            if (e.ClickedItem is StickerSetViewModel set && set.Stickers != null)
+            if (e.ClickedItem is StickerGroup)
             {
                 List.ScrollIntoView(e.ClickedItem, ScrollIntoViewAlignment.Leading);
             }
@@ -315,7 +329,12 @@ namespace Telegram.Controls.Drawers
             }
             else
             {
-                _itemIdToSelector[sticker] = args.ItemContainer;
+                // Only a search result is filled in through its container. A saved set reports its
+                // stickers through the view, and the container is prepared again.
+                if (ViewModel.SearchStickers != null)
+                {
+                    _itemIdToSelector[sticker] = args.ItemContainer;
+                }
 
                 var animation = content.Children[0] as AnimatedImage;
                 animation.Source = null;
@@ -330,7 +349,7 @@ namespace Telegram.Controls.Drawers
             {
                 return;
             }
-            else if (args.Item is SupergroupStickerSetViewModel supergroup)
+            else if (args.Item is SupergroupStickerGroup supergroup)
             {
                 Automation.SetToolTip(args.ItemContainer, supergroup.Title);
 
@@ -349,7 +368,7 @@ namespace Telegram.Controls.Drawers
                 photo.Source = ProfilePictureSource.Chat(ViewModel.ClientService, chat);
                 args.Handled = true;
             }
-            else if (args.Item is StickerSetViewModel sticker)
+            else if (args.Item is StickerGroup sticker)
             {
                 Automation.SetToolTip(args.ItemContainer, sticker.Title);
 
@@ -374,6 +393,12 @@ namespace Telegram.Controls.Drawers
 
                 args.Handled = true;
             }
+        }
+
+        private object ConvertItems(object search, GroupedItemsView saved)
+        {
+            _searchSource.Source = search;
+            return search != null ? _searchSource.View : saved;
         }
 
         /// <summary>

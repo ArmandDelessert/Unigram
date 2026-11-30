@@ -22,24 +22,11 @@ namespace Telegram.Selectors
         {
             if (item is StickerSetViewModel stickerSet)
             {
-                if (string.Equals(stickerSet.Name, "tg/recentlyUsed", StringComparison.OrdinalIgnoreCase))
-                {
-                    return IconTemplate ?? ItemTemplate;
-                }
-                else if (string.Equals(stickerSet.Name, "tg/favedStickers", StringComparison.OrdinalIgnoreCase))
-                {
-                    return IconTemplate ?? ItemTemplate;
-                }
-                else if (string.Equals(stickerSet.Name, "tg/collectibles", StringComparison.OrdinalIgnoreCase))
-                {
-                    return IconTemplate ?? ItemTemplate;
-                }
-                else if (string.Equals(stickerSet.Name, "tg/groupStickers", StringComparison.OrdinalIgnoreCase))
-                {
-                    return GroupTemplate ?? ItemTemplate;
-                }
-
-                return ItemTemplate;
+                return SelectStickerSet(stickerSet.Name);
+            }
+            else if (item is StickerGroup group)
+            {
+                return SelectStickerSet(group.Name);
             }
             else if (item is AnimationsCollection animations)
             {
@@ -51,6 +38,28 @@ namespace Telegram.Selectors
                 {
                     return IconTemplate ?? ItemTemplate;
                 }
+            }
+
+            return ItemTemplate;
+        }
+
+        private DataTemplate SelectStickerSet(string name)
+        {
+            if (string.Equals(name, "tg/recentlyUsed", StringComparison.OrdinalIgnoreCase))
+            {
+                return IconTemplate ?? ItemTemplate;
+            }
+            else if (string.Equals(name, "tg/favedStickers", StringComparison.OrdinalIgnoreCase))
+            {
+                return IconTemplate ?? ItemTemplate;
+            }
+            else if (string.Equals(name, "tg/collectibles", StringComparison.OrdinalIgnoreCase))
+            {
+                return IconTemplate ?? ItemTemplate;
+            }
+            else if (string.Equals(name, "tg/groupStickers", StringComparison.OrdinalIgnoreCase))
+            {
+                return GroupTemplate ?? ItemTemplate;
             }
 
             return ItemTemplate;
