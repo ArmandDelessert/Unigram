@@ -38,17 +38,15 @@
         </DataTemplate>
 
         <DataTemplate x:Name="ItemTemplate">
-            <Grid Background="Transparent">
-                <controls:AnimatedImage x:Name="Player"
-                                        AutoPlay="False"
-                                        LimitFps="True"
-                                        FrameSize="32,32"
-                                        DecodeFrameType="Logical"
-                                        Width="32"
-                                        Height="32"
-                                        Ready="Player_Ready"
-                                        ReplacementColor="{ThemeResource TelegramForegroundAccentBrush}" />
-            </Grid>
+            <controls:AnimatedImage x:Name="Player"
+                                    AutoPlay="False"
+                                    LimitFps="True"
+                                    FrameSize="32,32"
+                                    DecodeFrameType="Logical"
+                                    Width="32"
+                                    Height="32"
+                                    Ready="Player_Ready"
+                                    ReplacementColor="{ThemeResource TelegramForegroundAccentBrush}" />
         </DataTemplate>
 
         <DataTemplate x:Name="MoreTemplate">
@@ -144,7 +142,8 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="GridViewItem">
-                                <ContentPresenter HorizontalContentAlignment="Stretch"
+                                <ContentPresenter Background="Transparent"
+                                                  HorizontalContentAlignment="Stretch"
                                                   VerticalContentAlignment="Stretch"
                                                   Padding="0" />
                             </ControlTemplate>

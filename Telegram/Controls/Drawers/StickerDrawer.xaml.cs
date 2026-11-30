@@ -275,9 +275,8 @@ namespace Telegram.Controls.Drawers
 
                     foreach (var sticker in group.Stickers)
                     {
-                        if (sticker.StickerValue != null && _itemIdToSelector.TryGetValue(sticker, out SelectorItem selector) && selector.ContentTemplateRoot is Grid content)
+                        if (sticker.StickerValue != null && _itemIdToSelector.TryGetValue(sticker, out SelectorItem selector) && selector.ContentTemplateRoot is AnimatedImage animation)
                         {
-                            var animation = content.Children[0] as AnimatedImage;
 #if WINUI3
                             animation.AtlasGroup = AtlasGroup.Stickers;
 #endif
@@ -306,7 +305,7 @@ namespace Telegram.Controls.Drawers
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
         {
-            var content = args.ItemContainer.ContentTemplateRoot as Grid;
+            var animation = args.ItemContainer.ContentTemplateRoot as AnimatedImage;
             var sticker = args.Item as StickerViewModel;
 
             if (args.InRecycleQueue || sticker == null)
@@ -316,12 +315,12 @@ namespace Telegram.Controls.Drawers
                     _itemIdToSelector.Remove(sticker);
                 }
 
+                animation.Source = null;
                 return;
             }
 
             if (sticker?.StickerValue != null)
             {
-                var animation = content.Children[0] as AnimatedImage;
 #if WINUI3
                 animation.AtlasGroup = AtlasGroup.Stickers;
 #endif
@@ -336,7 +335,6 @@ namespace Telegram.Controls.Drawers
                     _itemIdToSelector[sticker] = args.ItemContainer;
                 }
 
-                var animation = content.Children[0] as AnimatedImage;
                 animation.Source = null;
             }
 

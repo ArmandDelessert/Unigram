@@ -732,9 +732,8 @@ namespace Telegram.Controls.Drawers
 
                     foreach (var sticker in group.Stickers)
                     {
-                        if (sticker.StickerValue != null && _itemIdToSelector.TryGetValue(sticker, out SelectorItem selector) && selector.ContentTemplateRoot is Grid content)
+                        if (sticker.StickerValue != null && _itemIdToSelector.TryGetValue(sticker, out SelectorItem selector) && selector.ContentTemplateRoot is AnimatedImage animation)
                         {
-                            var animation = content.Children[0] as AnimatedImage;
 #if WINUI3
                             animation.AtlasGroup = AtlasGroup.Stickers;
 #endif
@@ -747,7 +746,6 @@ namespace Telegram.Controls.Drawers
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
         {
-            var content = args.ItemContainer.ContentTemplateRoot as Grid;
             var sticker = args.Item as StickerViewModel;
 
             if (args.InRecycleQueue)
@@ -767,16 +765,15 @@ namespace Telegram.Controls.Drawers
             }
             else if (sticker != null)
             {
-                if (content.Children[0] is TextBlock textBlock && sticker is MoreStickerViewModel more)
+                if (args.ItemContainer.ContentTemplateRoot is Grid content && content.Children[0] is TextBlock textBlock && sticker is MoreStickerViewModel more)
                 {
                     _itemIdToSelector[sticker] = args.ItemContainer;
                     textBlock.Text = $"+{more.TotalCount}";
                 }
-                else
+                else if (args.ItemContainer.ContentTemplateRoot is AnimatedImage animation)
                 {
                     if (sticker?.StickerValue != null)
                     {
-                        var animation = content.Children[0] as AnimatedImage;
 #if WINUI3
                         animation.AtlasGroup = AtlasGroup.Stickers;
 #endif
@@ -785,8 +782,6 @@ namespace Telegram.Controls.Drawers
                     else
                     {
                         _itemIdToSelector[sticker] = args.ItemContainer;
-
-                        var animation = content.Children[0] as AnimatedImage;
                         animation.Source = null;
                     }
 
