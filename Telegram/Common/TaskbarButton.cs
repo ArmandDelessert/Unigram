@@ -10,6 +10,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using System.Threading.Tasks;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
 using Microsoft.Win32;
@@ -19,7 +20,6 @@ using Telegram.Navigation;
 using Telegram.Services;
 using Windows.Foundation;
 using Windows.UI;
-using Windows.UI.Text;
 using Windows.UI.Xaml.Hosting;
 
 namespace Telegram.Common
@@ -197,12 +197,18 @@ namespace Telegram.Common
             var hidden = playback.CurrentItem == null;
             var paused = playback.PlaybackState == PlaybackState.Paused;
 
-            EnsureGlyphIcons(hwnd, out var stale);
+            // Hidden buttons go without icons, which keeps drawing them off startup, when nothing
+            // plays yet; the update that shows them brings them.
+            var stale = Array.Empty<IntPtr>();
+            if (!hidden)
+            {
+                EnsureGlyphIcons(hwnd, out stale);
+            }
 
             var buttons = stackalloc THUMBBUTTON[3];
-            SetButton(ref buttons[0], PreviousId, _glyphIcons[0], Strings.AccDescrPrevious, hidden ? THBF_HIDDEN : THBF_ENABLED);
-            SetButton(ref buttons[1], PlayPauseId, _glyphIcons[paused ? 1 : 2], paused ? Strings.AccActionPlay : Strings.AccActionPause, hidden ? THBF_HIDDEN : THBF_ENABLED);
-            SetButton(ref buttons[2], NextId, _glyphIcons[3], Strings.Next, hidden ? THBF_HIDDEN : items?.Count > 1 ? THBF_ENABLED : THBF_DISABLED);
+            SetButton(ref buttons[0], PreviousId, hidden ? IntPtr.Zero : _glyphIcons[0], Strings.AccDescrPrevious, hidden ? THBF_HIDDEN : THBF_ENABLED);
+            SetButton(ref buttons[1], PlayPauseId, hidden ? IntPtr.Zero : _glyphIcons[paused ? 1 : 2], paused ? Strings.AccActionPlay : Strings.AccActionPause, hidden ? THBF_HIDDEN : THBF_ENABLED);
+            SetButton(ref buttons[2], NextId, hidden ? IntPtr.Zero : _glyphIcons[3], Strings.Next, hidden ? THBF_HIDDEN : items?.Count > 1 ? THBF_ENABLED : THBF_DISABLED);
 
             try
             {
@@ -247,7 +253,8 @@ namespace Telegram.Common
 
         private static unsafe void SetButton(ref THUMBBUTTON button, uint id, IntPtr icon, string tip, uint flags)
         {
-            button.dwMask = THB_ICON | THB_TOOLTIP | THB_FLAGS;
+            // Without THB_ICON the button keeps whatever icon it had, or none.
+            button.dwMask = THB_TOOLTIP | THB_FLAGS | (icon != IntPtr.Zero ? THB_ICON : 0);
             button.iId = id;
             button.hIcon = icon;
             button.dwFlags = flags;
@@ -397,19 +404,7 @@ namespace Telegram.Common
                 return;
             }
 
-            var system = CanvasFontSet.GetSystemFontSet();
-
-            foreach (var family in new[] { "Segoe Fluent Icons", "Segoe MDL2 Assets" })
-            {
-                using var matching = system.GetMatchingFonts(family, FontWeights.Normal, FontStretch.Normal, FontStyle.Normal);
-                if (matching.Fonts.Count > 0)
-                {
-                    _glyphFontFamily = family;
-                    return;
-                }
-            }
-
-            _glyphFontFamily = "Segoe MDL2 Assets";
+            _glyphFontFamily = IsInstalled("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
         }
 
         private static IntPtr _icon;
@@ -509,26 +504,22 @@ namespace Telegram.Common
 
             var handle = new IntPtr(window.Handle);
             var count = _count;
+            var stale = IntPtr.Zero;
 
             try
             {
                 var dpi = Win32.GetDpiForWindow(handle);
                 if (count != _iconCount || dpi != _iconDpi)
                 {
-                    if (_icon != IntPtr.Zero)
-                    {
-                        DestroyIcon(_icon);
-                        _icon = IntPtr.Zero;
-                    }
-
                     if (count > 0)
                     {
-                        _icon = CreateIcon(count, dpi);
-                        _description = Locale.Declension(Strings.R.NewMessages, count);
+                        // Until it is drawn the button keeps the icon it has.
+                        RenderBadge(count, dpi);
                     }
-
-                    _iconCount = count;
-                    _iconDpi = dpi;
+                    else
+                    {
+                        stale = ReplaceIcon(IntPtr.Zero, count, dpi);
+                    }
                 }
 
                 _taskbar ??= CreateTaskbarList();
@@ -538,6 +529,80 @@ namespace Telegram.Common
             {
                 Logger.Error(ex);
             }
+            finally
+            {
+                if (stale != IntPtr.Zero)
+                {
+                    DestroyIcon(stale);
+                }
+            }
+        }
+
+        private static bool _rendering;
+
+        /// <summary>
+        /// On a worker: the first icon brings up Win2D and DirectWrite, and on the activation that
+        /// shows the first window that is time its first frame would wait for. One at a time, so the
+        /// font is resolved by one thread; the UpdateBadge that follows each one picks up whatever
+        /// changed while it was drawn.
+        /// </summary>
+        private static void RenderBadge(int count, uint dpi)
+        {
+            if (_rendering || BootStrapper.Current.Dispatcher is not IDispatcherContext dispatcher)
+            {
+                return;
+            }
+
+            _rendering = true;
+
+            Task.Run(() =>
+            {
+                var icon = IntPtr.Zero;
+
+                try
+                {
+                    icon = CreateIcon(count, dpi);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error(ex);
+                }
+
+                dispatcher.Dispatch(() => OnBadgeRendered(icon, count, dpi));
+            });
+        }
+
+        private static void OnBadgeRendered(IntPtr icon, int count, uint dpi)
+        {
+            _rendering = false;
+
+            // A failed icon is recorded too, or every UpdateBadge would draw it again.
+            var stale = ReplaceIcon(icon, count, dpi);
+            UpdateBadge();
+
+            if (stale != IntPtr.Zero)
+            {
+                DestroyIcon(stale);
+            }
+        }
+
+        /// <summary>
+        /// Hands back the previous icon, to be destroyed once the taskbar has the new one.
+        /// </summary>
+        private static IntPtr ReplaceIcon(IntPtr icon, int count, uint dpi)
+        {
+            var stale = _icon;
+
+            _icon = icon;
+            _iconCount = count;
+            _iconDpi = dpi;
+
+            if (icon != IntPtr.Zero)
+            {
+                _description = Locale.Declension(Strings.R.NewMessages, count);
+            }
+
+            return stale;
         }
 
         private static IntPtr CreateIcon(int count, uint dpi)
@@ -548,13 +613,13 @@ namespace Telegram.Common
 
             byte[] pixels;
 
-            using (var target = new CanvasRenderTarget(ElementComposition.GetSharedDevice(), size, size, 96))
+            using (var target = new CanvasRenderTarget(ElementComposition.GetBackgroundDevice(), size, size, 96))
             {
                 using (var session = target.CreateDrawingSession())
                 using (var format = new CanvasTextFormat())
                 using (var typography = new CanvasTypography())
                 {
-                    ResolveFont();
+                    ResolveFont(session);
 
                     // The overlay is a square, so the pill the taskbar draws for a package's badge
                     // cannot grow sideways here: one or two digits fill the square at BadgeControl's
@@ -649,28 +714,47 @@ namespace Telegram.Common
         /// <summary>
         /// XAML's default text font, falling back to its predecessor where it is not installed.
         /// </summary>
-        private static void ResolveFont()
+        private static void ResolveFont(CanvasDrawingSession session)
         {
             if (_fontFamily != null)
             {
                 return;
             }
 
-            var system = CanvasFontSet.GetSystemFontSet();
+            var family = IsInstalled("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
 
-            foreach (var family in new[] { "Segoe UI Variable Text", "Segoe UI" })
+            // H's ink runs from the baseline to the cap height, so it measures what the font face's
+            // CapHeight says without a font set to get the face from.
+            using (var format = new CanvasTextFormat { FontFamily = family, FontSize = 100, WordWrapping = CanvasWordWrapping.NoWrap })
+            using (var layout = new CanvasTextLayout(session, "H", format, 0, 0))
             {
-                using var matching = system.GetMatchingFonts(family, FontWeights.Normal, FontStretch.Normal, FontStyle.Normal);
-                if (matching.Fonts.Count > 0)
+                var height = (float)layout.DrawBounds.Height / 100;
+                _capHeight = height > 0 ? height : 0.7f;
+            }
+
+            _fontFamily = family;
+        }
+
+        private static string[] _systemFamilies;
+
+        /// <summary>
+        /// Through the system font collection, which comes from the font cache. Not through
+        /// CanvasFontSet.GetSystemFontSet: DirectWrite builds that set in process on every call,
+        /// a quarter of a second at startup.
+        /// </summary>
+        private static bool IsInstalled(string family)
+        {
+            _systemFamilies ??= CanvasTextFormat.GetSystemFontFamilies();
+
+            foreach (var name in _systemFamilies)
+            {
+                if (string.Equals(name, family, StringComparison.OrdinalIgnoreCase))
                 {
-                    _fontFamily = family;
-                    _capHeight = matching.Fonts[0].CapHeight;
-                    return;
+                    return true;
                 }
             }
 
-            _fontFamily = "Segoe UI";
-            _capHeight = 0.7f;
+            return false;
         }
 
         private static ITaskbarList3 CreateTaskbarList()
