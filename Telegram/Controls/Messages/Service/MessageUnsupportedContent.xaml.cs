@@ -11,6 +11,7 @@ using Telegram.Services;
 using Telegram.ViewModels;
 using Windows.System;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls.Messages.Service
 {
@@ -27,10 +28,27 @@ namespace Telegram.Controls.Messages.Service
         /// </param>
         public MessageUnsupportedContent(bool block)
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageUnsupportedContent);
+            Click += Service_Click;
 
-            Title.Text = block ? Strings.UnsupportedBlockTitle : Strings.UnsupportedMessageTitle;
-            Subtitle.Text = block ? Strings.UnsupportedBlockMessage : Strings.UnsupportedMessageMessage;
+            _block = block;
+        }
+
+        private readonly bool _block;
+
+        protected override void OnApplyTemplate()
+        {
+            if (GetTemplateChild("Title") is TextBlock title)
+            {
+                title.Text = _block ? Strings.UnsupportedBlockTitle : Strings.UnsupportedMessageTitle;
+            }
+
+            if (GetTemplateChild("Subtitle") is TextBlock subtitle)
+            {
+                subtitle.Text = _block ? Strings.UnsupportedBlockMessage : Strings.UnsupportedMessageMessage;
+            }
+
+            base.OnApplyTemplate();
         }
 
         protected override void UpdateContent(MessageViewModel message)

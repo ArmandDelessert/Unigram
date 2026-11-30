@@ -9,6 +9,7 @@ using Telegram.Streams;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls.Messages.Service
 {
@@ -16,8 +17,24 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageGiveawayPrizeStarsContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageGiveawayPrizeStarsContent);
+            Click += Service_Click;
         }
+
+        #region InitializeComponent
+
+        private AnimatedImage Animation;
+        private TextBlock Title;
+
+        protected override void OnApplyTemplate()
+        {
+            Animation = GetTemplateChild(nameof(Animation)) as AnimatedImage;
+            Title = GetTemplateChild(nameof(Title)) as TextBlock;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {
@@ -34,7 +51,10 @@ namespace Telegram.Controls.Messages.Service
         {
             base.Recycle();
 
-            Animation.Source = null;
+            if (IsTemplateApplied)
+            {
+                Animation.Source = null;
+            }
         }
 
         private void Service_Click(object sender, RoutedEventArgs e)

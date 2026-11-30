@@ -18,6 +18,8 @@ using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Media;
 
@@ -27,7 +29,49 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageTonWalletTransferContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageTonWalletTransferContent);
+            Click += Service_Click;
+        }
+
+        #region InitializeComponent
+
+        private Button Header;
+        private Grid Card;
+        private Border CommentRoot;
+        private FormattedTextBlock Comment;
+        private Grid Pattern;
+        private Scene3DPanel Diamond;
+        private Run AmountInteger;
+        private Run AmountFraction;
+        private TextBlock Domain;
+        private TextBlock Address;
+        private Ribbon Ribbon;
+        private GradientStop RibbonTop;
+        private GradientStop RibbonBottom;
+        private Border ClockHost;
+
+        protected override void OnApplyTemplate()
+        {
+            if (Header != null)
+            {
+                Header.Click -= Service_Click;
+            }
+
+            Header = GetTemplateChild(nameof(Header)) as Button;
+            Card = GetTemplateChild(nameof(Card)) as Grid;
+            CommentRoot = null;
+            Pattern = GetTemplateChild(nameof(Pattern)) as Grid;
+            Diamond = GetTemplateChild(nameof(Diamond)) as Scene3DPanel;
+            AmountInteger = GetTemplateChild(nameof(AmountInteger)) as Run;
+            AmountFraction = GetTemplateChild(nameof(AmountFraction)) as Run;
+            Domain = GetTemplateChild(nameof(Domain)) as TextBlock;
+            Address = GetTemplateChild(nameof(Address)) as TextBlock;
+            Ribbon = GetTemplateChild(nameof(Ribbon)) as Ribbon;
+            RibbonTop = GetTemplateChild(nameof(RibbonTop)) as GradientStop;
+            RibbonBottom = GetTemplateChild(nameof(RibbonBottom)) as GradientStop;
+            ClockHost = GetTemplateChild(nameof(ClockHost)) as Border;
+
+            Header.Click += Service_Click;
 
             var sheen = new WalletCardSheen();
             if (sheen.Update(new Windows.Foundation.Size(50, 50)))
@@ -39,11 +83,15 @@ namespace Telegram.Controls.Messages.Service
                 };
             }
 
-            _addressShadow = new TextShadow(AddressShadow, radius: 0, opacity: 1.0f,
+            _addressShadow = new TextShadow(GetTemplateChild("AddressShadow") as Border, radius: 0, opacity: 1.0f,
                 color: Colors.White, offset: new Vector3(1, 0, 0));
+
+            base.OnApplyTemplate();
         }
 
-        private readonly TextShadow _addressShadow;
+        #endregion
+
+        private TextShadow _addressShadow;
 
         private readonly Color _ribbonFailedTop = Color.FromArgb(0xFF, 0xFF, 0x5B, 0x54);
         private readonly Color _ribbonFailedBottom = Color.FromArgb(0xFF, 0xED, 0x1D, 0x27);
@@ -120,7 +168,8 @@ namespace Telegram.Controls.Messages.Service
 
             if (CommentRoot == null)
             {
-                FindName(nameof(CommentRoot));
+                CommentRoot = GetTemplateChild(nameof(CommentRoot)) as Border;
+                Comment = GetTemplateChild(nameof(Comment)) as FormattedTextBlock;
                 Comment.TextEntityClick += OnTextEntityClick;
             }
 
@@ -153,7 +202,11 @@ namespace Telegram.Controls.Messages.Service
             base.Recycle();
 
             WalletTransferFlight.BindMessage(this, 0);
-            Diamond.IsPaused = false;
+
+            if (Diamond != null)
+            {
+                Diamond.IsPaused = false;
+            }
 
             _awaited = null;
             _ribbonRequested = false;

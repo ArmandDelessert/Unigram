@@ -10,6 +10,7 @@ using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.Foundation;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls.Messages.Service
 {
@@ -19,8 +20,28 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessagePhotoContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessagePhotoContent);
+            Click += Service_Click;
         }
+
+        #region InitializeComponent
+
+        private ActiveStoriesSegments Segments;
+        private ProfilePicture Photo;
+        private Border View;
+        private TextBlock ViewLabel;
+
+        protected override void OnApplyTemplate()
+        {
+            Segments = GetTemplateChild(nameof(Segments)) as ActiveStoriesSegments;
+            Photo = GetTemplateChild(nameof(Photo)) as ProfilePicture;
+            View = GetTemplateChild(nameof(View)) as Border;
+            ViewLabel = GetTemplateChild(nameof(ViewLabel)) as TextBlock;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {
@@ -92,7 +113,10 @@ namespace Telegram.Controls.Messages.Service
         {
             base.Recycle();
 
-            Photo.Source = null;
+            if (IsTemplateApplied)
+            {
+                Photo.Source = null;
+            }
         }
 
         private async void Service_Click(object sender, RoutedEventArgs e)

@@ -21,12 +21,18 @@ namespace Telegram.Controls.Messages
     {
         private MessageViewModel _message;
 
+        private FormattedTextBlock _text;
+        private ReactionsPanel _reactions;
+        private bool _templateApplied;
+
         public MessageService()
         {
             DefaultStyleKey = typeof(MessageService);
         }
 
         public MessageViewModel Message => _message;
+
+        protected bool IsTemplateApplied => _templateApplied;
 
         #region ContentOpacity
 
@@ -41,19 +47,32 @@ namespace Telegram.Controls.Messages
 
         #endregion
 
+        /// <summary>
+        /// Subclasses take their own parts first and call this last: it is what renders a
+        /// message that arrived before the template.
+        /// </summary>
         protected override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
 
-            var content = FindName("Text") as FormattedTextBlock;
-            if (content != null)
+            if (_text != null)
             {
-                content.TextEntityClick += Message_TextEntityClick;
+                _text.TextEntityClick -= Message_TextEntityClick;
             }
+
+            _text = GetTemplateChild("Text") as FormattedTextBlock;
+            _reactions = null;
+
+            if (_text != null)
+            {
+                _text.TextEntityClick += Message_TextEntityClick;
+            }
+
+            _templateApplied = true;
 
             if (_message != null)
             {
-                UpdateMessageInteractionInfo(_message);
+                UpdateMessage(_message);
             }
         }
 
@@ -86,22 +105,32 @@ namespace Telegram.Controls.Messages
         {
             _message = message;
 
-            var content = FindName("Text") as FormattedTextBlock;
-            if (content == null)
+            if (!_templateApplied)
             {
-                UpdateContent(message);
+                return;
+            }
+
+            UpdateText(message);
+            UpdateContent(message);
+            UpdateMessageInteractionInfo(message);
+        }
+
+        /// <summary>
+        /// Shows the message's service text in the template's Text part, if it has one.
+        /// </summary>
+        protected virtual void UpdateText(MessageViewModel message)
+        {
+            if (_text == null)
+            {
                 return;
             }
 
             var entities = MessageServiceText.GetEntities(message, true);
             if (entities.Text != null)
             {
-                content.SetText(message.ClientService, entities);
+                _text.SetText(message.ClientService, entities);
                 AutomationProperties.SetName(this, entities.Text);
             }
-
-            UpdateContent(message);
-            UpdateMessageInteractionInfo(message);
         }
 
         /// <summary>
@@ -115,11 +144,7 @@ namespace Telegram.Controls.Messages
         /// </summary>
         public virtual void Recycle()
         {
-            if (FindName("Text") is FormattedTextBlock content)
-            {
-                content.Clear();
-            }
-
+            _text?.Clear();
             _message = null;
         }
 
@@ -138,9 +163,19 @@ namespace Telegram.Controls.Messages
 
         public void UpdateMessageReactions(MessageViewModel message, bool animate)
         {
-            // TODO: Name
-            var reactions = GetTemplateChild("Reactions") as ReactionsPanel;
-            reactions?.UpdateMessageReactions(message, animate);
+            // The panel is deferred: most service messages never have reactions, and once realized
+            // it stays, since the container is reused.
+            if (_reactions == null)
+            {
+                if (!_templateApplied || message?.InteractionInfo?.Reactions?.Reactions.Count is not > 0)
+                {
+                    return;
+                }
+
+                _reactions = GetTemplateChild("Reactions") as ReactionsPanel;
+            }
+
+            _reactions?.UpdateMessageReactions(message, animate);
         }
     }
 

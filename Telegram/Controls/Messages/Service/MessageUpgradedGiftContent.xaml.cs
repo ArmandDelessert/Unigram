@@ -10,6 +10,8 @@ using Telegram.Streams;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
 
 namespace Telegram.Controls.Messages.Service
 {
@@ -17,8 +19,56 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageUpgradedGiftContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageUpgradedGiftContent);
+            Click += Service_Click;
         }
+
+        #region InitializeComponent
+
+        private Button Header;
+        private PatternBackground Pattern;
+        private TextBlock Title;
+        private TextBlock Subtitle;
+        private TextBlock AttributeInfo;
+        private TextBlock AttributeText;
+        private Grid GiftMessage;
+        private ProfilePicture GiftMessagePhoto;
+        private FormattedTextBlock GiftMessageText;
+        private TextBlock ViewLabel;
+        private AnimatedImage Animation;
+        private GradientStop RibbonTop;
+        private GradientStop RibbonBottom;
+
+        protected override void OnApplyTemplate()
+        {
+            if (Header != null)
+            {
+                Header.Click -= Service_Click;
+            }
+
+            Header = GetTemplateChild(nameof(Header)) as Button;
+            Pattern = GetTemplateChild(nameof(Pattern)) as PatternBackground;
+            Title = GetTemplateChild(nameof(Title)) as TextBlock;
+            Subtitle = GetTemplateChild(nameof(Subtitle)) as TextBlock;
+            AttributeInfo = GetTemplateChild(nameof(AttributeInfo)) as TextBlock;
+            AttributeText = GetTemplateChild(nameof(AttributeText)) as TextBlock;
+            GiftMessage = null;
+            ViewLabel = GetTemplateChild(nameof(ViewLabel)) as TextBlock;
+            Animation = GetTemplateChild(nameof(Animation)) as AnimatedImage;
+            RibbonTop = GetTemplateChild(nameof(RibbonTop)) as GradientStop;
+            RibbonBottom = GetTemplateChild(nameof(RibbonBottom)) as GradientStop;
+
+            Header.Click += Service_Click;
+
+            if (_buttonText != null)
+            {
+                ViewLabel.Text = _buttonText;
+            }
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {
@@ -63,7 +113,9 @@ namespace Telegram.Controls.Messages.Service
             {
                 if (GiftMessage == null)
                 {
-                    FindName(nameof(GiftMessage));
+                    GiftMessage = GetTemplateChild(nameof(GiftMessage)) as Grid;
+                    GiftMessagePhoto = GetTemplateChild(nameof(GiftMessagePhoto)) as ProfilePicture;
+                    GiftMessageText = GetTemplateChild(nameof(GiftMessageText)) as FormattedTextBlock;
                 }
 
                 GiftMessage.Visibility = Visibility.Visible;
@@ -98,15 +150,28 @@ namespace Telegram.Controls.Messages.Service
         /// </summary>
         public string ButtonText
         {
-            get => ViewLabel.Text;
-            set => ViewLabel.Text = value;
+            get => ViewLabel?.Text ?? _buttonText;
+            set
+            {
+                _buttonText = value;
+
+                if (ViewLabel != null)
+                {
+                    ViewLabel.Text = value;
+                }
+            }
         }
+
+        private string _buttonText;
 
         public override void Recycle()
         {
             base.Recycle();
 
-            Animation.Source = null;
+            if (IsTemplateApplied)
+            {
+                Animation.Source = null;
+            }
         }
 
         private void Service_Click(object sender, RoutedEventArgs e)

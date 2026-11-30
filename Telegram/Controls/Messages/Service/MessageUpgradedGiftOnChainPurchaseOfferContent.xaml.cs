@@ -12,6 +12,8 @@ using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.UI;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
 
 namespace Telegram.Controls.Messages.Service
 {
@@ -24,11 +26,45 @@ namespace Telegram.Controls.Messages.Service
 
         public MessageUpgradedGiftOnChainPurchaseOfferContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageUpgradedGiftOnChainPurchaseOfferContent);
 
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
         }
+
+        #region InitializeComponent
+
+        private Button Service;
+        private PatternBackground Pattern;
+        private AnimatedImage Animation;
+        private Ribbon Ribbon;
+        private GradientStop RibbonTop;
+        private GradientStop RibbonBottom;
+        private Border Action;
+        private ReplyMarkupInlineButton ActionButton;
+
+        protected override void OnApplyTemplate()
+        {
+            if (ActionButton != null)
+            {
+                ActionButton.Click -= Action_Click;
+            }
+
+            Service = GetTemplateChild(nameof(Service)) as Button;
+            Pattern = GetTemplateChild(nameof(Pattern)) as PatternBackground;
+            Animation = GetTemplateChild(nameof(Animation)) as AnimatedImage;
+            Ribbon = GetTemplateChild(nameof(Ribbon)) as Ribbon;
+            RibbonTop = GetTemplateChild(nameof(RibbonTop)) as GradientStop;
+            RibbonBottom = GetTemplateChild(nameof(RibbonBottom)) as GradientStop;
+            Action = GetTemplateChild(nameof(Action)) as Border;
+            ActionButton = GetTemplateChild(nameof(ActionButton)) as ReplyMarkupInlineButton;
+
+            ActionButton.Click += Action_Click;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {
@@ -106,7 +142,7 @@ namespace Telegram.Controls.Messages.Service
                 return;
             }
 
-            Text.SetText(message.ClientService, MessageServiceText.GetEntities(message, true));
+            UpdateText(message);
 
             // One tick past the expiration date, so that the countdown gives way to "expiring".
             if (DateTime.Now.ToUnixTimeSeconds() > offer.ExpirationDate)

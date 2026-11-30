@@ -19,8 +19,42 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageUpgradedGiftPurchaseOfferContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageUpgradedGiftPurchaseOfferContent);
         }
+
+        #region InitializeComponent
+
+        private Button Service;
+        private Border Reject;
+        private Border Accept;
+        private ReplyMarkupInlineButton RejectButton;
+        private ReplyMarkupInlineButton AcceptButton;
+        private PatternBackground Pattern;
+        private AnimatedImage Animation;
+
+        protected override void OnApplyTemplate()
+        {
+            if (RejectButton != null)
+            {
+                RejectButton.Click -= Reject_Click;
+                AcceptButton.Click -= Accept_Click;
+            }
+
+            Service = GetTemplateChild(nameof(Service)) as Button;
+            Reject = GetTemplateChild(nameof(Reject)) as Border;
+            Accept = GetTemplateChild(nameof(Accept)) as Border;
+            RejectButton = GetTemplateChild(nameof(RejectButton)) as ReplyMarkupInlineButton;
+            AcceptButton = GetTemplateChild(nameof(AcceptButton)) as ReplyMarkupInlineButton;
+            Pattern = GetTemplateChild(nameof(Pattern)) as PatternBackground;
+            Animation = GetTemplateChild(nameof(Animation)) as AnimatedImage;
+
+            RejectButton.Click += Reject_Click;
+            AcceptButton.Click += Accept_Click;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {

@@ -315,20 +315,7 @@
             <messages:MessageService Click="ServiceMessage_Click"
                                      Margin="0,8,0,0"
                                      Padding="12,2,12,0"
-                                     MaxWidth="480">
-                <controls:FormattedTextBlock x:Name="Text"
-                                             Foreground="#FFFFFF"
-                                             IconForeground="#FFFFFF"
-                                             TextAlignment="Center"
-                                             Style="{StaticResource CaptionFormattedTextBlockStyle}"
-                                             FontFamily="{StaticResource EmojiThemeFontFamilyWithSymbols}"
-                                             AutoFontSize="False"
-                                             IsTextSelectionEnabled="False"
-                                             HyperlinkStyle="None"
-                                             HyperlinkForeground="#FFFFFF"
-                                             HyperlinkFontWeight="SemiBold"
-                                             Padding="0,0,0,4" />
-            </messages:MessageService>
+                                     MaxWidth="480" />
         </DataTemplate>
 
         <DataTemplate x:Name="ServiceMessageAccountInfoTemplate">

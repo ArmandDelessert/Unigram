@@ -17,8 +17,36 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageSuggestBirthdateContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageSuggestBirthdateContent);
+            Click += Service_Click;
         }
+
+        #region InitializeComponent
+
+        private Grid DateRoot;
+        private TextBlock DateDayTitle;
+        private TextBlock DateMonthTitle;
+        private TextBlock DateYearTitle;
+        private TextBlock DateDayValue;
+        private TextBlock DateMonthValue;
+        private TextBlock DateYearValue;
+        private Border View;
+
+        protected override void OnApplyTemplate()
+        {
+            DateRoot = GetTemplateChild(nameof(DateRoot)) as Grid;
+            DateDayTitle = GetTemplateChild(nameof(DateDayTitle)) as TextBlock;
+            DateMonthTitle = GetTemplateChild(nameof(DateMonthTitle)) as TextBlock;
+            DateYearTitle = GetTemplateChild(nameof(DateYearTitle)) as TextBlock;
+            DateDayValue = GetTemplateChild(nameof(DateDayValue)) as TextBlock;
+            DateMonthValue = GetTemplateChild(nameof(DateMonthValue)) as TextBlock;
+            DateYearValue = GetTemplateChild(nameof(DateYearValue)) as TextBlock;
+            View = GetTemplateChild(nameof(View)) as Border;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {

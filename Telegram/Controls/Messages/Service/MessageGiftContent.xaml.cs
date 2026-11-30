@@ -11,6 +11,7 @@ using Telegram.Td;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls.Messages.Service
 {
@@ -21,8 +22,48 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageGiftContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageGiftContent);
         }
+
+        #region InitializeComponent
+
+        private Button Header;
+        private Button Service;
+        private AnimatedImage Animation;
+        private TextBlock Title;
+        private Border Publisher;
+        private TextBlock PublisherLabel;
+        private FormattedTextBlock Subtitle;
+        private Border View;
+        private TextBlock ViewLabel;
+        private Ribbon Ribbon;
+
+        protected override void OnApplyTemplate()
+        {
+            if (Header != null)
+            {
+                Header.Click -= Service_Click;
+                Service.Click -= Service_Click;
+            }
+
+            Header = GetTemplateChild(nameof(Header)) as Button;
+            Service = GetTemplateChild(nameof(Service)) as Button;
+            Animation = GetTemplateChild(nameof(Animation)) as AnimatedImage;
+            Title = GetTemplateChild(nameof(Title)) as TextBlock;
+            Publisher = GetTemplateChild(nameof(Publisher)) as Border;
+            PublisherLabel = GetTemplateChild(nameof(PublisherLabel)) as TextBlock;
+            Subtitle = GetTemplateChild(nameof(Subtitle)) as FormattedTextBlock;
+            View = GetTemplateChild(nameof(View)) as Border;
+            ViewLabel = GetTemplateChild(nameof(ViewLabel)) as TextBlock;
+            Ribbon = GetTemplateChild(nameof(Ribbon)) as Ribbon;
+
+            Header.Click += Service_Click;
+            Service.Click += Service_Click;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {
@@ -210,8 +251,11 @@ namespace Telegram.Controls.Messages.Service
         {
             base.Recycle();
 
-            Animation.Source = null;
-            Subtitle.Clear();
+            if (IsTemplateApplied)
+            {
+                Animation.Source = null;
+                Subtitle.Clear();
+            }
         }
 
         private void Service_Click(object sender, RoutedEventArgs e)

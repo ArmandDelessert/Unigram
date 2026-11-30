@@ -5,9 +5,11 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using Telegram.Controls.Chats;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls.Messages.Service
 {
@@ -16,8 +18,26 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageChatSetBackgroundContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageChatSetBackgroundContent);
+            Click += Service_Click;
         }
+
+        #region InitializeComponent
+
+        private ChatBackgroundPresenter Photo;
+        private Border View;
+        private TextBlock ViewLabel;
+
+        protected override void OnApplyTemplate()
+        {
+            Photo = GetTemplateChild(nameof(Photo)) as ChatBackgroundPresenter;
+            View = GetTemplateChild(nameof(View)) as Border;
+            ViewLabel = GetTemplateChild(nameof(ViewLabel)) as TextBlock;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {

@@ -12,7 +12,9 @@ using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
+using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Shapes;
 
 namespace Telegram.Controls.Messages.Service
 {
@@ -20,8 +22,32 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageHeaderMessageTopicContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageHeaderMessageTopicContent);
+            Click += Service_Click;
         }
+
+        #region InitializeComponent
+
+        private ProfilePicture Photo;
+        private IdentityIcon TypeIcon;
+        private Grid IconRoot;
+        private XamlPath IconPath;
+        private TextBlock IconText;
+        private TextBlock TitleLabel;
+
+        protected override void OnApplyTemplate()
+        {
+            Photo = GetTemplateChild(nameof(Photo)) as ProfilePicture;
+            TypeIcon = GetTemplateChild(nameof(TypeIcon)) as IdentityIcon;
+            IconRoot = GetTemplateChild(nameof(IconRoot)) as Grid;
+            IconPath = GetTemplateChild(nameof(IconPath)) as XamlPath;
+            IconText = GetTemplateChild(nameof(IconText)) as TextBlock;
+            TitleLabel = GetTemplateChild(nameof(TitleLabel)) as TextBlock;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {
@@ -34,7 +60,7 @@ namespace Telegram.Controls.Messages.Service
         /// </summary>
         public void UpdateMessageTopic()
         {
-            if (Message is not MessageViewModel message)
+            if (Message is not MessageViewModel message || !IsTemplateApplied)
             {
                 return;
             }
@@ -77,8 +103,11 @@ namespace Telegram.Controls.Messages.Service
         {
             base.Recycle();
 
-            Photo.Source = null;
-            TypeIcon.ClearStatus();
+            if (IsTemplateApplied)
+            {
+                Photo.Source = null;
+                TypeIcon.ClearStatus();
+            }
         }
 
         private void Service_Click(object sender, RoutedEventArgs e)

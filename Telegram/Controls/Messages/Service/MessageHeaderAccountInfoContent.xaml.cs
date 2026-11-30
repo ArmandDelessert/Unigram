@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using Telegram.Controls.Chats;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 
@@ -14,8 +15,21 @@ namespace Telegram.Controls.Messages.Service
     {
         public MessageHeaderAccountInfoContent()
         {
-            InitializeComponent();
+            DefaultStyleKey = typeof(MessageHeaderAccountInfoContent);
         }
+
+        #region InitializeComponent
+
+        private ChatAccountInfo AccountInfo;
+
+        protected override void OnApplyTemplate()
+        {
+            AccountInfo = GetTemplateChild(nameof(AccountInfo)) as ChatAccountInfo;
+
+            base.OnApplyTemplate();
+        }
+
+        #endregion
 
         protected override void UpdateContent(MessageViewModel message)
         {

@@ -61,6 +61,19 @@
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Content/WebPageContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Content/ThumbnailContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Content/InstantContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageChatHasProtectedContentDisableRequestedContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageChatSetBackgroundContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageGiftContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageGiveawayPrizeStarsContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageHeaderAccountInfoContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageHeaderMessageTopicContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessagePhotoContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageSuggestBirthdateContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageTonWalletTransferContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageUnsupportedContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageUpgradedGiftContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageUpgradedGiftOnChainPurchaseOfferContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageUpgradedGiftPurchaseOfferContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/MessageBubble.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/MessageForwardHeader.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/MessageFooter.xaml" />
@@ -3575,29 +3588,8 @@
         </Setter>
     </Style>
 
-    <Style TargetType="messages:MessageService">
-        <Setter Property="Background"
-                Value="{ThemeResource MessageServiceBackgroundBrush}" />
-        <Setter Property="BorderBrush"
-                Value="Transparent" />
-        <Setter Property="BorderThickness"
-                Value="0" />
-        <Setter Property="Padding"
-                Value="12,2,12,4" />
-        <Setter Property="HorizontalAlignment"
-                Value="Center" />
-        <Setter Property="VerticalAlignment"
-                Value="Center" />
-        <Setter Property="FontSize"
-                Value="{ThemeResource ControlContentThemeFontSize}" />
-        <Setter Property="UseSystemFocusVisuals"
-                Value="True" />
-        <Setter Property="HorizontalContentAlignment"
-                Value="Stretch" />
-        <Setter Property="VerticalContentAlignment"
-                Value="Stretch" />
-        <Setter Property="CornerRadius"
-                Value="{ThemeResource MessageServiceCornerRadius}" />
+    <Style TargetType="messages:MessageService"
+           BasedOn="{StaticResource MessageServiceButtonStyle}">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="messages:MessageService">
@@ -3606,22 +3598,16 @@
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver">
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Background"
-                                                                       Storyboard.TargetName="RootGrid">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource NavigationViewItemBackgroundPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background"
+                                                Value="{ThemeResource NavigationViewItemBackgroundPointerOver}" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Background"
-                                                                       Storyboard.TargetName="RootGrid">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource NavigationViewItemBackgroundPressed}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background"
+                                                Value="{ThemeResource NavigationViewItemBackgroundPressed}" />
+                                    </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
@@ -3631,22 +3617,29 @@
                         </Grid.RowDefinitions>
                         <Grid x:Name="RootGrid"
                               CornerRadius="{TemplateBinding CornerRadius}">
-                            <ContentPresenter x:Name="ContentPresenter"
-                                              AutomationProperties.AccessibilityView="Raw"
-                                              Background="{TemplateBinding Background}"
-                                              CornerRadius="{TemplateBinding CornerRadius}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              ContentTransitions="{TemplateBinding ContentTransitions}"
-                                              Content="{TemplateBinding Content}"
-                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              Padding="{TemplateBinding Padding}"
-                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              BorderBrush="{TemplateBinding BorderBrush}"
-                                              BorderThickness="{TemplateBinding BorderThickness}"
-                                              BackgroundSizing="InnerBorderEdge"
-                                              Opacity="{TemplateBinding ContentOpacity}" />
+                            <Border Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    BackgroundSizing="InnerBorderEdge"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    Padding="{TemplateBinding Padding}"
+                                    Opacity="{TemplateBinding ContentOpacity}">
+                                <local:FormattedTextBlock x:Name="Text"
+                                                          Foreground="#FFFFFF"
+                                                          IconForeground="#FFFFFF"
+                                                          TextAlignment="Center"
+                                                          Style="{StaticResource CaptionFormattedTextBlockStyle}"
+                                                          FontFamily="{StaticResource EmojiThemeFontFamilyWithSymbols}"
+                                                          AutoFontSize="False"
+                                                          IsTextSelectionEnabled="False"
+                                                          HyperlinkStyle="None"
+                                                          HyperlinkForeground="#FFFFFF"
+                                                          HyperlinkFontWeight="SemiBold"
+                                                          Padding="0,0,0,4" />
+                            </Border>
                         </Grid>
                         <messages:ReactionsPanel x:Name="Reactions"
+                                                 x:Load="False"
                                                  MaxWidth="{StaticResource MessageMaxWidth}"
                                                  HorizontalAlignment="Stretch"
                                                  HorizontalContentAlignment="Center"
