@@ -2942,6 +2942,11 @@ namespace Telegram.Views
                     }
                 }
 
+                // With the drawer's removal, so the footer shrinks and the scrim returns to its top
+                // in the same frame.
+                _footerScrimLayout?.StopAnimation("Inset");
+                _footerScrimLayout?.InsertScalar("Inset", 0);
+
                 UpdateTextAreaRadius();
             };
 
@@ -2965,8 +2970,17 @@ namespace Telegram.Views
             fade2.InsertKeyFrame(1, show ? 1 : 0);
             fade2.Duration = Constants.FastAnimation;
 
+            // The footer is the drawer's height for the whole animation, and the scrim follows the
+            // clip's top rather than the footer's.
+            var inset = textArea.Compositor.CreateScalarKeyFrameAnimation();
+            inset.InsertKeyFrame(0, show ? value : 0);
+            inset.InsertKeyFrame(1, show ? 0 : value);
+            inset.Duration = Constants.FastAnimation;
+
             rect.StartAnimation("Offset", animClip3);
             messages.StartAnimation("Offset", anim1);
+
+            _footerScrimLayout?.StartAnimation("Inset", inset);
 
             textMain.StartAnimation("Opacity", fade1);
 
