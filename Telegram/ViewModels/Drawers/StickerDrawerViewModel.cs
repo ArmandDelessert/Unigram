@@ -136,39 +136,35 @@ namespace Telegram.ViewModels.Drawers
 
         // The search in flight, kept apart from SearchStickers because that one also holds the
         // plain list the premium category produces, which has no cascade to cancel.
-        private SearchStickerSetsCollection _searchCollection;
+        private StickerSearch _search;
 
-        private RangeObservableCollection<StickerSetViewModel> _searchStickers;
-        public RangeObservableCollection<StickerSetViewModel> SearchStickers
+        private GroupedItemsView _searchStickers;
+        /// <summary>
+        /// What a search found, or null while nothing is searched.
+        /// </summary>
+        public GroupedItemsView SearchStickers
         {
             get => _searchStickers;
-            set => Set(ref _searchStickers, value);
+            private set => Set(ref _searchStickers, value);
         }
 
         /// <summary>
-        /// Starts a search and hands back the collection it will fill. The cascade runs on its
-        /// own; the caller awaits <see cref="SearchStickerSetsCollection.SearchAsync"/> on the
-        /// result when it needs to know that it has finished.
+        /// Starts a search and hands back the driver filling its view. The cascade runs on its
+        /// own; the caller awaits <see cref="StickerSearch.SearchAsync"/> on the result when it
+        /// needs to know that it has finished.
         /// </summary>
-        public SearchStickerSetsCollection Search(string query, bool emojiOnly)
+        public StickerSearch Search(string query, bool emojiOnly)
         {
-            // Whatever the previous query still has in flight belongs to a list that is about to
-            // be replaced, and must not write into it.
-            _searchCollection?.Cancel();
-            _searchCollection = null;
-
             if (string.IsNullOrWhiteSpace(query))
             {
-                SearchStickers = null;
+                SetSearch(null, null);
                 return null;
             }
 
-            var items = new SearchStickerSetsCollection(ClientService, new StickerTypeRegular(), query, _chatId, emojiOnly);
+            var search = new StickerSearch(ClientService, new StickerTypeRegular(), query, _chatId, emojiOnly);
+            SetSearch(search, search.View);
 
-            _searchCollection = items;
-            SearchStickers = items;
-
-            return items;
+            return search;
         }
 
         public async Task SearchAsync(EmojiCategorySource source)
@@ -183,24 +179,36 @@ namespace Telegram.ViewModels.Drawers
             }
             else
             {
-                _searchCollection?.Cancel();
-                _searchCollection = null;
-
-                SearchStickers = new RangeObservableCollection<StickerSetViewModel>();
+                var pending = new GroupedItemsView();
+                SetSearch(null, pending);
 
                 var response = await ClientService.SendAsync(new GetPremiumStickers(100));
-                if (response is Stickers stickers)
+                if (response is Stickers stickers && SearchStickers == pending && !_detached)
                 {
-                    // Filled before it is bound: adding the group afterwards would mutate the
-                    // grouped source the drawer is already showing.
-                    SearchStickers = new RangeObservableCollection<StickerSetViewModel>
+                    var group = new StickerListGroup(ClientService, new StickerSetInfo
                     {
-                        new StickerSetViewModel(ClientService,
-                            new StickerSetInfo(0, string.Empty, "emoji", null, null, false, false, false, false, new StickerTypeRegular(), false, false, false, stickers.StickersValue.Count, stickers.StickersValue),
-                            new StickerSet(0, string.Empty, "emoji", null, null, false, false, false, false, new StickerTypeRegular(), false, false, false, stickers.StickersValue, Array.Empty<Emojis>()))
-                    };
+                        Title = string.Empty,
+                        Name = "emoji",
+                        StickerType = new StickerTypeRegular()
+                    });
+
+                    group.Update(stickers.StickersValue);
+
+                    // Filled before it is bound, so nothing is raised.
+                    SetSearch(null, new GroupedItemsView(new ItemsGroup[] { group }));
                 }
             }
+        }
+
+        private void SetSearch(StickerSearch search, GroupedItemsView view)
+        {
+            // Whatever the previous query still has in flight belongs to a list that is being
+            // replaced, and must not raise into it.
+            _search?.Cancel();
+            _search = search;
+
+            SearchStickers?.Detach();
+            SearchStickers = view;
         }
 
         public async void UpdateSupergroupFullInfo(Chat chat, Supergroup group, SupergroupFullInfo fullInfo)
@@ -357,6 +365,9 @@ namespace Telegram.ViewModels.Drawers
         {
             _detached = true;
             SavedStickers?.Detach();
+
+            _search?.Cancel();
+            SearchStickers?.Detach();
         }
 
         private IReadOnlyList<Sticker> ExcludeFavorites(Vector<Sticker> recent)
@@ -955,7 +966,7 @@ namespace Telegram.ViewModels.Drawers
     }
 
     /// <summary>
-    /// The sticker panel search. Runs four sources, in this order: stickers already installed, then what the server finds, then
+    /// The sticker panel search, filling a view of its own. Runs four sources, in this order: stickers already installed, then what the server finds, then
     /// the packs whose name matches — locally first, then on the server.
     /// </summary>
     /// <remarks>
@@ -963,7 +974,7 @@ namespace Telegram.ViewModels.Drawers
     /// <see cref="SearchAsync"/>, and applies each source as it lands rather than waiting for the
     /// slowest one.
     /// </remarks>
-    public partial class SearchStickerSetsCollection : IncrementalCollection<StickerSetViewModel>
+    public sealed partial class StickerSearch : IIncrementalCollectionOwner
     {
         // What one page asks for. It is part of the key TDLib caches the result under, so it has
         // to be the same on every page or none of them ever hit.
@@ -986,12 +997,12 @@ namespace Telegram.ViewModels.Drawers
         // twice, and by the pages of the cloud pass, which can overlap.
         private readonly HashSet<int> _ids = new();
 
-        private StickerSetViewModel _cloudSet;
+        private StickerResultsGroup _cloudGroup;
         private int _offset;
 
         private bool _cancelled;
 
-        public SearchStickerSetsCollection(IClientService clientService, StickerType type, string query, long chatId, bool emojiOnly)
+        public StickerSearch(IClientService clientService, StickerType type, string query, long chatId, bool emojiOnly)
         {
             _clientService = clientService;
             _type = type;
@@ -1003,8 +1014,13 @@ namespace Telegram.ViewModels.Drawers
             _cloudQuery = emojiOnly ? string.Empty : query;
 
             // Nothing to page until the first cloud page has come back and said there is.
-            HasMoreItems = false;
+            View = new GroupedItemsView
+            {
+                Loader = this
+            };
         }
+
+        public GroupedItemsView View { get; }
 
         /// <summary>
         /// Stops applying anything further. The cascade is not driven by the list, so there is no
@@ -1013,7 +1029,7 @@ namespace Telegram.ViewModels.Drawers
         public void Cancel()
         {
             _cancelled = true;
-            HasMoreItems = false;
+            View.Detach();
         }
 
         public async Task SearchAsync()
@@ -1035,13 +1051,13 @@ namespace Telegram.ViewModels.Drawers
             await SearchCloudStickersAsync(Strings.StickerOrEmojiGlobalSearchResult);
         }
 
-        protected override async Task<IncrementalLoadResult> OnLoadMoreItemsAsync(uint count)
+        async Task<IncrementalLoadResult> IIncrementalCollectionOwner.LoadMoreItemsAsync(uint count)
         {
-            var before = _cloudSet?.Stickers.Count ?? 0;
+            var before = _cloudGroup?.Count ?? 0;
             await SearchCloudStickersAsync(Strings.StickerOrEmojiGlobalSearchResult);
 
-            var added = (_cloudSet?.Stickers.Count ?? 0) - before;
-            return new IncrementalLoadResult((uint)Math.Max(added, 0), HasMoreItems);
+            var added = (_cloudGroup?.Count ?? 0) - before;
+            return new IncrementalLoadResult((uint)Math.Max(added, 0), View.HasMoreItems);
         }
 
         private async Task ResolveEmojisAsync()
@@ -1064,8 +1080,8 @@ namespace Telegram.ViewModels.Drawers
 
         private async Task SearchLocalStickersAsync()
         {
-            // By the emoji the query resolved to, which is how both other clients look up what is
-            // installed. Passing the text instead finds almost nothing: get_stickers drops the
+            // By the emoji the query resolved to, which is how installed stickers are looked up.
+            // Passing the text instead finds almost nothing: get_stickers drops the
             // whole emoji list if any word in the query isn't an emoji, and falls back to matching
             // per-sticker keywords, which most regular sets don't carry. The text is still worth
             // one attempt when nothing resolved, since those keywords are all there is to go on.
@@ -1077,7 +1093,7 @@ namespace Telegram.ViewModels.Drawers
                 var found = Collect(stickers);
                 if (found.Count > 0)
                 {
-                    AddGroup(CreateGroup(Strings.StickerOrEmojiSearchResult, found));
+                    View.AddGroup(new StickerResultsGroup(_clientService, CreateInfo(Strings.StickerOrEmojiSearchResult), found));
                 }
             }
         }
@@ -1085,16 +1101,21 @@ namespace Telegram.ViewModels.Drawers
         private async Task SearchCloudStickersAsync(string title)
         {
             var response = await _clientService.SendAsync(new SearchStickers(_type, _emojis, _cloudQuery, new[] { _inputLanguage }, _offset, Limit));
-            if (response is not Stickers stickers || _cancelled)
+            if (_cancelled)
             {
-                HasMoreItems = false;
+                return;
+            }
+
+            if (response is not Stickers stickers)
+            {
+                View.HasMoreItems = false;
                 return;
             }
 
             _offset += stickers.StickersValue.Count;
 
             // td_api has no next offset to hand back, so a short page is the end of the results.
-            HasMoreItems = stickers.StickersValue.Count >= Limit;
+            View.HasMoreItems = stickers.StickersValue.Count >= Limit;
 
             var found = Collect(stickers);
             if (found.Count == 0)
@@ -1102,16 +1123,14 @@ namespace Telegram.ViewModels.Drawers
                 return;
             }
 
-            if (_cloudSet == null)
+            if (_cloudGroup == null)
             {
-                _cloudSet = CreateGroup(title, found);
-                AddGroup(_cloudSet);
+                _cloudGroup = new StickerResultsGroup(_clientService, CreateInfo(title), found);
+                View.AddGroup(_cloudGroup);
             }
             else
             {
-                // A page after the first lands inside a group the list is already showing, which
-                // is an ordinary item add rather than the group add below.
-                _cloudSet.Stickers.AddRange(found.Select(x => new StickerViewModel(_clientService, x)));
+                _cloudGroup.Add(found);
             }
         }
 
@@ -1120,22 +1139,32 @@ namespace Telegram.ViewModels.Drawers
             var response = await _clientService.SendAsync(new SearchInstalledStickerSets(_type, _query, Limit));
             if (response is StickerSets sets && !_cancelled)
             {
-                AddGroups(sets.Sets.Select(x => new StickerSetViewModel(_clientService, x)));
+                foreach (var info in sets.Sets)
+                {
+                    View.AddGroup(new StickerSetGroup(_clientService, info));
+                }
             }
         }
 
         private async Task SearchCloudSetsAsync()
         {
+            // Shown by their covers only.
             var response = await _clientService.SendAsync(new SearchStickerSets(_type, _query));
             if (response is StickerSets sets && !_cancelled)
             {
-                AddGroups(sets.Sets.Select(x => new StickerSetViewModel(_clientService, x, x.Covers)));
+                foreach (var info in sets.Sets)
+                {
+                    var group = new StickerListGroup(_clientService, info);
+                    group.Update((IReadOnlyList<Sticker>)info.Covers ?? Array.Empty<Sticker>());
+
+                    View.AddGroup(group);
+                }
             }
         }
 
-        private MutableVector<Sticker> Collect(Stickers stickers)
+        private List<Sticker> Collect(Stickers stickers)
         {
-            var result = new MutableVector<Sticker>();
+            var result = new List<Sticker>(stickers.StickersValue.Count);
 
             foreach (var sticker in stickers.StickersValue)
             {
@@ -1148,42 +1177,14 @@ namespace Telegram.ViewModels.Drawers
             return result;
         }
 
-        private StickerSetViewModel CreateGroup(string title, MutableVector<Sticker> stickers)
+        private StickerSetInfo CreateInfo(string title)
         {
-            return new StickerSetViewModel(_clientService,
-                new StickerSetInfo(0, title, "emoji", null, null, false, false, false, false, _type, false, false, false, stickers.Count, stickers),
-                new StickerSet(0, title, "emoji", null, null, false, false, false, false, _type, false, false, false, stickers, Array.Empty<Emojis>()));
-        }
-
-        // Appending a group to a live grouped source takes the GridView through
-        // ModernCollectionBasePanel::OnGroupAdded, whose incremental group-cache renewal
-        // faults; a single Reset makes it rebuild the cache instead.
-        private void AddGroup(StickerSetViewModel group)
-        {
-            using (SuppressEvents())
+            return new StickerSetInfo
             {
-                Add(group);
-            }
-
-            Reset();
-        }
-
-        private void AddGroups(IEnumerable<StickerSetViewModel> groups)
-        {
-            var count = Count;
-
-            using (SuppressEvents())
-            {
-                foreach (var group in groups)
-                {
-                    Add(group);
-                }
-            }
-
-            if (Count != count)
-            {
-                Reset();
-            }
+                Title = title,
+                Name = "emoji",
+                StickerType = _type
+            };
         }
     }
 }

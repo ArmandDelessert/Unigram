@@ -8,6 +8,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading.Tasks;
 using Windows.Foundation;
 using Windows.Foundation.Collections;
 using Windows.UI.Xaml;
@@ -35,7 +37,7 @@ namespace Telegram.Collections
     /// while the ranges change, never from inside layout.
     /// UI thread only.
     /// </remarks>
-    public sealed partial class GroupedItemsView : VirtualVector, ICollectionView, IItemsRangeInfo
+    public sealed partial class GroupedItemsView : VirtualVector, ICollectionView, IItemsRangeInfo, ISupportIncrementalLoading
     {
         private readonly List<ItemsGroup> _groups = new();
         private readonly GroupsVector _groupsVector;
@@ -61,6 +63,12 @@ namespace Telegram.Collections
         // The groups in range at the last tick, so the ones that have left it can be told.
         private readonly List<ItemsGroup> _inRange = new();
         private int _tick;
+
+        private const int EmptyLoadLimit = 3;
+
+        private Task<LoadMoreItemsResult> _loading;
+        private bool _hasMoreItems;
+        private int _emptyLoads;
 
         public GroupedItemsView()
         {
@@ -543,8 +551,6 @@ namespace Telegram.Collections
 
         public int CurrentPosition => -1;
 
-        public bool HasMoreItems => false;
-
         public bool IsCurrentAfterLast => false;
 
         public bool IsCurrentBeforeFirst => true;
@@ -569,7 +575,83 @@ namespace Telegram.Collections
 
         public bool MoveCurrentToPrevious() => false;
 
-        public IAsyncOperation<LoadMoreItemsResult> LoadMoreItemsAsync(uint count) => throw new NotSupportedException();
+        #endregion
+
+        #region ISupportIncrementalLoading
+
+        /// <summary>
+        /// Where further items come from, for a list that pages. It adds them to its groups itself
+        /// and sets <see cref="HasMoreItems"/>; the view only makes sure one load runs at a time.
+        /// </summary>
+        public IIncrementalCollectionOwner Loader { get; set; }
+
+        public bool HasMoreItems
+        {
+            get => _hasMoreItems && Loader != null && !_detached;
+            set => _hasMoreItems = value;
+        }
+
+        // The list and a scroll loader can both ask, so a second caller gets the load in flight.
+        public IAsyncOperation<LoadMoreItemsResult> LoadMoreItemsAsync(uint count)
+        {
+            return IncrementalLoading.Run(_ => LoadMoreItems(count));
+        }
+
+        private Task<LoadMoreItemsResult> LoadMoreItems(uint count)
+        {
+            if (_loading != null)
+            {
+                return _loading;
+            }
+
+            var loading = LoadMoreItemsImpl(count);
+
+            // One that completed inline has already run its finally.
+            if (!loading.IsCompleted)
+            {
+                _loading = loading;
+            }
+
+            return loading;
+        }
+
+        private async Task<LoadMoreItemsResult> LoadMoreItemsImpl(uint count)
+        {
+            if (!HasMoreItems)
+            {
+                return default;
+            }
+
+            try
+            {
+                var result = await Loader.LoadMoreItemsAsync(count);
+
+                _hasMoreItems = result.HasMoreItems;
+
+                // A page filtered away entirely is legitimate, but one that never adds anything
+                // while saying there is more would be asked for forever.
+                if (result.Count > 0)
+                {
+                    _emptyLoads = 0;
+                }
+                else if (_hasMoreItems && ++_emptyLoads >= EmptyLoadLimit)
+                {
+                    _hasMoreItems = false;
+                }
+
+                return new LoadMoreItemsResult { Count = result.Count };
+            }
+            catch (Exception ex)
+            {
+                _hasMoreItems = false;
+                Logger.Error(ex);
+                return default;
+            }
+            finally
+            {
+                _loading = null;
+            }
+        }
 
         #endregion
     }

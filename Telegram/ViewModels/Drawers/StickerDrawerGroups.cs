@@ -203,6 +203,31 @@ namespace Telegram.ViewModels.Drawers
     }
 
     /// <summary>
+    /// Stickers a search found, which later pages are added to at the end.
+    /// </summary>
+    public sealed partial class StickerResultsGroup : StickerGroup
+    {
+        private readonly List<Sticker> _stickers;
+
+        public StickerResultsGroup(IClientService clientService, StickerSetInfo info, List<Sticker> stickers)
+            : base(clientService, info, stickers.Count)
+        {
+            _stickers = stickers;
+        }
+
+        public void Add(List<Sticker> stickers)
+        {
+            _stickers.AddRange(stickers);
+            Append(_stickers.Count);
+        }
+
+        protected override StickerViewModel CreateItem(int index)
+        {
+            return new StickerViewModel(_clientService, _stickers[index]);
+        }
+    }
+
+    /// <summary>
     /// The sticker set a supergroup has chosen, shown with the chat's photo on the toolbar.
     /// </summary>
     public sealed partial class SupergroupStickerGroup : StickerListGroup
