@@ -956,6 +956,45 @@ namespace winrt::Telegram::Native::implementation
         }
     }
 
+    void Direct2DDevice::Blur(SoftwareBitmap const& bitmap, float blurAmount)
+    {
+        if (bitmap.BitmapPixelFormat() != BitmapPixelFormat::Bgra8)
+        {
+            throw winrt::hresult_invalid_argument();
+        }
+
+        auto width = static_cast<uint32_t>(bitmap.PixelWidth());
+        auto height = static_cast<uint32_t>(bitmap.PixelHeight());
+        auto rowSizeBytes = width * 4;
+
+        auto buffer = bitmap.LockBuffer(BitmapBufferAccessMode::ReadWrite);
+        auto reference = buffer.CreateReference();
+        auto plane = buffer.GetPlaneDescription(0);
+        auto pixels = reference.data() + plane.StartIndex;
+        auto stride = static_cast<uint32_t>(plane.Stride);
+
+        if (stride == rowSizeBytes)
+        {
+            GaussianBlur::Apply(pixels, width, height, blurAmount);
+            return;
+        }
+
+        // GaussianBlur indexes rows by width * 4.
+        std::vector<uint8_t> packed(static_cast<size_t>(rowSizeBytes) * height);
+
+        for (uint32_t y = 0; y < height; ++y)
+        {
+            memcpy(packed.data() + static_cast<size_t>(y) * rowSizeBytes, pixels + static_cast<size_t>(y) * stride, rowSizeBytes);
+        }
+
+        GaussianBlur::Apply(packed.data(), width, height, blurAmount);
+
+        for (uint32_t y = 0; y < height; ++y)
+        {
+            memcpy(pixels + static_cast<size_t>(y) * stride, packed.data() + static_cast<size_t>(y) * rowSizeBytes, rowSizeBytes);
+        }
+    }
+
     SoftwareBitmap Direct2DDevice::DrawBlurred(hstring fileName, float blurAmount)
     {
         HRESULT result;

@@ -391,6 +391,7 @@ namespace winrt::Telegram::Native::implementation
         static HRESULT WriteBytes(array_view<uint8_t const> hash, IRandomAccessStream randomAccessStream) noexcept;
         static IBuffer DrawWebP(hstring fileName, int32_t maxWidth, int32_t& pixelWidth, int32_t& pixelHeight) noexcept;
         static bool IsWebP(hstring fileName, int32_t& pixelWidth, int32_t& pixelHeight) noexcept;
+        static void Blur(SoftwareBitmap const& bitmap, float blurAmount);
 
         IVector<hstring> GetSystemFontFamilies(IVector<hstring> localeNames);
 

@@ -32,6 +32,10 @@ namespace Telegram.Native
         static Windows.Storage.Streams.IBuffer DrawWebP(String fileName, Int32 maxWidth, out Int32 pixelWidth, out Int32 pixelHeight);
         static Boolean IsWebP(String fileName, out Int32 pixelWidth, out Int32 pixelHeight);
 
+        // In place, on the CPU, with no device: Bgra8, and premultiplied unless alpha is ignored.
+        // The amount is a standard deviation, as DrawBlurred's is.
+        static void Blur(Windows.Graphics.Imaging.SoftwareBitmap bitmap, Single blurAmount);
+
         Windows.Foundation.Collections.IVector<String> GetSystemFontFamilies(Windows.Foundation.Collections.IVector<String> localeNames);
 
         FreeformGradientSurface CreateFreeformGradient(Windows.Foundation.Collections.IVectorView<Int32> colors);
