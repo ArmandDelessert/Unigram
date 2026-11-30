@@ -30,10 +30,11 @@
                         <chats:ChatBackgroundControl x:Name="BackgroundControl"
                                                      CornerRadius="4" />
                         <StackPanel Padding="0,10">
-                            <messages:MessageService HorizontalAlignment="Center"
-                                                     VerticalAlignment="Center"
-                                                     Padding="12,8,12,12"
-                                                     Width="216">
+                            <Button Style="{StaticResource MessageServiceButtonStyle}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Padding="12,8,12,12"
+                                    Width="216">
                                 <StackPanel>
                                     <TextBlock Text="{x:Bind ConvertTitle(ViewModel.Title), Mode=OneWay}"
                                                TextAlignment="Center"
@@ -55,7 +56,7 @@
                                                             IsViewportAware="True"
                                                             LoopCount="0" />
                                 </StackPanel>
-                            </messages:MessageService>
+                            </Button>
                         </StackPanel>
                     </Grid>
 

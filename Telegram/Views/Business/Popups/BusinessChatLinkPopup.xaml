@@ -39,15 +39,16 @@
                                    Style="{StaticResource BodyTextBlockStyle}"
                                    Margin="0,4,0,8" />
 
-                        <messages:MessageService Click="Link_Click"
-                                                 HorizontalAlignment="Center"
-                                                 Padding="8,2,8,3"
-                                                 CornerRadius="4">
+                        <Button Style="{StaticResource MessageServiceButtonStyle}"
+                                Click="Link_Click"
+                                HorizontalAlignment="Center"
+                                Padding="8,2,8,3"
+                                CornerRadius="4">
                             <TextBlock x:Name="LinkButton"
                                        Foreground="#FFFFFF"
                                        TextAlignment="Center"
                                        Style="{StaticResource CaptionTextBlockStyle}" />
-                        </messages:MessageService>
+                        </Button>
 
                     </StackPanel>
                 </Border>

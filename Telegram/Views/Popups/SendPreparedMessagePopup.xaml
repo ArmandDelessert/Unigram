@@ -22,11 +22,11 @@
                     <chats:ChatBackgroundControl x:Name="BackgroundControl" />
                     <StackPanel Padding="12,8"
                                 Spacing="8">
-                        <messages:MessageService>
+                        <Button Style="{StaticResource MessageServiceButtonStyle}">
                             <TextBlock Text="{CustomResource BotShareMessagePreview}"
                                        Foreground="#FFFFFF"
                                        FontSize="12" />
-                        </messages:MessageService>
+                        </Button>
 
                         <messages:MessageBubble x:Name="Message"
                                                 HorizontalAlignment="Left" />

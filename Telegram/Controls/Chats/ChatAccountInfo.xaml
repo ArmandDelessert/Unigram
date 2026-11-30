@@ -16,11 +16,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <messages:MessageService IsTabStop="False"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center"
-                                 Padding="12,0,12,0"
-                                 MinWidth="216">
+        <Button Style="{StaticResource MessageServiceButtonStyle}"
+                IsTabStop="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Padding="12,0,12,0"
+                MinWidth="216">
             <Grid Padding="0,8">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -110,36 +111,38 @@
                     </Paragraph>
                 </RichTextBlock>
             </Grid>
-        </messages:MessageService>
+        </Button>
 
-        <messages:MessageService x:Name="FullNameInfo"
-                                 IsTabStop="False"
-                                 Margin="0,4,0,0"
-                                 Padding="12,2,12,0"
-                                 MaxWidth="480"
-                                 Visibility="Collapsed"
-                                 Grid.Row="1">
+        <Button x:Name="FullNameInfo"
+                Style="{StaticResource MessageServiceButtonStyle}"
+                IsTabStop="False"
+                Margin="0,4,0,0"
+                Padding="12,2,12,0"
+                MaxWidth="480"
+                Visibility="Collapsed"
+                Grid.Row="1">
             <TextBlock x:Name="FullName"
                        Foreground="#FFFFFF"
                        TextAlignment="Center"
                        Style="{StaticResource CaptionTextBlockStyle}"
                        FontFamily="{StaticResource EmojiThemeFontFamilyWithSymbols}"
                        Padding="0,0,0,4" />
-        </messages:MessageService>
+        </Button>
 
-        <messages:MessageService x:Name="PhotoInfo"
-                                 IsTabStop="False"
-                                 Margin="0,4,0,0"
-                                 Padding="12,2,12,0"
-                                 MaxWidth="480"
-                                 Visibility="Collapsed"
-                                 Grid.Row="2">
+        <Button x:Name="PhotoInfo"
+                Style="{StaticResource MessageServiceButtonStyle}"
+                IsTabStop="False"
+                Margin="0,4,0,0"
+                Padding="12,2,12,0"
+                MaxWidth="480"
+                Visibility="Collapsed"
+                Grid.Row="2">
             <TextBlock x:Name="Photo"
                        Foreground="#FFFFFF"
                        TextAlignment="Center"
                        Style="{StaticResource CaptionTextBlockStyle}"
                        FontFamily="{StaticResource EmojiThemeFontFamilyWithSymbols}"
                        Padding="0,0,0,4" />
-        </messages:MessageService>
+        </Button>
     </Grid>
 </UserControl>

@@ -348,10 +348,11 @@
                     </ControlTemplate>
                 </Button.Template>
                 <StackPanel>
-                    <messages:MessageService Click="ContinueLastThread_Click"
-                                             Margin="0,8,0,0"
-                                             Padding="0"
-                                             MaxWidth="480">
+                    <Button Style="{StaticResource MessageServiceButtonStyle}"
+                            Click="ContinueLastThread_Click"
+                            Margin="0,8,0,0"
+                            Padding="0"
+                            MaxWidth="480">
                         <Grid Padding="4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition />
@@ -377,7 +378,7 @@
                                        Grid.Column="1" />
                         </Grid>
 
-                    </messages:MessageService>
+                    </Button>
 
                     <messages:DashedLine StrokeThickness="2"
                                          StrokeDashArray="1 2"
@@ -387,11 +388,12 @@
                                          Margin="0,4,0,0" />
 
                     <Grid Width="200">
-                        <messages:MessageService x:Name="Service"
-                                                 Click="NewThread_Click"
-                                                 Margin="0,4,0,0"
-                                                 Padding="12,2,12,0"
-                                                 Width="200">
+                        <Button x:Name="Service"
+                                Style="{StaticResource MessageServiceButtonStyle}"
+                                Click="NewThread_Click"
+                                Margin="0,4,0,0"
+                                Padding="12,2,12,0"
+                                Width="200">
                             <StackPanel>
                                 <Border Background="{ThemeResource MessageServiceBackgroundBrush}"
                                         HorizontalAlignment="Center"
@@ -431,14 +433,15 @@
                                            FontSize="16"
                                            Margin="0,0,0,8" />
                             </StackPanel>
-                        </messages:MessageService>
+                        </Button>
                     </Grid>
                 </StackPanel>
             </messages:MessageService>
         </DataTemplate>
 
         <DataTemplate x:Name="ServiceMessageUnreadTemplate">
-            <messages:MessageService AutomationProperties.Name="{CustomResource UnreadMessages}"
+            <messages:MessageService Style="{StaticResource MessageServiceButtonStyle}"
+                                     AutomationProperties.Name="{CustomResource UnreadMessages}"
                                      HorizontalAlignment="Stretch"
                                      CornerRadius="0"
                                      Margin="0,8,0,0"
@@ -870,24 +873,26 @@
                             HorizontalAlignment="Center"
                             Padding="0,8,0,0"
                             Canvas.ZIndex="1">
-                        <messages:MessageService x:Name="DateHeader"
-                                                 Click="Date_Click">
+                        <Button x:Name="DateHeader"
+                                Style="{StaticResource MessageServiceButtonStyle}"
+                                Click="Date_Click">
                             <TextBlock x:Name="DateHeaderLabel"
                                        Text="31 dicembre 2017"
                                        Foreground="White"
                                        TextAlignment="Center"
                                        FontFamily="{ThemeResource EmojiThemeFontFamily}"
                                        Style="{StaticResource CaptionTextBlockStyle}" />
-                        </messages:MessageService>
+                        </Button>
                     </Border>
                     <Border x:Name="ForumTopicHeaderPanel"
                             Visibility="Collapsed"
                             HorizontalAlignment="Center"
                             Padding="0,8,0,0">
-                        <messages:MessageService x:Name="ForumTopicHeader"
-                                                 SizeChanged="ForumTopic_SizeChanged"
-                                                 Click="ForumTopic_Click"
-                                                 Padding="0">
+                        <Button x:Name="ForumTopicHeader"
+                                Style="{StaticResource MessageServiceButtonStyle}"
+                                SizeChanged="ForumTopic_SizeChanged"
+                                Click="ForumTopic_Click"
+                                Padding="0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -939,7 +944,7 @@
                                            VerticalAlignment="Center"
                                            Grid.Column="2" />
                             </Grid>
-                        </messages:MessageService>
+                        </Button>
                     </Border>
                 </StackPanel>
             </controls:SlidePanel>
@@ -1072,11 +1077,12 @@
                     <StackPanel x:Name="EmptyChatRoot"
                                 x:Load="False"
                                 VerticalAlignment="Center">
-                        <messages:MessageService Click="EmptyChat_Click"
-                                                 HorizontalAlignment="Center"
-                                                 VerticalAlignment="Center"
-                                                 Padding="12,8,12,12"
-                                                 Width="216">
+                        <Button Style="{StaticResource MessageServiceButtonStyle}"
+                                Click="EmptyChat_Click"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Padding="12,8,12,12"
+                                Width="216">
                             <StackPanel>
                                 <TextBlock x:Name="EmptyChatTitle"
                                            TextAlignment="Center"
@@ -1097,28 +1103,30 @@
                                                         IsViewportAware="True"
                                                         LoopCount="0" />
                             </StackPanel>
-                        </messages:MessageService>
+                        </Button>
 
-                        <messages:MessageService x:Name="EmptyChatHowRoot"
-                                                 Click="EmptyChatHow_Click"
-                                                 Margin="0,8,0,0"
-                                                 Padding="12,2,12,0">
+                        <Button x:Name="EmptyChatHowRoot"
+                                Style="{StaticResource MessageServiceButtonStyle}"
+                                Click="EmptyChatHow_Click"
+                                Margin="0,8,0,0"
+                                Padding="12,2,12,0">
                             <TextBlock x:Name="EmptyChatHow"
                                        Foreground="#FFFFFF"
                                        TextAlignment="Center"
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        FontFamily="{StaticResource EmojiThemeFontFamilyWithSymbols}"
                                        Padding="0,0,0,4" />
-                        </messages:MessageService>
+                        </Button>
                     </StackPanel>
 
-                    <messages:MessageService x:Name="RestrictsNewChats"
-                                             x:Load="False"
-                                             Click="RestrictsNewChats_Click"
-                                             HorizontalAlignment="Center"
-                                             VerticalAlignment="Center"
-                                             Padding="12,0,12,0"
-                                             Width="216">
+                    <Button x:Name="RestrictsNewChats"
+                            x:Load="False"
+                            Style="{StaticResource MessageServiceButtonStyle}"
+                            Click="RestrictsNewChats_Click"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Padding="12,0,12,0"
+                            Width="216">
                         <StackPanel>
                             <Border Background="{ThemeResource MessageServiceBackgroundBrush}"
                                     CornerRadius="60"
@@ -1154,7 +1162,7 @@
                                            Style="{StaticResource CaptionTextBlockStyle}" />
                             </Border>
                         </StackPanel>
-                    </messages:MessageService>
+                    </Button>
 
                     <!-- The message dust bursts, which outlive the rows they were cut from. -->
                     <Border x:Name="DustHost"

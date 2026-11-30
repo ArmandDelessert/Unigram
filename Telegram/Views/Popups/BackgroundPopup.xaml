@@ -619,13 +619,14 @@
                 <Grid>
                     <StackPanel Padding="0,40,0,2"
                                 VerticalAlignment="Bottom">
-                        <messages:MessageService Margin="0,8,0,4">
+                        <Button Style="{StaticResource MessageServiceButtonStyle}"
+                                Margin="0,8,0,4">
                             <TextBlock x:Name="Service1"
                                        Text="{CustomResource MessageScheduleToday}"
                                        Foreground="White"
                                        TextAlignment="Center"
                                        Style="{StaticResource CaptionTextBlockStyle}" />
-                        </messages:MessageService>
+                        </Button>
 
                         <messages:MessageBubble x:Name="Message1"
                                                 HorizontalAlignment="Left" />
@@ -832,44 +833,47 @@
                          Visibility="Collapsed"
                          Grid.Row="3" />
 
-            <messages:MessageService x:Name="PrimaryButton"
-                                     Click="Primary_Click"
-                                     Foreground="#FFFFFF"
-                                     Padding="{ThemeResource ButtonPadding}"
-                                     BorderBrush="{ThemeResource ButtonBorderBrush}"
-                                     BorderThickness="{ThemeResource ButtonBorderThemeThickness}"
-                                     CornerRadius="{ThemeResource ControlCornerRadius}"
-                                     HorizontalAlignment="Stretch"
-                                     HorizontalContentAlignment="Center"
-                                     Height="32"
-                                     Margin="24,8,24,0"
-                                     Grid.Row="4" />
+            <Button x:Name="PrimaryButton"
+                    Style="{StaticResource MessageServiceButtonStyle}"
+                    Click="Primary_Click"
+                    Foreground="#FFFFFF"
+                    Padding="{ThemeResource ButtonPadding}"
+                    BorderBrush="{ThemeResource ButtonBorderBrush}"
+                    BorderThickness="{ThemeResource ButtonBorderThemeThickness}"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Height="32"
+                    Margin="24,8,24,0"
+                    Grid.Row="4" />
 
-            <messages:MessageService x:Name="SecondaryButton"
-                                     Click="Secondary_Click"
-                                     Foreground="#FFFFFF"
-                                     FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
-                                     Padding="{ThemeResource ButtonPadding}"
-                                     BorderBrush="{ThemeResource ButtonBorderBrush}"
-                                     BorderThickness="{ThemeResource ButtonBorderThemeThickness}"
-                                     CornerRadius="{ThemeResource ControlCornerRadius}"
-                                     HorizontalAlignment="Stretch"
-                                     HorizontalContentAlignment="Center"
-                                     Height="32"
-                                     Margin="24,8,24,24"
-                                     Grid.Row="5" />
+            <Button x:Name="SecondaryButton"
+                    Style="{StaticResource MessageServiceButtonStyle}"
+                    Click="Secondary_Click"
+                    Foreground="#FFFFFF"
+                    FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
+                    Padding="{ThemeResource ButtonPadding}"
+                    BorderBrush="{ThemeResource ButtonBorderBrush}"
+                    BorderThickness="{ThemeResource ButtonBorderThemeThickness}"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Height="32"
+                    Margin="24,8,24,24"
+                    Grid.Row="5" />
 
         </Grid>
 
-        <messages:MessageService x:Name="CloseButton"
-                                 Content="{CustomResource Cancel}"
-                                 Click="Cancel_Click"
-                                 Foreground="#FFFFFF"
-                                 FontSize="12"
-                                 HorizontalAlignment="Right"
-                                 HorizontalContentAlignment="Center"
-                                 VerticalAlignment="Top"
-                                 Margin="24,12,12,0"
-                                 Grid.Row="1" />
+        <Button x:Name="CloseButton"
+                Style="{StaticResource MessageServiceButtonStyle}"
+                Content="{CustomResource Cancel}"
+                Click="Cancel_Click"
+                Foreground="#FFFFFF"
+                FontSize="12"
+                HorizontalAlignment="Right"
+                HorizontalContentAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="24,12,12,0"
+                Grid.Row="1" />
     </Grid>
 </controls:ModalPopup>

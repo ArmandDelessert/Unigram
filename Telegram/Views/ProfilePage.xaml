@@ -123,16 +123,17 @@
                             </Grid>
                         </Grid>
 
-                        <messages:MessageService x:Name="DateHeader"
-                                                 Visibility="Collapsed"
-                                                 VerticalAlignment="Bottom"
-                                                 Margin="0,0,0,-30">
+                        <Button x:Name="DateHeader"
+                                Style="{StaticResource MessageServiceButtonStyle}"
+                                Visibility="Collapsed"
+                                VerticalAlignment="Bottom"
+                                Margin="0,0,0,-30">
                             <TextBlock x:Name="DateHeaderLabel"
                                        Text="31 dicembre 2017"
                                        Foreground="White"
                                        TextAlignment="Center"
                                        Style="{StaticResource CaptionTextBlockStyle}" />
-                        </messages:MessageService>
+                        </Button>
                     </Grid>
                 </StackPanel>
 

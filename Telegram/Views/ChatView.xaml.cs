@@ -8003,7 +8003,7 @@ namespace Telegram.Views
             }
 
             _restrictsNewChatsCollapsed = !show;
-            RestrictsNewChats ??= FindName(nameof(RestrictsNewChats)) as MessageService;
+            RestrictsNewChats ??= FindName(nameof(RestrictsNewChats)) as Button;
 
             if (show)
             {
@@ -8253,7 +8253,7 @@ namespace Telegram.Views
             }
 
             _restrictsNewChatsCollapsed = !show;
-            RestrictsNewChats ??= FindName(nameof(RestrictsNewChats)) as MessageService;
+            RestrictsNewChats ??= FindName(nameof(RestrictsNewChats)) as Button;
 
             if (show)
             {
