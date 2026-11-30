@@ -1439,12 +1439,21 @@ namespace Telegram.Views
                 return;
             }
 
-            var visual = ElementComposition.GetElementVisual(control);
+            if (_scrimBackground != null)
+            {
+                _scrimBackground.ScrimSourceChanged -= Background_ScrimSourceChanged;
+            }
 
-            var compositor = visual.Compositor;
+            control.IsScrimEnabled = true;
+            control.ScrimSourceChanged += Background_ScrimSourceChanged;
+            _scrimBackground = control;
 
-            var top = CreateScrim(visual, out _headerScrim, out CompositionLinearGradientBrush topMask);
-            var bottom = CreateScrim(visual, out _footerScrim, out CompositionLinearGradientBrush bottomMask);
+            var source = control.ScrimSource;
+
+            var compositor = source.Compositor;
+
+            var top = CreateScrim(source, out _headerScrim, out CompositionLinearGradientBrush topMask);
+            var bottom = CreateScrim(source, out _footerScrim, out CompositionLinearGradientBrush bottomMask);
 
             // The islands under the header are stacked by the panel through the Clipper's Offset.Y and
             // moved together by ClipperOuter's Translation, both in composition, where layout never
@@ -1508,14 +1517,24 @@ namespace Telegram.Views
         private CompositionVisualSurface _footerScrim;
         private CompositionPropertySet _footerScrimLayout;
 
-        // A live mirror of the chat background rather than a copy of its fill, so the gradient
-        // animation and the crossfade between wallpapers reach the scrim without being synced.
-        private static SpriteVisual CreateScrim(Visual background, out CompositionVisualSurface surface, out CompositionLinearGradientBrush mask)
+        private ChatBackgroundControl _scrimBackground;
+
+        private void Background_ScrimSourceChanged(object sender, EventArgs e)
         {
-            var compositor = background.Compositor;
+            var source = _scrimBackground.ScrimSource;
+
+            _headerScrim?.SourceVisual = source;
+            _footerScrim?.SourceVisual = source;
+        }
+
+        // A live mirror of the background's ScrimSource rather than a copy of its fill, so the
+        // gradient animation and the crossfade between wallpapers reach the scrim without being synced.
+        private static SpriteVisual CreateScrim(Visual sourceVisual, out CompositionVisualSurface surface, out CompositionLinearGradientBrush mask)
+        {
+            var compositor = sourceVisual.Compositor;
 
             surface = compositor.CreateVisualSurface();
-            surface.SourceVisual = background;
+            surface.SourceVisual = sourceVisual;
 
             var source = compositor.CreateSurfaceBrush(surface);
             source.Stretch = CompositionStretch.Fill;
@@ -1552,6 +1571,12 @@ namespace Telegram.Views
             ViewModel.NavigationService.Window.VisibilityChanged -= Window_VisibilityChanged;
 
             ViewModel.NavigationService.Window.CharacterReceived -= OnCharacterReceived;
+
+            if (_scrimBackground != null)
+            {
+                _scrimBackground.ScrimSourceChanged -= Background_ScrimSourceChanged;
+                _scrimBackground = null;
+            }
 
             _forumViewModel?.SetChat(null);
 

@@ -5,11 +5,11 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
-using Microsoft.Graphics.Canvas.Effects;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Threading.Tasks;
 using Telegram.Common;
 using Telegram.Controls.Media;
 using Telegram.Native;
@@ -18,6 +18,8 @@ using Telegram.Navigation;
 using Telegram.Services;
 using Telegram.Streams;
 using Telegram.Td.Api;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
@@ -35,6 +37,7 @@ namespace Telegram.Controls.Chats
         private Sticker _symbol;
         private Sticker _model;
         private string _wallpaperPath;
+        private bool _wallpaperBlurred;
 
         private Background _background;
         private bool _vector = false;
@@ -114,7 +117,12 @@ namespace Telegram.Controls.Chats
             }
 
             _modelVisual?.Children.RemoveAll();
-            UpdateBlurred(false);
+
+            CancelWallpaperLoad();
+            HideScrim();
+
+            RetireWallpaper();
+            ReleaseLayers();
 
             if (Symbol != null)
             {
@@ -176,7 +184,10 @@ namespace Telegram.Controls.Chats
         protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
         {
             var size = base.ArrangeOverride(finalSize);
+            _arrangedWidth = (float)finalSize.Width;
             _arrangedHeight = (float)finalSize.Height;
+
+            UpdateClip();
 
             if (_tiledBrush != null)
             {
@@ -254,7 +265,7 @@ namespace Telegram.Controls.Chats
 
                 Background = null; //typeFill.ToBrush(0);
 
-                UpdateBlurred(false);
+                ClearWallpaper();
                 UpdateTiledBrush(true);
             }
             else if (background.Type is BackgroundTypePattern typePattern)
@@ -270,7 +281,7 @@ namespace Telegram.Controls.Chats
                     Background = _negative ? new SolidColorBrush(Colors.Black) : null; // typePattern.ToBrush(0);
                 }
 
-                UpdateBlurred(false);
+                ClearWallpaper();
 
                 var file = background.Document.DocumentValue;
                 if (thumbnail && background.Document.Thumbnail != null)
@@ -309,15 +320,13 @@ namespace Telegram.Controls.Chats
                 _intensity = 1;
                 _backgroundFill = null;
 
-                _pattern?.Dispose();
-                _pattern = null;
-                _patternPath = null;
+                // Background is left alone: an inverted pattern fading out above the photo is drawn
+                // over its black.
+                RetireTiledBrush();
 
                 _model = null;
                 _symbol = null;
                 UpdateModel();
-
-                UpdateBlurred(typeWallpaper.IsBlurred);
 
                 var file = background.Document.DocumentValue;
                 if (thumbnail && background.Document.Thumbnail != null)
@@ -335,7 +344,7 @@ namespace Telegram.Controls.Chats
 
                 if (file.Local.IsDownloadingCompleted)
                 {
-                    UpdateWallpaper(file);
+                    UpdateWallpaper(file, typeWallpaper.IsBlurred);
                 }
                 else if (clientService != null)
                 {
@@ -418,35 +427,14 @@ namespace Telegram.Controls.Chats
             return true;
         }
 
-        private void UpdateWallpaper(File file)
+        private void UpdateWallpaper(File file, bool blurred)
         {
-            if (_tiledBrush != null)
-            {
-                _tiledBrush.OnDisconnected();
-                _tiledBrush = null;
-
-                _root.Children.Remove(_tiledVisual);
-                _tiledVisual = null;
-            }
-
-            if (_wallpaperPath != file.Local.Path || Background == null)
+            if (_wallpaperPath != file.Local.Path || _wallpaperBlurred != blurred)
             {
                 _wallpaperPath = file.Local.Path;
+                _wallpaperBlurred = blurred;
 
-                if (Background is ImageBrush imageBrush)
-                {
-                    imageBrush.ImageSource = UriEx.ToBitmap(file.Local.Path, 0, 0);
-                }
-                else
-                {
-                    Background = new ImageBrush
-                    {
-                        ImageSource = UriEx.ToBitmap(file.Local.Path, 0, 0),
-                        Stretch = Stretch.UniformToFill,
-                        AlignmentX = AlignmentX.Center,
-                        AlignmentY = AlignmentY.Center
-                    };
-                }
+                LoadWallpaper(file.Local.Path, blurred, true);
             }
         }
 
@@ -632,8 +620,8 @@ namespace Telegram.Controls.Chats
         private ContainerVisual _root;
         private Visual _tiledVisual;
 
-        // An element hosts a single child visual, so the brush, the gift model and the blur share
-        // this one rather than each setting their own, which detached whichever was there before.
+        // An element hosts a single child visual, so the brush and the gift model share this one
+        // rather than each setting their own, which detached whichever was there before.
         private ContainerVisual Root
         {
             get
@@ -644,9 +632,59 @@ namespace Telegram.Controls.Chats
                     _root.RelativeSizeAdjustment = Vector2.One;
 
                     ElementCompositionPreview.SetElementChildVisual(this, _root);
+                    UpdateClip();
                 }
 
                 return _root;
+            }
+        }
+
+        private float _arrangedWidth;
+        private CompositionRoundedRectangleGeometry _clip;
+        private Vector2 _clipSize;
+        private float _clipRadius;
+
+        // The template's grid clips to CornerRadius only what is drawn inside it, and Root sits on
+        // the presenter itself, above the grid. Every presenter rounds its four corners alike.
+        private void UpdateClip()
+        {
+            if (_root == null)
+            {
+                return;
+            }
+
+            var radius = (float)CornerRadius.TopLeft;
+
+            if (radius <= 0)
+            {
+                if (_clip != null)
+                {
+                    _root.Clip = null;
+                    _clip = null;
+                    _clipSize = default;
+                    _clipRadius = 0;
+                }
+
+                return;
+            }
+
+            if (_clip == null)
+            {
+                var compositor = BootStrapper.Current.Compositor;
+
+                _clip = compositor.CreateRoundedRectangleGeometry();
+                _root.Clip = compositor.CreateGeometricClip(_clip);
+            }
+
+            var size = new Vector2(_arrangedWidth, _arrangedHeight);
+
+            if (_clipSize != size || _clipRadius != radius)
+            {
+                _clipSize = size;
+                _clipRadius = radius;
+
+                _clip.Size = size;
+                _clip.CornerRadius = new Vector2(radius, radius);
             }
         }
 
@@ -744,40 +782,451 @@ namespace Telegram.Controls.Chats
             return pattern;
         }
 
-        private SpriteVisual _blurVisual;
-        private CompositionEffectBrush _blurBrush;
-
-        private void UpdateBlurred(bool enabled, float amount = 12)
+        private async void LoadWallpaper(string path, bool blurred, bool wallpaper)
         {
-            if (_blurVisual == null && enabled)
+            // Otherwise a load this one replaces could still finish, and show, in the meantime.
+            CancelWallpaperLoad();
+
+            var load = _wallpaperLoad = new WallpaperLoad();
+
+            // By its URI, as BitmapImage loads it: no storage broker, and no copy of the whole file
+            // into a buffer, which loading from a stream makes.
+            if (wallpaper && blurred is false)
             {
-                var graphicsEffect = new GaussianBlurEffect
-                {
-                    Name = "Blur",
-                    BlurAmount = amount,
-                    BorderMode = EffectBorderMode.Hard,
-                    Source = new CompositionEffectSourceParameter("Backdrop")
-                };
-
-                var compositor = BootStrapper.Current.Compositor;
-                var effectFactory = compositor.CreateEffectFactory(graphicsEffect, new[] { "Blur.BlurAmount" });
-                var effectBrush = effectFactory.CreateBrush();
-                var backdrop = compositor.CreateBackdropBrush();
-                effectBrush.SetSourceParameter("Backdrop", backdrop);
-
-                _blurBrush = effectBrush;
-                _blurVisual = compositor.CreateSpriteVisual();
-                _blurVisual.RelativeSizeAdjustment = Vector2.One;
-                _blurVisual.Brush = _blurBrush;
-
-                Root.Children.InsertAtTop(_blurVisual);
+                load.Wallpaper = LoadedImageSurface.StartLoadFromUri(UriEx.ToLocal(path));
+                load.Wallpaper.LoadCompleted += OnWallpaperLoadCompleted;
+                load.Remaining++;
             }
-            else if (_blurVisual != null && !enabled)
-            {
-                Root.Children.Remove(_blurVisual);
 
-                _blurBrush = null;
-                _blurVisual = null;
+            if ((wallpaper && blurred) || _scrimEnabled)
+            {
+                var density = (float)(XamlRoot?.RasterizationScale ?? 1);
+                var scrim = _scrimEnabled;
+
+                WallpaperBitmaps bitmaps;
+
+                try
+                {
+                    bitmaps = await Task.Run(() => WallpaperBitmaps.LoadAsync(path, wallpaper && blurred, scrim, density));
+                }
+                catch
+                {
+                    bitmaps = null;
+                }
+
+                // Cancelled, unloading included, while decoding.
+                if (load != _wallpaperLoad)
+                {
+                    bitmaps?.Dispose();
+                    return;
+                }
+
+                load.Bitmaps = bitmaps;
+
+                if (bitmaps?.Wallpaper != null)
+                {
+                    load.Wallpaper = LoadedImageSurface.StartLoadFromStream(bitmaps.Wallpaper);
+                    load.Wallpaper.LoadCompleted += OnWallpaperLoadCompleted;
+                    load.Remaining++;
+                }
+
+                if (bitmaps?.Scrim != null)
+                {
+                    load.Scrim = LoadedImageSurface.StartLoadFromStream(bitmaps.Scrim);
+                    load.Scrim.LoadCompleted += OnWallpaperLoadCompleted;
+                    load.Remaining++;
+                }
+            }
+
+            load.Started = true;
+
+            if (load.Remaining == 0)
+            {
+                CompleteWallpaperLoad(load);
+            }
+        }
+
+        // Retires what is on screen as the background changes: it stays, under nothing, until the
+        // layer replacing it can draw, and then fades out above it.
+        private readonly struct BackgroundLayer
+        {
+            public readonly Visual Visual;
+            public readonly ChatBackgroundBrush Brush;
+            public readonly ChatBackgroundPattern Pattern;
+            public readonly LoadedImageSurface Surface;
+            public readonly CompositionScopedBatch Batch;
+
+            public BackgroundLayer(Visual visual, ChatBackgroundBrush brush, ChatBackgroundPattern pattern, LoadedImageSurface surface, CompositionScopedBatch batch = null)
+            {
+                Visual = visual;
+                Brush = brush;
+                Pattern = pattern;
+                Surface = surface;
+                Batch = batch;
+            }
+        }
+
+        private readonly List<BackgroundLayer> _outgoing = new();
+        private readonly Queue<BackgroundLayer> _fading = new();
+
+        // The pattern goes with the brush: the brush draws from its surface until it is released.
+        private void RetireTiledBrush()
+        {
+            if (_tiledBrush != null)
+            {
+                _outgoing.Add(new BackgroundLayer(_tiledVisual, _tiledBrush, _pattern, null));
+
+                _tiledBrush = null;
+                _tiledVisual = null;
+            }
+            else
+            {
+                _pattern?.Dispose();
+            }
+
+            _pattern = null;
+            _patternPath = null;
+        }
+
+        private void RetireWallpaper()
+        {
+            if (_wallpaperVisual != null)
+            {
+                _outgoing.Add(new BackgroundLayer(_wallpaperVisual, null, null, _wallpaperSurface));
+
+                _wallpaperVisual = null;
+                _wallpaperSurface = null;
+            }
+
+            _wallpaperShown = false;
+        }
+
+        // New layers are inserted at the bottom of Root, so whatever is retired is above them.
+        private void FadeOutRetired()
+        {
+            if (_outgoing.Count == 0)
+            {
+                return;
+            }
+
+            var compositor = BootStrapper.Current.Compositor;
+
+            // The brush's own fade, so a change between fills and one to or from a photo look alike.
+            var animation = compositor.CreateScalarKeyFrameAnimation();
+            animation.InsertKeyFrame(0, 1);
+            animation.InsertKeyFrame(1, 0);
+
+            foreach (var layer in _outgoing)
+            {
+                var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+                layer.Visual.StartAnimation("Opacity", animation);
+                batch.End();
+                batch.Completed += OnLayerFadeCompleted;
+
+                _fading.Enqueue(new BackgroundLayer(layer.Visual, layer.Brush, layer.Pattern, layer.Surface, batch));
+            }
+
+            _outgoing.Clear();
+        }
+
+        private void OnLayerFadeCompleted(object sender, CompositionBatchCompletedEventArgs args)
+        {
+            // Every fade runs for the same duration, so they complete in the order they started.
+            if (_fading.Count > 0)
+            {
+                ReleaseLayer(_fading.Dequeue());
+            }
+        }
+
+        private void ReleaseLayer(BackgroundLayer layer)
+        {
+            if (layer.Batch != null)
+            {
+                layer.Batch.Completed -= OnLayerFadeCompleted;
+            }
+
+            _root?.Children.Remove(layer.Visual);
+
+            if (layer.Brush != null)
+            {
+                layer.Brush.OnDisconnected();
+            }
+            else if (layer.Visual is SpriteVisual sprite)
+            {
+                sprite.Brush?.Dispose();
+                sprite.Dispose();
+            }
+
+            layer.Pattern?.Dispose();
+            layer.Surface?.Dispose();
+        }
+
+        private void ReleaseLayers()
+        {
+            foreach (var layer in _outgoing)
+            {
+                ReleaseLayer(layer);
+            }
+
+            _outgoing.Clear();
+
+            while (_fading.Count > 0)
+            {
+                ReleaseLayer(_fading.Dequeue());
+            }
+        }
+
+        // In composition rather than the presenter's Background, which draws nothing between being
+        // given a new image and decoding it, and has no way to fade from what it showed before.
+        private SpriteVisual _wallpaperVisual;
+        private LoadedImageSurface _wallpaperSurface;
+        private bool _wallpaperShown;
+
+        private void ShowWallpaper(LoadedImageSurface surface)
+        {
+            RetireWallpaper();
+
+            var compositor = BootStrapper.Current.Compositor;
+
+            var brush = compositor.CreateSurfaceBrush(surface);
+            brush.Stretch = CompositionStretch.UniformToFill;
+            brush.HorizontalAlignmentRatio = 0.5f;
+            brush.VerticalAlignmentRatio = 0.5f;
+
+            _wallpaperVisual = compositor.CreateSpriteVisual();
+            _wallpaperVisual.Brush = brush;
+            _wallpaperVisual.RelativeSizeAdjustment = Vector2.One;
+            _wallpaperSurface = surface;
+            _wallpaperShown = true;
+
+            Root.Children.InsertAtBottom(_wallpaperVisual);
+
+            FadeOutRetired();
+        }
+
+        // Drops a load still running, and fades the photo and the copy the scrims took from it.
+        private void ClearWallpaper()
+        {
+            CancelWallpaperLoad();
+            HideScrim();
+
+            RetireWallpaper();
+            FadeOutRetired();
+        }
+
+        private bool _scrimEnabled;
+
+        /// <summary>
+        /// Whether scrims are drawn over this background, and a photo needs <see cref="ScrimVisual"/>.
+        /// </summary>
+        public bool IsScrimEnabled
+        {
+            get => _scrimEnabled;
+            set
+            {
+                if (_scrimEnabled == value)
+                {
+                    return;
+                }
+
+                _scrimEnabled = value;
+
+                if (value && _wallpaperPath != null)
+                {
+                    LoadWallpaper(_wallpaperPath, _wallpaperBlurred, _wallpaperShown is false);
+                }
+                else if (value is false)
+                {
+                    HideScrim();
+                }
+            }
+        }
+
+        // The photo and its copy for the scrims, decoded together so that they change together.
+        private sealed class WallpaperLoad
+        {
+            public WallpaperBitmaps Bitmaps;
+
+            public LoadedImageSurface Wallpaper;
+            public LoadedImageSurface Scrim;
+
+            public bool WallpaperLoaded;
+            public bool ScrimLoaded;
+
+            // A sharp photo starts loading before the copy is decoded, and can finish first.
+            public bool Started;
+            public int Remaining;
+        }
+
+        private WallpaperLoad _wallpaperLoad;
+
+        private void CancelWallpaperLoad()
+        {
+            var load = _wallpaperLoad;
+            if (load == null)
+            {
+                return;
+            }
+
+            _wallpaperLoad = null;
+
+            if (load.Wallpaper != null)
+            {
+                load.Wallpaper.LoadCompleted -= OnWallpaperLoadCompleted;
+                load.Wallpaper.Dispose();
+            }
+
+            if (load.Scrim != null)
+            {
+                load.Scrim.LoadCompleted -= OnWallpaperLoadCompleted;
+                load.Scrim.Dispose();
+            }
+
+            load.Bitmaps?.Dispose();
+        }
+
+        private void OnWallpaperLoadCompleted(LoadedImageSurface sender, LoadedImageSourceLoadCompletedEventArgs args)
+        {
+            var load = _wallpaperLoad;
+            if (load == null || (sender != load.Wallpaper && sender != load.Scrim))
+            {
+                return;
+            }
+
+            sender.LoadCompleted -= OnWallpaperLoadCompleted;
+
+            if (sender == load.Wallpaper)
+            {
+                load.WallpaperLoaded = args.Status == LoadedImageSourceLoadStatus.Success;
+            }
+            else
+            {
+                load.ScrimLoaded = args.Status == LoadedImageSourceLoadStatus.Success;
+            }
+
+            if (--load.Remaining == 0 && load.Started)
+            {
+                CompleteWallpaperLoad(load);
+            }
+        }
+
+        private void CompleteWallpaperLoad(WallpaperLoad load)
+        {
+            _wallpaperLoad = null;
+            load.Bitmaps?.Dispose();
+
+            // A photo that fails to decode leaves what was there before on screen.
+            if (load.WallpaperLoaded)
+            {
+                ShowWallpaper(load.Wallpaper);
+            }
+            else
+            {
+                load.Wallpaper?.Dispose();
+            }
+
+            if (load.ScrimLoaded && _scrimEnabled)
+            {
+                ShowScrim(load.Scrim);
+            }
+            else
+            {
+                load.Scrim?.Dispose();
+                HideScrim();
+            }
+        }
+
+        // In the presenter's child visual, which has the presenter's origin and size: a XAML child of
+        // the template's grid would be laid out inside its border, and rounded there, off the
+        // rectangle the scrims take their offsets from.
+        private ContainerVisual _scrimHost;
+        private ContainerVisual _scrimVisual;
+        private SpriteVisual _scrimDim;
+        private SpriteVisual _scrimPhoto;
+        private CompositionSurfaceBrush _scrimBrush;
+        private bool _scrimVisible;
+
+        /// <summary>
+        /// Stands in for a photo under a scrim: the photo's detail at the scrim's strength would hide
+        /// what is under it, so the scrim mirrors a copy blurred down to its colours instead. Null
+        /// for every other background, whose scrims mirror the background itself.
+        /// </summary>
+        public Visual ScrimVisual => _scrimVisible ? _scrimVisual : null;
+
+        public event EventHandler ScrimVisualChanged;
+
+        private void ShowScrim(LoadedImageSurface surface)
+        {
+            if (_scrimHost == null)
+            {
+                var compositor = BootStrapper.Current.Compositor;
+
+                _scrimBrush = compositor.CreateSurfaceBrush();
+                _scrimBrush.Stretch = CompositionStretch.UniformToFill;
+                _scrimBrush.HorizontalAlignmentRatio = 0.5f;
+                _scrimBrush.VerticalAlignmentRatio = 0.5f;
+
+                // Under the copy for good: a photo with transparency is drawn opaque, over black, and
+                // the presenter's dimming is the photo's opacity over it.
+                _scrimDim = compositor.CreateSpriteVisual();
+                _scrimDim.Brush = compositor.CreateColorBrush(Colors.Black);
+                _scrimDim.RelativeSizeAdjustment = Vector2.One;
+
+                _scrimPhoto = compositor.CreateSpriteVisual();
+                _scrimPhoto.Brush = _scrimBrush;
+                _scrimPhoto.RelativeSizeAdjustment = Vector2.One;
+
+                _scrimVisual = compositor.CreateContainerVisual();
+                _scrimVisual.RelativeSizeAdjustment = Vector2.One;
+                _scrimVisual.Children.InsertAtTop(_scrimDim);
+                _scrimVisual.Children.InsertAtTop(_scrimPhoto);
+
+                // Out of sight, but drawn: a VisualSurface renders its source on its own, whatever
+                // the opacity of the visuals above it.
+                _scrimHost = compositor.CreateContainerVisual();
+                _scrimHost.RelativeSizeAdjustment = Vector2.One;
+                _scrimHost.Opacity = 0;
+                _scrimHost.Children.InsertAtTop(_scrimVisual);
+
+                Root.Children.InsertAtBottom(_scrimHost);
+            }
+
+            var previous = _scrimBrush.Surface as LoadedImageSurface;
+
+            _scrimBrush.Surface = surface;
+            _scrimVisible = true;
+
+            previous?.Dispose();
+
+            UpdateScrimOpacity();
+
+            ScrimVisualChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void HideScrim()
+        {
+            if (_scrimVisible)
+            {
+                var previous = _scrimBrush.Surface as LoadedImageSurface;
+
+                _scrimBrush.Surface = null;
+                _scrimVisible = false;
+
+                previous?.Dispose();
+
+                ScrimVisualChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        /// <summary>
+        /// Carries the presenter's opacity into the copy, which is drawn on its own and so does not
+        /// inherit it.
+        /// </summary>
+        public void UpdateScrimOpacity()
+        {
+            if (_scrimHost != null)
+            {
+                _scrimPhoto.Opacity = (float)Opacity;
             }
         }
 
@@ -787,6 +1236,151 @@ namespace Telegram.Controls.Chats
             {
                 UpdateSource(null, _background, _thumbnail, _theme);
             }
+        }
+    }
+
+    /// <summary>
+    /// The blurred copies of a photo wallpaper: the one shown when the wallpaper is set to blurred,
+    /// and the far smaller one a scrim mirrors.
+    /// </summary>
+    internal sealed class WallpaperBitmaps
+    {
+        private WallpaperBitmaps(IRandomAccessStream wallpaper, IRandomAccessStream scrim)
+        {
+            Wallpaper = wallpaper;
+            Scrim = scrim;
+        }
+
+        /// <summary>
+        /// A bitmap for a <see cref="LoadedImageSurface"/>, null unless the blurred photo was asked for.
+        /// </summary>
+        public readonly IRandomAccessStream Wallpaper;
+
+        /// <summary>
+        /// A bitmap for a <see cref="LoadedImageSurface"/>, null unless scrims were asked for.
+        /// </summary>
+        public readonly IRandomAccessStream Scrim;
+
+        public void Dispose()
+        {
+            Wallpaper?.Dispose();
+            Scrim?.Dispose();
+        }
+
+        public static async Task<WallpaperBitmaps> LoadAsync(string path, bool blurred, bool scrim, float density)
+        {
+            var file = await FileItem.GetFileFromPathAsync(path);
+
+            using var stream = await file.OpenReadAsync();
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+
+            var width = (int)decoder.OrientedPixelWidth;
+            var height = (int)decoder.OrientedPixelHeight;
+
+            if (width <= 0 || height <= 0)
+            {
+                return null;
+            }
+
+            IRandomAccessStream image = null;
+            IRandomAccessStream copy = null;
+
+            try
+            {
+                if (blurred)
+                {
+                    // The longer side drawn at 450 and blurred by 12, whatever the photo's resolution.
+                    // A smaller one, a thumbnail, is blurred at its own size, by as much for its size.
+                    var longest = Math.Min(450, Math.Max(width, height));
+                    var wallpaperWidth = height > width ? Round((float)longest * width / height) : longest;
+                    var wallpaperHeight = height > width ? longest : Round((float)longest * height / width);
+
+                    using var bitmap = await DecodeAsync(decoder, wallpaperWidth, wallpaperHeight, BitmapInterpolationMode.Linear);
+                    Direct2DDevice.Blur(bitmap, ToSigma(12) * longest / 450f);
+
+                    image = await EncodeAsync(bitmap);
+                }
+
+                if (scrim)
+                {
+                    // From the file even under a blurred wallpaper: the copy's own blur is several
+                    // times wider than the wallpaper's, and leaves nothing of the difference.
+                    GetScrimSize(width, height, density, out int scrimWidth, out int scrimHeight);
+
+                    using var bitmap = await DecodeAsync(decoder, scrimWidth, scrimHeight, BitmapInterpolationMode.NearestNeighbor);
+                    Direct2DDevice.Blur(bitmap, ToSigma(Math.Max(10, Math.Max(scrimWidth, scrimHeight) / 150)));
+
+                    copy = await EncodeAsync(bitmap);
+                }
+            }
+            catch
+            {
+                image?.Dispose();
+                copy?.Dispose();
+                throw;
+            }
+
+            return new WallpaperBitmaps(image, copy);
+        }
+
+        // The radii are a stack blur's, a triangular kernel, whose variance is r (r + 2) / 6; the
+        // native blur takes a Gaussian's standard deviation.
+        private static float ToSigma(int radius)
+        {
+            return MathF.Sqrt(radius * (radius + 2) / 6f);
+        }
+
+        private static async Task<IRandomAccessStream> EncodeAsync(SoftwareBitmap bitmap)
+        {
+            var stream = new InMemoryRandomAccessStream();
+
+            try
+            {
+                // Uncompressed: it is decoded once, straight away, and never stored.
+                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.BmpEncoderId, stream);
+                encoder.SetSoftwareBitmap(bitmap);
+
+                await encoder.FlushAsync();
+
+                stream.Seek(0);
+                return stream;
+            }
+            catch
+            {
+                stream.Dispose();
+                throw;
+            }
+        }
+
+        // At most 90 by 120, so that once it is stretched back over the chat the blur below is tens
+        // of pixels wide and only the photo's colours are left. The 20 is a floor in physical pixels.
+        private static void GetScrimSize(int width, int height, float density, out int scrimWidth, out int scrimHeight)
+        {
+            var scale = Math.Max(width / 90f, height / 120f);
+            var floor = MathF.Ceiling(20 * density);
+
+            scrimWidth = (int)Math.Max(floor, width / scale);
+            scrimHeight = (int)Math.Max(floor * height / width, height / scale);
+        }
+
+        private static int Round(float value)
+        {
+            return (int)MathF.Floor(value + 0.5f);
+        }
+
+        private static async Task<SoftwareBitmap> DecodeAsync(BitmapDecoder decoder, int width, int height, BitmapInterpolationMode interpolation)
+        {
+            // The transform scales the frame as stored, before the orientation turns it.
+            var rotated = decoder.OrientedPixelWidth != decoder.PixelWidth;
+
+            var transform = new BitmapTransform
+            {
+                ScaledWidth = (uint)(rotated ? height : width),
+                ScaledHeight = (uint)(rotated ? width : height),
+                InterpolationMode = interpolation
+            };
+
+            return await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
         }
     }
 }

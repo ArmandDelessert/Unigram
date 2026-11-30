@@ -17,6 +17,7 @@ using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
 using Windows.UI.Xaml.Shapes;
@@ -74,13 +75,54 @@ namespace Telegram.Controls.Chats
 
         protected override void OnApplyTemplate()
         {
+            if (_templateApplied)
+            {
+                Presenter.ScrimVisualChanged -= OnScrimVisualChanged;
+            }
+
             Presenter = GetTemplateChild(nameof(Presenter)) as ChatBackgroundPresenter;
+            Presenter.ScrimVisualChanged += OnScrimVisualChanged;
+            Presenter.IsScrimEnabled = _scrimEnabled;
 
             _templateApplied = true;
 
             Apply();
 
             base.OnApplyTemplate();
+        }
+
+        private bool _scrimEnabled;
+
+        /// <summary>
+        /// Set by a view that draws scrims over this background, so that a photo prepares the copy
+        /// <see cref="ScrimSource"/> needs; nothing else pays for it.
+        /// </summary>
+        public bool IsScrimEnabled
+        {
+            get => _scrimEnabled;
+            set
+            {
+                _scrimEnabled = value;
+
+                if (_templateApplied)
+                {
+                    Presenter.IsScrimEnabled = value;
+                }
+            }
+        }
+
+        /// <summary>
+        /// What a scrim over this background mirrors: the background itself, or for a photo a copy
+        /// blurred down to its colours. It overlays the background exactly, so offsets taken from
+        /// the control hold for either.
+        /// </summary>
+        public Visual ScrimSource => (_templateApplied ? Presenter.ScrimVisual : null) ?? ElementComposition.GetElementVisual(this);
+
+        public event EventHandler ScrimSourceChanged;
+
+        private void OnScrimVisualChanged(object sender, EventArgs e)
+        {
+            ScrimSourceChanged?.Invoke(this, EventArgs.Empty);
         }
 
         protected override void OnLoaded()
@@ -341,6 +383,8 @@ namespace Telegram.Controls.Chats
                 Presenter.Opacity = 1;
                 Background = null;
             }
+
+            Presenter.UpdateScrimOpacity();
         }
     }
 
