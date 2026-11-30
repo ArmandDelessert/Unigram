@@ -94,6 +94,11 @@ namespace Telegram.Controls.Chats
             _chatView = chatView;
         }
 
+        public void UpdateButtonRadius(CornerRadius radius)
+        {
+            HideButton.CornerRadius = ListButton.CornerRadius = radius;
+        }
+
         private readonly Queue<(Chat, MessageViewModel, bool, int, int)> _queue = new();
         private bool _playing;
 

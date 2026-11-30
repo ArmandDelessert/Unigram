@@ -7625,6 +7625,10 @@ namespace Telegram.Views
             var card = Math.Min(surface, 16);
             var button = new CornerRadius(Math.Max(4, radius - 4));
 
+            // For the 32 tall buttons on the cards: the card's radius less the inset, docked or not,
+            // where the header's 48 tall buttons would take 20 and turn them into an ellipse.
+            var compact = new CornerRadius(Math.Max(4, Math.Min(radius, 16) - 4));
+
             _islandMargin = merged ? 0 : 8;
             _islandSpacing = merged ? 0 : 4;
 
@@ -7651,6 +7655,12 @@ namespace Telegram.Views
                 ForumSidebarButton.CornerRadius =
                 HeaderMore.CornerRadius = button;
 
+            PinnedMessage.UpdateButtonRadius(compact);
+            ConnectedBot.UpdateButtonRadius(compact);
+            Sponsored.UpdateButtonRadius(compact);
+            ActionBar.UpdateButtonRadius(compact);
+            TranslateHeader.UpdateButtonRadius(compact);
+
             ClipperOuter.MaxWidth = width;
             ClipperOuter.LeadingSpacing = _islandSpacing;
             ClipperOuter.CardCornerRadius = card;
@@ -7660,9 +7670,8 @@ namespace Telegram.Views
             HeaderScrim.MaxWidth = width + 2 * margin;
             UpdateHeaderScrim();
 
-            // The tabs are 32 tall, like the cards: their button takes the card's radius less the inset,
-            // docked or not, where the header's 48 tall buttons would take 20 and turn it into an ellipse.
-            ForumNavigation.UpdateIslandRadius(card, Math.Max(4, Math.Min(radius, 16) - 4));
+            // The tabs are 32 tall, like the cards.
+            ForumNavigation.UpdateIslandRadius(card, compact.TopLeft);
 
             if (IsDocked(_forumDockedAt))
             {

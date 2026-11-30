@@ -49,6 +49,11 @@ namespace Telegram.Controls.Chats
             _chatView = chatView;
         }
 
+        public void UpdateButtonRadius(CornerRadius radius)
+        {
+            MenuButton.CornerRadius = HideButton.CornerRadius = radius;
+        }
+
         public void UpdateChatIsTranslatable(Chat chat, string language)
         {
             var canTranslate = ViewModel.CanTranslate;

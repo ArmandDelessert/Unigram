@@ -42,6 +42,11 @@ namespace Telegram.Controls.Chats
             //_collapsed = new SlidePanel.SlideState(_parent = parent, false, 0);
         }
 
+        public void UpdateButtonRadius(CornerRadius radius)
+        {
+            RemoveButton.CornerRadius = radius;
+        }
+
         public void UpdateSponsoredMessage(IClientService clientService, Chat chat, SponsoredMessage message)
         {
             _clientService = clientService;

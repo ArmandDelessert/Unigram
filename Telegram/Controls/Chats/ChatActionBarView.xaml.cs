@@ -39,6 +39,11 @@ namespace Telegram.Controls.Chats
             _chatView = chatView;
         }
 
+        public void UpdateButtonRadius(CornerRadius radius)
+        {
+            RemoveButton.CornerRadius = radius;
+        }
+
         public void UpdateChatActionBar(Chat chat)
         {
             if (chat == null)
