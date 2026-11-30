@@ -103,24 +103,17 @@
                                           Padding="0,11,12,12"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Grid.Column="1" />
-                        <ContentControl x:Name="BadgePresenter"
-                                        FontSize="{ThemeResource ControlContentThemeFontSize}"
-                                        FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                        Content="{TemplateBinding Badge}"
-                                        Visibility="{TemplateBinding BadgeVisibility}"
-                                        Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
-                                        Padding="0,-10,12,12"
-                                        IsTabStop="False"
-                                        Grid.Column="1"
-                                        Grid.Row="1">
-                            <ContentControl.ContentTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding}"
-                                               Style="{StaticResource CaptionTextBlockStyle}"
-                                               Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}" />
-                                </DataTemplate>
-                            </ContentControl.ContentTemplate>
-                        </ContentControl>
+                        <ContentPresenter x:Name="BadgePresenter"
+                                          x:Load="False"
+                                          FontSize="12"
+                                          FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                          Content="{TemplateBinding Badge}"
+                                          Visibility="Collapsed"
+                                          Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                                          Padding="0,-10,12,12"
+                                          TextWrapping="Wrap"
+                                          Grid.Column="1"
+                                          Grid.Row="1" />
 
                         <TextBlock x:Name="Chevron"
                                    x:Load="False"
@@ -249,24 +242,17 @@
                                           Padding="0,9,12,10"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Grid.Column="1" />
-                        <ContentControl x:Name="BadgePresenter"
-                                        FontSize="{ThemeResource ControlContentThemeFontSize}"
-                                        FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                        Content="{TemplateBinding Badge}"
-                                        Visibility="{TemplateBinding BadgeVisibility}"
-                                        Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
-                                        Padding="0,-10,12,10"
-                                        IsTabStop="False"
-                                        Grid.Column="1"
-                                        Grid.Row="1">
-                            <ContentControl.ContentTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding}"
-                                               Style="{StaticResource CaptionTextBlockStyle}"
-                                               Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}" />
-                                </DataTemplate>
-                            </ContentControl.ContentTemplate>
-                        </ContentControl>
+                        <ContentPresenter x:Name="BadgePresenter"
+                                          x:Load="False"
+                                          FontSize="12"
+                                          FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                          Content="{TemplateBinding Badge}"
+                                          Visibility="Collapsed"
+                                          Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                                          Padding="0,-10,12,10"
+                                          TextWrapping="Wrap"
+                                          Grid.Column="1"
+                                          Grid.Row="1" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -383,26 +369,17 @@
                                    Margin="-8,0,12,0"
                                    Grid.Column="2" />
 
-                        <ContentControl x:Name="BadgePresenter"
-                                        Content="{TemplateBinding Badge}"
-                                        Visibility="{TemplateBinding BadgeVisibility}"
-                                        Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
-                                        Height="44"
-                                        Padding="12,0,12,0"
-                                        HorizontalContentAlignment="Right"
-                                        VerticalContentAlignment="Center"
-                                        IsTabStop="False"
-                                        Grid.Column="1"
-                                        Grid.ColumnSpan="2">
-                            <ContentControl.ContentTransitions>
-                                <TransitionCollection>
-                                    <EntranceThemeTransition />
-                                </TransitionCollection>
-                            </ContentControl.ContentTransitions>
-                            <ContentControl.Clip>
-                                <RectangleGeometry Rect="0,0,3600,44" />
-                            </ContentControl.Clip>
-                        </ContentControl>
+                        <ContentPresenter x:Name="BadgePresenter"
+                                          x:Load="False"
+                                          Content="{TemplateBinding Badge}"
+                                          Visibility="Collapsed"
+                                          Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                                          Height="44"
+                                          Padding="12,0,12,0"
+                                          HorizontalContentAlignment="Right"
+                                          VerticalContentAlignment="Center"
+                                          Grid.Column="1"
+                                          Grid.ColumnSpan="2" />
 
                         <TextBlock x:Name="Chevron"
                                    x:Load="False"
@@ -515,25 +492,16 @@
                                           Padding="0,11,12,12"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Grid.Column="1" />
-                        <ContentControl x:Name="BadgePresenter"
-                                        Content="{TemplateBinding Badge}"
-                                        Visibility="{TemplateBinding BadgeVisibility}"
-                                        Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
-                                        Height="44"
-                                        Padding="12,0,12,0"
-                                        HorizontalContentAlignment="Right"
-                                        VerticalContentAlignment="Center"
-                                        IsTabStop="False"
-                                        Grid.Column="1">
-                            <ContentControl.ContentTransitions>
-                                <TransitionCollection>
-                                    <EntranceThemeTransition />
-                                </TransitionCollection>
-                            </ContentControl.ContentTransitions>
-                            <ContentControl.Clip>
-                                <RectangleGeometry Rect="0,0,3600,44" />
-                            </ContentControl.Clip>
-                        </ContentControl>
+                        <ContentPresenter x:Name="BadgePresenter"
+                                          x:Load="False"
+                                          Content="{TemplateBinding Badge}"
+                                          Visibility="Collapsed"
+                                          Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                                          Height="44"
+                                          Padding="12,0,12,0"
+                                          HorizontalContentAlignment="Right"
+                                          VerticalContentAlignment="Center"
+                                          Grid.Column="1" />
 
                         <TextBlock x:Name="Chevron"
                                    x:Load="False"
@@ -760,25 +728,16 @@
                                           Padding="0,9,12,10"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Grid.Column="1" />
-                        <ContentControl x:Name="BadgePresenter"
-                                        FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                        Content="{TemplateBinding Badge}"
-                                        Visibility="{TemplateBinding BadgeVisibility}"
-                                        Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
-                                        Height="40"
-                                        Padding="12,9,12,10"
-                                        HorizontalContentAlignment="Right"
-                                        IsTabStop="False"
-                                        Grid.Column="1">
-                            <ContentControl.ContentTransitions>
-                                <TransitionCollection>
-                                    <EntranceThemeTransition />
-                                </TransitionCollection>
-                            </ContentControl.ContentTransitions>
-                            <ContentControl.Clip>
-                                <RectangleGeometry Rect="0,0,3600,40" />
-                            </ContentControl.Clip>
-                        </ContentControl>
+                        <ContentPresenter x:Name="BadgePresenter"
+                                          x:Load="False"
+                                          FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                          Content="{TemplateBinding Badge}"
+                                          Visibility="Collapsed"
+                                          Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                                          Height="40"
+                                          Padding="12,9,12,10"
+                                          HorizontalContentAlignment="Right"
+                                          Grid.Column="1" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

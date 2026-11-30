@@ -7,12 +7,14 @@
 
 using Microsoft.UI.Xaml.Controls;
 using System.Collections.Generic;
+using System.Numerics;
 using Telegram.Controls.Media;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Automation.Provider;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 
@@ -32,6 +34,7 @@ namespace Telegram.Controls
         private UIElement GlyphPresenter;
         private ContentPresenter ContentPresenter;
         private UIElement DescriptionPresenter;
+        private UIElement BadgePresenter;
         private UIElement Chevron;
         private UIElement Premium;
 
@@ -43,6 +46,8 @@ namespace Telegram.Controls
         protected override void OnApplyTemplate()
         {
             ContentPresenter = GetTemplateChild(nameof(ContentPresenter)) as ContentPresenter;
+            BadgePresenter = null;
+            UpdateBadgeVisibility();
 
             if (ComputedIsGlyphVisible is false)
             {
@@ -86,7 +91,65 @@ namespace Telegram.Controls
 
         private static void OnBadgeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            ((SettingsButton)d).OnBadgeChanged(e.NewValue, e.OldValue);
+            var sender = (SettingsButton)d;
+            sender.OnBadgeChanged(e.NewValue, e.OldValue);
+
+            // BadgeLabel shares this callback and is never drawn.
+            if (e.Property == BadgeProperty)
+            {
+                sender.UpdateBadgeVisibility();
+                sender.AnimateBadge();
+            }
+        }
+
+        // Realized only once there is a badge to show. A ContentPresenter templated by a
+        // ContentControl binds its Content to the parent's when it applies its template with
+        // Content never set, which would steal the button's content - and throw, if that is an
+        // element. A null Badge never sets it: the presenter drops null over null. Realizing it
+        // with a badge in hand means Content has been set before it can apply its template.
+        private void UpdateBadgeVisibility()
+        {
+            var visible = ComputedIsBadgeVisible;
+            if (visible && BadgePresenter == null)
+            {
+                BadgePresenter = GetTemplateChild(nameof(BadgePresenter)) as UIElement;
+            }
+
+            BadgePresenter?.Visibility = visible
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private bool ComputedIsBadgeVisible => BadgeVisibility == Visibility.Visible && (Badge is string badge ? badge.Length > 0 : Badge != null);
+
+        // Only a change on a button already on screen animates: values bound while the page is
+        // being built arrive before Loaded and appear with it.
+        private void AnimateBadge()
+        {
+            if (BadgePresenter == null || !IsLoaded)
+            {
+                return;
+            }
+
+            // Enabled here rather than in OnApplyTemplate so that the many buttons whose badge
+            // never changes don't pay for a handout visual.
+            ElementCompositionPreview.SetIsTranslationEnabled(BadgePresenter, true);
+
+            var visual = ElementComposition.GetElementVisual(BadgePresenter);
+            var compositor = visual.Compositor;
+
+            var opacity = compositor.CreateScalarKeyFrameAnimation();
+            opacity.InsertKeyFrame(0, 0);
+            opacity.InsertKeyFrame(1, 1);
+            opacity.Duration = Constants.FastAnimation;
+
+            var translation = compositor.CreateVector3KeyFrameAnimation();
+            translation.InsertKeyFrame(0, new Vector3(0, 6, 0));
+            translation.InsertKeyFrame(1, Vector3.Zero);
+            translation.Duration = Constants.FastAnimation;
+
+            visual.StartAnimation("Opacity", opacity);
+            visual.StartAnimation("Translation", translation);
         }
 
         private void OnBadgeChanged(object newValue, object oldValue)
@@ -124,7 +187,12 @@ namespace Telegram.Controls
         }
 
         public static readonly DependencyProperty BadgeVisibilityProperty =
-            DependencyProperty.Register("BadgeVisibility", typeof(Visibility), typeof(SettingsButton), new PropertyMetadata(Visibility.Visible));
+            DependencyProperty.Register("BadgeVisibility", typeof(Visibility), typeof(SettingsButton), new PropertyMetadata(Visibility.Visible, OnBadgeVisibilityChanged));
+
+        private static void OnBadgeVisibilityChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            ((SettingsButton)d).UpdateBadgeVisibility();
+        }
 
         #endregion
 

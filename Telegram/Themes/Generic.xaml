@@ -6975,28 +6975,19 @@
                                    Margin="-8,0,12,0"
                                    Grid.Column="2" />
 
-                        <ContentControl x:Name="BadgePresenter"
-                                        Content="{TemplateBinding Badge}"
-                                        Visibility="{TemplateBinding BadgeVisibility}"
-                                        FontFamily="{ThemeResource ContentControlThemeFontFamily}"
-                                        Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
-                                        FontSize="14"
-                                        Padding="8,1,16,2"
-                                        HorizontalContentAlignment="Right"
-                                        VerticalContentAlignment="{TemplateBinding VerticalBadgeAlignment}"
-                                        IsTabStop="False"
-                                        Grid.RowSpan="2"
-                                        Grid.Column="1"
-                                        Grid.ColumnSpan="2">
-                            <ContentControl.ContentTransitions>
-                                <TransitionCollection>
-                                    <EntranceThemeTransition />
-                                </TransitionCollection>
-                            </ContentControl.ContentTransitions>
-                            <ContentControl.Clip>
-                                <RectangleGeometry Rect="0,0,1000,48" />
-                            </ContentControl.Clip>
-                        </ContentControl>
+                        <ContentPresenter x:Name="BadgePresenter"
+                                          x:Load="False"
+                                          Content="{TemplateBinding Badge}"
+                                          Visibility="Collapsed"
+                                          FontFamily="{ThemeResource ContentControlThemeFontFamily}"
+                                          Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                                          FontSize="14"
+                                          Padding="8,1,16,2"
+                                          HorizontalContentAlignment="Right"
+                                          VerticalContentAlignment="{TemplateBinding VerticalBadgeAlignment}"
+                                          Grid.RowSpan="2"
+                                          Grid.Column="1"
+                                          Grid.ColumnSpan="2" />
 
                         <TextBlock x:Name="Chevron"
                                    x:Load="False"
