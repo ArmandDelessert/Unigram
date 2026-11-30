@@ -69,9 +69,14 @@ namespace Telegram.Views.Settings
             };
         }
 
-        private string ConvertOnOff(bool value)
+        private string ConvertOnOff(SettingState value)
         {
-            return value ? Strings.NotificationsOn : Strings.NotificationsOff;
+            return value switch
+            {
+                SettingState.On => Strings.NotificationsOn,
+                SettingState.Off => Strings.NotificationsOff,
+                _ => null
+            };
         }
 
         private string ConvertSync(bool sync)
@@ -93,9 +98,23 @@ namespace Telegram.Views.Settings
             }
         }
 
+        private string ConvertBlockedUsers(int count)
+        {
+            if (count < 0)
+            {
+                return null;
+            }
+
+            return count.ToString("N0");
+        }
+
         private string ConvertTtl(int days)
         {
-            if (days == 0)
+            if (days < 0)
+            {
+                return null;
+            }
+            else if (days == 0)
             {
                 return Strings.NotificationsOff;
             }

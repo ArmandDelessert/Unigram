@@ -16,7 +16,7 @@
             <controls:SettingsPanel>
                 <controls:HeaderedControl>
                     <controls:SettingsButton Content="{CustomResource BlockedUsers}"
-                                             Badge="{x:Bind ViewModel.BlockedUsers, Mode=OneWay}"
+                                             Badge="{x:Bind ConvertBlockedUsers(ViewModel.BlockedUsers), Mode=OneWay}"
                                              Glyph="&#xE98B;"
                                              Click="{x:Bind ViewModel.OpenBlockedUsers}"
                                              IsChevronVisible="True" />

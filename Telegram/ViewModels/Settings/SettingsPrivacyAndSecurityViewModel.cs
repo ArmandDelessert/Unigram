@@ -27,6 +27,13 @@ using Windows.UI.Xaml.Navigation;
 
 namespace Telegram.ViewModels.Settings
 {
+    public enum SettingState
+    {
+        Unknown,
+        On,
+        Off
+    }
+
     public partial class SettingsPrivacyAndSecurityViewModel : MultiViewModelBase, IHandle
     {
         private readonly IPasscodeService _passcodeService;
@@ -124,7 +131,7 @@ namespace Telegram.ViewModels.Settings
                 {
                     BeginOnUIThread(() =>
                     {
-                        HasPassword = passwordState.HasPassword;
+                        HasPassword = passwordState.HasPassword ? SettingState.On : SettingState.Off;
                         HasEmailAddress = passwordState.LoginEmailAddressPattern.Length > 0;
                         EmailAddressPattern = UpdateEmailAddressPattern(passwordState.LoginEmailAddressPattern);
                     });
@@ -135,7 +142,7 @@ namespace Telegram.ViewModels.Settings
             {
                 if (result is Passkeys passkeys)
                 {
-                    BeginOnUIThread(() => HasPasskeys = passkeys.PasskeysValue.Count > 0);
+                    BeginOnUIThread(() => HasPasskeys = passkeys.PasskeysValue.Count > 0 ? SettingState.On : SettingState.Off);
                 }
             });
 
@@ -155,7 +162,7 @@ namespace Telegram.ViewModels.Settings
                 });
             }
 
-            HasPasscode = _passcodeService.IsEnabled;
+            HasPasscode = _passcodeService.IsEnabled ? SettingState.On : SettingState.Off;
             return Task.CompletedTask;
         }
 
@@ -218,22 +225,22 @@ namespace Telegram.ViewModels.Settings
             new SettingsOptionItem<int>(730, Locale.Declension(Strings.R.Months, 24))
         };
 
-        private int _blockedUsers;
+        private int _blockedUsers = -1;
         public int BlockedUsers
         {
             get => _blockedUsers;
             set => Set(ref _blockedUsers, value);
         }
 
-        private bool _hasPasskeys;
-        public bool HasPasskeys
+        private SettingState _hasPasskeys;
+        public SettingState HasPasskeys
         {
             get => _hasPasskeys;
             set => Set(ref _hasPasskeys, value);
         }
 
-        private bool _hasPassword;
-        public bool HasPassword
+        private SettingState _hasPassword;
+        public SettingState HasPassword
         {
             get => _hasPassword;
             set => Set(ref _hasPassword, value);
@@ -273,14 +280,14 @@ namespace Telegram.ViewModels.Settings
             return pattern.AsFormattedText();
         }
 
-        private bool _hasPasscode;
-        public bool HasPasscode
+        private SettingState _hasPasscode;
+        public SettingState HasPasscode
         {
             get => _hasPasscode;
             set => Set(ref _hasPasscode, value);
         }
 
-        private int _defaultTtl;
+        private int _defaultTtl = -1;
         public int DefaultTtl
         {
             get => _defaultTtl;
@@ -362,7 +369,7 @@ namespace Telegram.ViewModels.Settings
 
         public async void Passkeys()
         {
-            if (HasPasskeys)
+            if (HasPasskeys is SettingState.On)
             {
                 NavigationService.Navigate(typeof(SettingsPasskeysPage));
             }
@@ -380,7 +387,7 @@ namespace Telegram.ViewModels.Settings
                     var response = await PasskeyManager.AddLoginAsync(Window, ClientService);
                     if (response is Passkey passkey)
                     {
-                        HasPasskeys = true;
+                        HasPasskeys = SettingState.On;
                         NavigationService.Navigate(typeof(SettingsPasskeysPage));
                         ShowToast(string.Format("**{0}**\n{1}", Strings.PasskeyAddedTitle, string.Format(Strings.PasskeyAddedText, passkey.Name)));
                     }
@@ -431,7 +438,9 @@ namespace Telegram.ViewModels.Settings
                     passwordState = await NavigationService.NavigateToPasswordSetupAsync();
                 }
 
-                HasPassword = passwordState?.HasPassword ?? false;
+                HasPassword = passwordState == null
+                    ? SettingState.Unknown
+                    : passwordState.HasPassword ? SettingState.On : SettingState.Off;
             }
         }
 
