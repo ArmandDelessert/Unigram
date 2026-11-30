@@ -1,0 +1,12 @@
+namespace Telegram.Native
+{
+    // The splash a new main window opens with on the WinUI flavour, drawn by the system compositor on
+    // a thread of its own until the window's content has rendered.
+    [default_interface]
+    runtimeclass StartupSplash
+    {
+        static void Show(Int64 window, Windows.UI.Color background);
+        static void WaitUntilShown();
+        static void Hide();
+    }
+}

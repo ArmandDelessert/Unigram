@@ -298,6 +298,12 @@ namespace Telegram.Navigation
             context.PersistedId = persistedId;
             context.OpenMaximized = maximized;
 
+            // After Restore, which can move the window to a monitor with another DPI.
+            if (persistedId == "Main")
+            {
+                context.ShowSplash();
+            }
+
             WatchActivation(context);
             return context;
         }

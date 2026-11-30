@@ -152,6 +152,7 @@
   <ItemGroup>
     <ClCompile Include="pch.cpp" />
     <ClCompile Include="NativeUtils.cpp" />
+    <ClCompile Include="StartupSplash.cpp" />
     <ClCompile Include="QR\BitBuffer.cpp">
       <Filter>Qr</Filter>
     </ClCompile>
@@ -1032,6 +1033,7 @@
       <Filter>Helpers</Filter>
     </ClInclude>
     <ClInclude Include="NativeUtils.h" />
+    <ClInclude Include="StartupSplash.h" />
     <ClInclude Include="StringUtils.h" />
     <ClInclude Include="QR\BitBuffer.hpp">
       <Filter>Qr</Filter>
@@ -1698,6 +1700,7 @@
       <Filter>Composition</Filter>
     </Midl>
     <Midl Include="ScreenshotManager.idl" />
+    <Midl Include="StartupSplash.idl" />
     <Midl Include="LanguageIdentification.idl" />
     <Midl Include="QrBuffer.idl" />
     <Midl Include="CachedVideoAnimation.idl" />
