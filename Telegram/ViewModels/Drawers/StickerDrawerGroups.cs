@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using Telegram.Collections;
+using Telegram.Common;
 using Telegram.Services;
 using Telegram.Td.Api;
 
@@ -224,6 +225,178 @@ namespace Telegram.ViewModels.Drawers
         protected override StickerViewModel CreateItem(int index)
         {
             return new StickerViewModel(_clientService, _stickers[index]);
+        }
+    }
+
+    /// <summary>
+    /// A list whose items the caller has already made, such as the reactions.
+    /// </summary>
+    public sealed partial class StickerItemsGroup : StickerGroup
+    {
+        private IReadOnlyList<StickerViewModel> _items = Array.Empty<StickerViewModel>();
+
+        public StickerItemsGroup(IClientService clientService, StickerSetInfo info)
+            : base(clientService, info, 0)
+        {
+        }
+
+        public IReadOnlyList<StickerViewModel> Items => _items;
+
+        public void Update(IReadOnlyList<StickerViewModel> items)
+        {
+            _items = items;
+            Reset(items.Count);
+        }
+
+        protected override StickerViewModel CreateItem(int index)
+        {
+            return _items[index];
+        }
+    }
+
+    /// <summary>
+    /// A set that isn't installed, shown by its covers and a "+N" for the rest until
+    /// <see cref="Expand"/> reads the whole set.
+    /// </summary>
+    public sealed partial class StickerCoversGroup : StickerGroup
+    {
+        private const int MaxCovers = 15;
+
+        private readonly int _covers;
+        private StickerSet _set;
+
+        private bool _loading;
+        private bool _detached;
+
+        public StickerCoversGroup(IClientService clientService, StickerSetInfo info)
+            : base(clientService, info, GetCount(info, out _))
+        {
+            GetCount(info, out _covers);
+        }
+
+        // Every cover when they are the whole set, or as many as fit ahead of the "+N".
+        private static int GetCount(StickerSetInfo info, out int covers)
+        {
+            var more = info.Size > info.Covers.Count;
+            covers = Math.Min(info.Covers.Count, more ? MaxCovers : info.Size);
+            return more ? covers + 1 : covers;
+        }
+
+        public async void Expand()
+        {
+            if (_set != null || _loading || _detached)
+            {
+                return;
+            }
+
+            _loading = true;
+
+            var response = await _clientService.SendAsync(new GetStickerSet(_info.Id));
+
+            _loading = false;
+
+            if (response is StickerSet set && !_detached)
+            {
+                _set = set;
+                Reset(set.Stickers.Count);
+            }
+        }
+
+        protected override StickerViewModel CreateItem(int index)
+        {
+            if (_set != null)
+            {
+                return new StickerViewModel(_clientService, _set.Stickers[index]);
+            }
+            else if (index < _covers)
+            {
+                return new StickerViewModel(_clientService, _info.Covers[index]);
+            }
+
+            return new MoreStickerViewModel(_clientService, _info.Id, _info.Size - _covers);
+        }
+
+        protected override void OnDetached()
+        {
+            _detached = true;
+        }
+    }
+
+    /// <summary>
+    /// A standard emoji category, over the <see cref="EmojiGroup"/>'s own array.
+    /// </summary>
+    public sealed partial class EmojiCategoryGroup : ItemsGroup
+    {
+        private readonly EmojiGroup _group;
+
+        public EmojiCategoryGroup(EmojiGroup group)
+            : base(group.Stickers.Length)
+        {
+            _group = group;
+        }
+
+        // The header, and what the category toolbar's items are matched against.
+        public override object Group => _group;
+
+        protected override object GetItem(int index)
+        {
+            return _group.Stickers[index];
+        }
+
+        protected override int IndexOfItem(object item)
+        {
+            var items = _group.Stickers;
+
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (ReferenceEquals(items[i], item))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+    }
+
+    /// <summary>
+    /// The recently used emoji, plain and custom mixed, made before the group is.
+    /// </summary>
+    public sealed partial class RecentEmojiGroup : ItemsGroup, IDrawerGroup
+    {
+        private readonly List<object> _items;
+
+        public RecentEmojiGroup(List<object> items)
+            : base(items.Count)
+        {
+            _items = items;
+        }
+
+        public string Title => Strings.RecentStickers;
+
+        public bool IsInstalled => true;
+
+        protected override object GetItem(int index)
+        {
+            return _items[index];
+        }
+
+        protected override int IndexOfItem(object item)
+        {
+            for (int i = 0; i < _items.Count; i++)
+            {
+                if (ReferenceEquals(_items[i], item))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        public override string ToString()
+        {
+            return Title;
         }
     }
 

@@ -37,16 +37,13 @@ namespace Telegram.ViewModels.Drawers
         private bool _updated;
 
         private readonly StickerSetInfo _reactionTopSetInfo;
-        private readonly StickerSetViewModel _reactionTopSet;
-        private readonly StickerSetViewModel _reactionRecentSet;
-        private readonly StickerSetViewModel _reactionUpgradedSet;
+        private readonly StickerItemsGroup _reactionTopSet;
+        private readonly StickerItemsGroup _reactionRecentSet;
+        private readonly StickerItemsGroup _reactionUpgradedSet;
 
         public EmojiDrawerViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator)
             : base(clientService, settingsService, aggregator)
         {
-            //Items = new DiffObservableCollection<object>(new EmojiSetDiffHandler());
-            Items = new RangeObservableCollection<object>();
-
             _reactionTopSetInfo = new StickerSetInfo
             {
                 Title = string.Empty,
@@ -54,16 +51,16 @@ namespace Telegram.ViewModels.Drawers
                 IsInstalled = true
             };
 
-            _reactionTopSet = new StickerSetViewModel(ClientService, _reactionTopSetInfo);
+            _reactionTopSet = new StickerItemsGroup(ClientService, _reactionTopSetInfo);
 
-            _reactionRecentSet = new StickerSetViewModel(ClientService, new StickerSetInfo
+            _reactionRecentSet = new StickerItemsGroup(ClientService, new StickerSetInfo
             {
                 Title = Strings.RecentStickers,
                 Name = "tg/recentlyUsed",
                 IsInstalled = true
             });
 
-            _reactionUpgradedSet = new StickerSetViewModel(ClientService, new StickerSetInfo
+            _reactionUpgradedSet = new StickerItemsGroup(ClientService, new StickerSetInfo
             {
                 Title = Strings.EmojiPackCollectibles,
                 Name = "tg/collectibles",
@@ -156,9 +153,21 @@ namespace Telegram.ViewModels.Drawers
         }
 
         public RangeObservableCollection<EmojiGroup> StandardSets { get; } = new RangeObservableCollection<EmojiGroup>();
-        public RangeObservableCollection<StickerSetViewModel> InstalledSets { get; } = new RangeObservableCollection<StickerSetViewModel>();
+        public RangeObservableCollection<StickerGroup> InstalledSets { get; } = new RangeObservableCollection<StickerGroup>();
 
-        public RangeObservableCollection<object> Items { get; private set; }
+        /// <summary>
+        /// The recent emoji, the categories and the custom emoji sets, as the mode has them. One
+        /// view for the view model's life: a rebuild replaces its groups.
+        /// </summary>
+        public GroupedItemsView Items { get; } = new GroupedItemsView();
+
+        /// <summary>
+        /// Stops the list from raising anything. The drawer calls it once the list has let go of it.
+        /// </summary>
+        public void Detach()
+        {
+            Items.Detach();
+        }
 
         private EmojiDrawerMode _mode;
         public EmojiDrawerMode Mode
@@ -191,7 +200,7 @@ namespace Telegram.ViewModels.Drawers
 
             _updated = true;
 
-            var stickers = new List<object>();
+            var groups = new List<ItemsGroup>();
 
             if (_mode is EmojiDrawerMode.Chat or EmojiDrawerMode.Text)
             {
@@ -255,8 +264,12 @@ namespace Telegram.ViewModels.Drawers
                     }
                 }
 
-                stickers.Add(new RecentEmoji(source));
-                stickers.AddRange(emojiGroups);
+                groups.Add(new RecentEmojiGroup(source));
+
+                foreach (var group in emojiGroups)
+                {
+                    groups.Add(new EmojiCategoryGroup(group));
+                }
 
                 StandardSets.ReplaceWith(emojiGroups);
 
@@ -267,16 +280,16 @@ namespace Telegram.ViewModels.Drawers
             }
 
             var installedSets = _allowCustomEmoji || _mode != EmojiDrawerMode.Reactions
-                ? new List<StickerSetViewModel>(await GetInstalledSets())
-                : new List<StickerSetViewModel>(0);
+                ? new List<StickerGroup>(await GetInstalledSets())
+                : new List<StickerGroup>(0);
 
-            var sets = new List<StickerSetViewModel>(installedSets);
+            var sets = new List<StickerGroup>(installedSets);
 
             if (_mode != EmojiDrawerMode.Chat)
             {
                 if (_mode == EmojiDrawerMode.Reactions)
                 {
-                    if (_reactionRecentSet.Stickers.Count > 0)
+                    if (_reactionRecentSet.Items.Count > 0)
                     {
                         sets.Insert(0, _reactionRecentSet);
                         installedSets.Insert(0, _reactionRecentSet);
@@ -298,7 +311,7 @@ namespace Telegram.ViewModels.Drawers
 
                         // The share theme's free set is the only one with a header of its own.
                         _reactionTopSetInfo.Title = _mode == EmojiDrawerMode.ShareTheme ? Strings.QrEmojiPresets : string.Empty;
-                        _reactionTopSet.Update(defaultStickers.StickersValue);
+                        _reactionTopSet.Update(ToViewModels(defaultStickers.StickersValue));
 
                         sets.Insert(0, _reactionTopSet);
                         installedSets.Insert(0, _reactionTopSet);
@@ -345,10 +358,22 @@ namespace Telegram.ViewModels.Drawers
                 }
             }
 
-            stickers.AddRange(sets);
-            Items.ReplaceWith(stickers);
+            groups.AddRange(sets);
+            Items.ReplaceGroups(groups);
 
             InstalledSets.ReplaceWith(installedSets);
+        }
+
+        private List<StickerViewModel> ToViewModels(IReadOnlyList<Sticker> stickers)
+        {
+            var result = new List<StickerViewModel>(stickers.Count);
+
+            foreach (var sticker in stickers)
+            {
+                result.Add(new StickerViewModel(ClientService, sticker));
+            }
+
+            return result;
         }
 
         private Task<Object> GetDefaultStickersAsync(EmojiDrawerMode mode)
@@ -475,7 +500,7 @@ namespace Telegram.ViewModels.Drawers
         // Whether the emoji is in the set shown first, which is free to use where the rest needs Premium.
         public bool IsDefaultEmoji(long customEmojiId)
         {
-            foreach (var sticker in _reactionTopSet.Stickers)
+            foreach (var sticker in _reactionTopSet.Items)
             {
                 if (sticker.FullType is StickerFullTypeCustomEmoji customEmoji && customEmoji.CustomEmojiId == customEmojiId)
                 {
@@ -500,7 +525,7 @@ namespace Telegram.ViewModels.Drawers
             return true;
         }
 
-        private async Task<IEnumerable<StickerSetViewModel>> GetInstalledSets()
+        private async Task<IEnumerable<StickerGroup>> GetInstalledSets()
         {
             if (_installedSets != null)
             {
@@ -512,14 +537,14 @@ namespace Telegram.ViewModels.Drawers
 
             if (result1 is StickerSets sets && result2 is TrendingStickerSets trending)
             {
-                var installedSets = new Dictionary<long, StickerSetViewModel>();
+                var installedSets = new Dictionary<long, StickerGroup>();
 
                 if (_mode == EmojiDrawerMode.Chat && _customEmojiSetId != 0)
                 {
                     var result3 = await ClientService.SendAsync(new GetStickerSet(_customEmojiSetId));
                     if (result3 is StickerSet supergroupSet)
                     {
-                        installedSets[supergroupSet.Id] = new StickerSetViewModel(ClientService, supergroupSet);
+                        installedSets[supergroupSet.Id] = new StickerSetGroup(ClientService, supergroupSet.ToInfo(), supergroupSet);
                     }
                 }
 
@@ -527,17 +552,20 @@ namespace Telegram.ViewModels.Drawers
                 {
                     if (!installedSets.ContainsKey(info.Id) && Filter(info))
                     {
+                        // The first set is read before it is shown, so the first frame isn't placeholders.
                         if (installedSets.Count == 0)
                         {
                             var result3 = await ClientService.SendAsync(new GetStickerSet(info.Id));
                             if (result3 is StickerSet set)
                             {
-                                installedSets[info.Id] = new StickerSetViewModel(ClientService, info, set);
+                                installedSets[info.Id] = new StickerSetGroup(ClientService, info, set);
                                 continue;
                             }
                         }
 
-                        installedSets[info.Id] = new StickerSetViewModel(ClientService, info);
+                        installedSets[info.Id] = info.Covers?.Count > 0 && !info.IsInstalled && info.StickerType is StickerTypeCustomEmoji
+                            ? new StickerCoversGroup(ClientService, info)
+                            : new StickerSetGroup(ClientService, info);
                     }
                 }
 
@@ -545,7 +573,7 @@ namespace Telegram.ViewModels.Drawers
                 return installedSets.Values;
             }
 
-            return Array.Empty<StickerSetViewModel>();
+            return Array.Empty<StickerGroup>();
         }
 
         public async Task<IList<(AvailableReaction, Sticker)>> UpdateReactions(AvailableReactions available)
@@ -716,9 +744,9 @@ namespace Telegram.ViewModels.Drawers
         private bool _allowCustomEmoji;
 
         //private List<StickerSetViewModel> _installedSets;
-        private Dictionary<long, StickerSetViewModel> _installedSets;
+        private Dictionary<long, StickerGroup> _installedSets;
 
-        public bool TryGetInstalledSet(long id, out StickerSetViewModel value)
+        public bool TryGetInstalledSet(long id, out StickerGroup value)
         {
             return _installedSets.TryGetValue(id, out value);
         }
@@ -731,62 +759,12 @@ namespace Telegram.ViewModels.Drawers
         }
     }
 
-    // What EmojiDrawer's group header binds. The drawer mixes EmojiGroup, RecentEmoji and
-    // StickerSetViewModel in one list, and x:DataType needs a single type to bind against.
+    // What the drawers' group headers bind. EmojiDrawer mixes emoji categories, recent emoji and
+    // sticker sections in one list, and x:DataType needs a single type to bind against.
     public interface IDrawerGroup
     {
         string Title { get; }
 
         bool IsInstalled { get; }
-    }
-
-    [GeneratedBindableCustomProperty]
-    public partial class RecentEmoji : IDrawerGroup
-    {
-        public string Title { get; }
-
-        public bool IsInstalled { get; } = true;
-
-        public RangeObservableCollection<object> Stickers { get; }
-
-        public RecentEmoji(List<object> items)
-        {
-            Title = Strings.RecentStickers;
-            Stickers = new RangeObservableCollection<object>(items);
-        }
-
-        public override string ToString()
-        {
-            return Title;
-        }
-    }
-
-    public partial class EmojiSetDiffHandler : IDiffHandler<object>
-    {
-        public bool CompareItems(object oldItem, object newItem)
-        {
-            if (oldItem is RecentEmoji oldRecent && newItem is RecentEmoji newRecent)
-            {
-                return true;
-            }
-            else if (oldItem is EmojiGroup oldGroup && newItem is EmojiGroup newGroup)
-            {
-                return oldGroup.Glyph == newGroup.Glyph;
-            }
-            else if (oldItem is StickerSetViewModel oldSet && newItem is StickerSetViewModel newSet)
-            {
-                return oldSet.Id == newSet.Id;
-            }
-
-            return false;
-        }
-
-        public void UpdateItem(object oldItem, object newItem)
-        {
-            if (oldItem is RecentEmoji oldRecent && newItem is RecentEmoji newRecent)
-            {
-                oldRecent.Stickers.ReplaceWith(newRecent.Stickers);
-            }
-        }
     }
 }

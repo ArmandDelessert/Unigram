@@ -26,7 +26,6 @@ using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
-using StickerSetViewModel = Telegram.ViewModels.Drawers.StickerSetViewModel;
 
 namespace Telegram.Controls.Drawers
 {
@@ -91,7 +90,6 @@ namespace Telegram.Controls.Drawers
 
         private readonly EventDebouncer<TextChangedEventArgs> _typing;
 
-        private readonly Dictionary<StickerViewModel, SelectorItem> _itemIdToSelector = new();
         private long _selectedSetId;
 
         public EmojiDrawer()
@@ -225,8 +223,6 @@ namespace Telegram.Controls.Drawers
 
         public void Deactivate()
         {
-            _itemIdToSelector.Clear();
-
             _skinFlyout?.Hide();
             _skinFlyout = null;
 
@@ -241,16 +237,18 @@ namespace Telegram.Controls.Drawers
             Bindings.StopTracking();
             ViewModel.Unsubscribe();
 
-            // StopTracking doesn't clear what the bindings already pushed: the collection view
-            // source and the two toolbars still hold a CollectionChanged handler on the view
-            // model's collections, and UnloadObject is about to destroy their native peers.
-            // The view model outlives us (it stays subscribed to the aggregator, and Handle
-            // queues Update on the UI thread), so leaving them attached means the next
-            // ReplaceWith raises into a dead RCW.
+            // StopTracking doesn't clear what the bindings already pushed: the list and the two
+            // toolbars still hold a handler on the view model's collections, and UnloadObject is
+            // about to destroy their native peers. The view model outlives us (it stays
+            // subscribed to the aggregator, and Handle queues Update on the UI thread), so
+            // leaving them attached means the next rebuild raises into a dead RCW.
             List.ItemsSource = null;
-            EmojiCollection.Source = null;
             Toolbar.ItemsSource = null;
             Toolbar2.ItemsSource = null;
+
+            // Only once the list has let go of it: a change raised into a list that is tearing
+            // down crashes it.
+            ViewModel.Detach();
         }
 
         public void LoadVisibleItems()
@@ -364,7 +362,7 @@ namespace Telegram.Controls.Drawers
             ItemClick?.Invoke(this, new EmojiDrawerItemClickEventArgs(emoji));
         }
 
-        private async void ListView_ItemClick(object sender, ItemClickEventArgs e)
+        private void ListView_ItemClick(object sender, ItemClickEventArgs e)
         {
             if (e.ClickedItem is EmojiData data)
             {
@@ -386,25 +384,9 @@ namespace Telegram.Controls.Drawers
                 if (sticker is MoreStickerViewModel)
                 {
                     var groupContainer = List.GroupHeaderContainerFromItemContainer(List.ContainerFromItem(sticker)) as GridViewHeaderItem;
-                    if (groupContainer.Content is StickerSetViewModel group)
+                    if (groupContainer?.Content is StickerCoversGroup group)
                     {
-                        var response = await ViewModel.ClientService.SendAsync(new GetStickerSet(group.Id));
-                        if (response is StickerSet full)
-                        {
-                            group.Update(full, false);
-
-                            foreach (var item in group.Stickers)
-                            {
-                                if (_itemIdToSelector.TryGetValue(item, out SelectorItem selector) && selector.Content is Grid content)
-                                {
-                                    var animation = content.Children[0] as AnimatedImage;
-#if WINUI3
-                                    animation.AtlasGroup = AtlasGroup.Stickers;
-#endif
-                                    animation.Source = new DelayedFileSource(ViewModel.ClientService, item);
-                                }
-                            }
-                        }
+                        group.Expand();
                     }
                 }
                 else if (sticker.FullType == null)
@@ -462,7 +444,7 @@ namespace Telegram.Controls.Drawers
         {
             if (items == null)
             {
-                List.ItemsSource = EmojiCollection.View;
+                List.ItemsSource = ViewModel?.Items;
 
                 SearchField.SetLoading(false);
                 ShowHideEmpty(false);
@@ -710,37 +692,13 @@ namespace Telegram.Controls.Drawers
             args.IsContainerPrepared = true;
         }
 
-        private async void OnChoosingGroupHeaderContainer(ListViewBase sender, ChoosingGroupHeaderContainerEventArgs args)
+        private void OnChoosingGroupHeaderContainer(ListViewBase sender, ChoosingGroupHeaderContainerEventArgs args)
         {
             if (args.GroupHeaderContainer == null)
             {
                 args.GroupHeaderContainer = new GridViewHeaderItem();
                 args.GroupHeaderContainer.Style = List.GroupStyle[0].HeaderContainerStyle;
                 args.GroupHeaderContainer.ContentTemplate = List.GroupStyle[0].HeaderTemplate;
-            }
-
-            if (args.Group is StickerSetViewModel group && !group.IsLoaded)
-            {
-                group.IsLoaded = true;
-
-                //Debug.WriteLine("Loading sticker set " + group.Id);
-
-                var response = await ViewModel.ClientService.SendAsync(new GetStickerSet(group.Id));
-                if (response is StickerSet full && IsConnected)
-                {
-                    group.Update(full, false);
-
-                    foreach (var sticker in group.Stickers)
-                    {
-                        if (sticker.StickerValue != null && _itemIdToSelector.TryGetValue(sticker, out SelectorItem selector) && selector.ContentTemplateRoot is AnimatedImage animation)
-                        {
-#if WINUI3
-                            animation.AtlasGroup = AtlasGroup.Stickers;
-#endif
-                            animation.Source = new DelayedFileSource(ViewModel.ClientService, sticker);
-                        }
-                    }
-                }
             }
         }
 
@@ -750,11 +708,6 @@ namespace Telegram.Controls.Drawers
 
             if (args.InRecycleQueue)
             {
-                if (sticker != null)
-                {
-                    _itemIdToSelector.Remove(sticker);
-                }
-
                 if (args.ItemContainer is EmojiGridViewItem container)
                 {
                     // XAML has indicated that the item is no longer being shown, so add it to the recycle queue
@@ -767,7 +720,6 @@ namespace Telegram.Controls.Drawers
             {
                 if (args.ItemContainer.ContentTemplateRoot is Grid content && content.Children[0] is TextBlock textBlock && sticker is MoreStickerViewModel more)
                 {
-                    _itemIdToSelector[sticker] = args.ItemContainer;
                     textBlock.Text = $"+{more.TotalCount}";
                 }
                 else if (args.ItemContainer.ContentTemplateRoot is AnimatedImage animation)
@@ -781,7 +733,8 @@ namespace Telegram.Controls.Drawers
                     }
                     else
                     {
-                        _itemIdToSelector[sticker] = args.ItemContainer;
+                        // A placeholder: its set reports the stickers through the view once it
+                        // loads, and the container is prepared again.
                         animation.Source = null;
                     }
 
@@ -836,7 +789,7 @@ namespace Telegram.Controls.Drawers
             {
                 return;
             }
-            else if (args.Item is StickerSetViewModel sticker)
+            else if (args.Item is StickerGroup sticker)
             {
                 Automation.SetToolTip(args.ItemContainer, sticker.Title);
 

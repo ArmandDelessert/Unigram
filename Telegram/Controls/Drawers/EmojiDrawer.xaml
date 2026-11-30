@@ -12,11 +12,6 @@
                         d:DesignWidth="400">
 
     <controls:UserControlEx.Resources>
-        <CollectionViewSource x:Name="EmojiCollection"
-                              Source="{x:Bind ViewModel.Items}"
-                              IsSourceGrouped="True"
-                              ItemsPath="Stickers" />
-
         <DataTemplate x:Name="EmojiTemplate"
                       x:DataType="common:EmojiData">
             <TextBlock x:Phase="0"
@@ -69,7 +64,7 @@
             <RowDefinition />
         </Grid.RowDefinitions>
         <GridView x:Name="List"
-                  ItemsSource="{x:Bind EmojiCollection.View, Mode=OneWay}"
+                  ItemsSource="{x:Bind ViewModel.Items}"
                   common:FluidGridView.OrientationOnly="False"
                   common:FluidGridView.Padding="0,0,4,0"
                   ChoosingItemContainer="OnChoosingItemContainer"
@@ -154,8 +149,8 @@
             <GridView.GroupStyle>
                 <GroupStyle>
                     <GroupStyle.HeaderTemplate>
-                        <!-- Groups are EmojiGroup, RecentEmoji or StickerSetViewModel, so the
-                             template is typed on the interface the three share. -->
+                        <!-- Headers are an emoji category, the recent emoji or a sticker section,
+                             so the template is typed on the interface the three share. -->
                         <DataTemplate x:DataType="viewModels:IDrawerGroup">
                             <Grid Visibility="{x:Bind Title, Converter={StaticResource NullToVisibilityConverter}}"
                                   Padding="0,6,0,4">
