@@ -70,7 +70,9 @@ namespace Telegram
         [STAThread]
         static void Main(string[] args)
         {
-#if !CSWINRT3_0
+#if CSWINRT3_0
+            ComponentActivation.Register();
+#else
             WinRT.ComWrappersSupport.InitializeComWrappers();
 #endif
 
