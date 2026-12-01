@@ -18,7 +18,7 @@ using Windows.UI.Xaml.Input;
 
 namespace Telegram.Controls.Cells
 {
-    public sealed partial class SharedLinkCell : Control
+    public sealed partial class SharedLinkCell : SelectableCell
     {
         private MessageWithOwner _message;
         private INavigationService _navigationService;
@@ -32,6 +32,8 @@ namespace Telegram.Controls.Cells
 
         #region InitializeComponent
 
+        private Grid LayoutRoot;
+        private Border PhotoPanel;
         private HyperlinkButton Button;
         private ProfilePicture Photo;
         private TextBlock TitleLabel;
@@ -42,6 +44,8 @@ namespace Telegram.Controls.Cells
 
         protected override void OnApplyTemplate()
         {
+            LayoutRoot = GetTemplateChild(nameof(LayoutRoot)) as Grid;
+            PhotoPanel = GetTemplateChild(nameof(PhotoPanel)) as Border;
             Button = GetTemplateChild(nameof(Button)) as HyperlinkButton;
             Photo = GetTemplateChild(nameof(Photo)) as ProfilePicture;
             TitleLabel = GetTemplateChild(nameof(TitleLabel)) as TextBlock;
@@ -52,6 +56,8 @@ namespace Telegram.Controls.Cells
             Button.Click += Thumbnail_Click;
             LinksLabel.ContextRequested += OnContextRequested;
             LinksLabel.TextEntityClick += OnTextEntityClick;
+
+            SetSelectionTarget(LayoutRoot, PhotoPanel, 48, 8);
 
             _templateApplied = true;
 

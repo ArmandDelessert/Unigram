@@ -7,6 +7,7 @@
 
 using System;
 using Telegram.Controls.Cells;
+using Telegram.Controls.Chats;
 using Telegram.Navigation.Services;
 using Telegram.Navigation;
 using Telegram.ViewModels;
@@ -64,6 +65,11 @@ namespace Telegram.Views.Profile
                     else
                     {
                         cell.Hide();
+                    }
+
+                    if (args.ItemContainer is TableAccessibleChatListViewItem container)
+                    {
+                        container.EndPrepare();
                     }
 
                     args.Handled = true;

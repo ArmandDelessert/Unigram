@@ -703,9 +703,42 @@ namespace Telegram.Controls.Chats
     {
         private readonly ListViewBase _parent;
 
+        private bool _preparing;
+
         public TableAccessibleChatListViewItem(ListViewBase parent)
         {
             _parent = parent;
+            RegisterPropertyChangedCallback(IsSelectedProperty, OnSelectedChanged);
+        }
+
+        // The list sets IsSelected while it moves the container to another item, after
+        // ChoosingItemContainer and before ContainerContentChanging. That change is the new
+        // item's state rather than the user's, so it is applied without animation.
+        public void BeginPrepare()
+        {
+            _preparing = true;
+        }
+
+        public void EndPrepare()
+        {
+            _preparing = false;
+            UpdateSelection(false);
+        }
+
+        private void OnSelectedChanged(DependencyObject sender, DependencyProperty dp)
+        {
+            if (_preparing is false)
+            {
+                UpdateSelection(true);
+            }
+        }
+
+        private void UpdateSelection(bool animate)
+        {
+            if (ContentTemplateRoot is IMultipleElement element)
+            {
+                element.UpdateState(IsSelected, animate, _parent.SelectionMode == ListViewSelectionMode.Multiple);
+            }
         }
 
         protected override AutomationPeer OnCreateAutomationPeer()

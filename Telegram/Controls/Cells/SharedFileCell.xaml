@@ -12,7 +12,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:SharedFileCell">
-                    <Grid Padding="12,6">
+                    <Grid x:Name="LayoutRoot"
+                          Padding="12,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition />

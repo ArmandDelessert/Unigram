@@ -17,7 +17,7 @@ using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls.Cells
 {
-    public sealed partial class SharedAudioCell : ControlEx
+    public sealed partial class SharedAudioCell : SelectableCell
     {
         private MessageWithOwner _message;
         public MessageWithOwner Message => _message;
@@ -31,6 +31,7 @@ namespace Telegram.Controls.Cells
 
         #region InitializeComponent
 
+        private Grid LayoutRoot;
         private FileButton Button;
         private Grid DownloadRoot;
         private FileButton Download;
@@ -41,6 +42,7 @@ namespace Telegram.Controls.Cells
 
         protected override void OnApplyTemplate()
         {
+            LayoutRoot = GetTemplateChild(nameof(LayoutRoot)) as Grid;
             Button = GetTemplateChild(nameof(Button)) as FileButton;
             DownloadRoot = GetTemplateChild(nameof(DownloadRoot)) as Grid;
             Download = GetTemplateChild(nameof(Download)) as FileButton;
@@ -50,6 +52,8 @@ namespace Telegram.Controls.Cells
 
             Button.Click += Button_Click;
             Download.Click += Download_Click;
+
+            SetSelectionTarget(LayoutRoot, Button, 48, 24);
 
             _templateApplied = true;
 
@@ -63,6 +67,8 @@ namespace Telegram.Controls.Cells
 
         protected override void OnLoaded()
         {
+            base.OnLoaded();
+
             var message = _message;
             if (message == null)
             {
@@ -74,6 +80,8 @@ namespace Telegram.Controls.Cells
 
         protected override void OnUnloaded()
         {
+            base.OnUnloaded();
+
             LifetimeService.Current.Playback.SourceChanged -= OnPlaybackStateChanged;
             LifetimeService.Current.Playback.StateChanged -= OnPlaybackStateChanged;
             LifetimeService.Current.Playback.PositionChanged -= OnPositionChanged;

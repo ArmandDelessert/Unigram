@@ -14,7 +14,6 @@
     <Grid>
         <controls:TableListView x:Name="ScrollingHost"
                                 SelectionMode="None"
-                                ItemContainerStyle="{StaticResource ExtendedTableListViewItemStyle}"
                                 ChoosingItemContainer="OnChoosingItemContainer"
                                 ContainerContentChanging="OnContainerContentChanging">
             <common:SelectedItemsBinder.Attached>
@@ -45,7 +44,8 @@
             </ListView.Footer>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <cells:SharedFileCell />
+                    <cells:SharedFileCell Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                                          SelectionStroke="{ThemeResource ApplicationPageBackgroundThemeBrush}" />
                 </DataTemplate>
             </ListView.ItemTemplate>
         </controls:TableListView>

@@ -12,12 +12,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:SharedLinkCell">
-                    <Grid Padding="12,6">
+                    <Grid x:Name="LayoutRoot"
+                          Padding="12,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="48" />
                             <ColumnDefinition />
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="Thumbnail"
+                        <Border x:Name="PhotoPanel"
                                 VerticalAlignment="Top"
                                 CornerRadius="4">
                             <HyperlinkButton x:Name="Button"

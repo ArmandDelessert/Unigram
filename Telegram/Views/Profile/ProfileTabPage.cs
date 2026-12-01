@@ -262,6 +262,11 @@ namespace Telegram.Views.Profile
                 args.ItemContainer.ContentTemplate = sender.ItemTemplateSelector.SelectTemplate(args.Item, args.ItemContainer);
             }
 
+            if (args.ItemContainer is TableAccessibleChatListViewItem container)
+            {
+                container.BeginPrepare();
+            }
+
             args.IsContainerPrepared = true;
         }
 
