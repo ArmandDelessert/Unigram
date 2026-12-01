@@ -31,18 +31,18 @@ namespace Telegram.Views.Popups
 {
     public sealed partial class PlaybackPopup : ModalPopup, IDiffHandler<PlaybackItem>
     {
-        private readonly IClientService _clientService;
+        // Playback outlives an account switch, so every request about an item goes through
+        // item.ClientService: file, chat and message ids mean nothing to another account.
         private readonly INavigationService _navigationService;
 
         private readonly DiffObservableCollection<PlaybackItem> _items;
 
         private int _lastAudioId;
 
-        public PlaybackPopup(IClientService clientService, INavigationService navigationService)
+        public PlaybackPopup(INavigationService navigationService)
         {
             InitializeComponent();
 
-            _clientService = clientService;
             _navigationService = navigationService;
 
             // TODO: consider creating a collection specifically for the playback session
@@ -179,13 +179,13 @@ namespace Telegram.Views.Popups
                     var title = string.Empty;
                     var date = Formatter.DateAt(message.Message.Date);
 
-                    if (_clientService.TryGetUser(message.Message.SenderId, out Telegram.Td.Api.User senderUser))
+                    if (item.ClientService.TryGetUser(message.Message.SenderId, out Telegram.Td.Api.User senderUser))
                     {
-                        title = senderUser.Id == _clientService.Options.MyId ? Strings.ChatYourSelfName : senderUser.FullName();
+                        title = senderUser.Id == item.ClientService.Options.MyId ? Strings.ChatYourSelfName : senderUser.FullName();
                     }
-                    else if (_clientService.TryGetChat(message.Message.SenderId, out Chat senderChat))
+                    else if (item.ClientService.TryGetChat(message.Message.SenderId, out Chat senderChat))
                     {
-                        title = _clientService.GetTitle(senderChat);
+                        title = item.ClientService.GetTitle(senderChat);
                     }
 
                     UpdateText(message.ChatId, message.Id, title, date);
@@ -227,12 +227,12 @@ namespace Telegram.Views.Popups
             }
             else if (item is PlaybackItemProfileAudio audio)
             {
-                if (_clientService.Options.MyId == audio.UserId)
+                if (item.ClientService.Options.MyId == audio.UserId)
                 {
                     HeaderLabel.Text = Strings.ProfilePlaylistTitleMine;
                     HeaderLabel.Visibility = Visibility.Visible;
                 }
-                else if (_clientService.TryGetUser(audio.UserId, out User user))
+                else if (item.ClientService.TryGetUser(audio.UserId, out User user))
                 {
                     HeaderLabel.Text = string.Format(Strings.ProfilePlaylistTitle, user.FullName(true));
                     HeaderLabel.Visibility = Visibility.Visible;
@@ -296,7 +296,7 @@ namespace Telegram.Views.Popups
             RemoveFromProfileText.Visibility = Visibility.Collapsed;
             RemoveFromProfileRing.Visibility = Visibility.Visible;
 
-            var response = await _clientService.SendAsync(new IsProfileAudio(item.Document.Id));
+            var response = await item.ClientService.SendAsync(new IsProfileAudio(item.Document.Id));
 
             if (!item.AreTheSame(LifetimeService.Current.Playback.CurrentItem))
             {
@@ -481,27 +481,37 @@ namespace Telegram.Views.Popups
 
         private async Task PopulateContextMenuAsync(MenuFlyout flyout, PlaybackItem item)
         {
-            var canAddToProfile = await _clientService.SendAsync(new IsProfileAudio(item.Document.Id)) is Error;
+            var canAddToProfile = await item.ClientService.SendAsync(new IsProfileAudio(item.Document.Id)) is Error;
+
+            // Showing and forwarding go through this window, which may have switched to
+            // another account since the item started playing.
+            var sameSession = item.ClientService.SessionId == _navigationService.Session?.Id;
 
             if (item is PlaybackItemMessage message)
             {
-                var properties = await _clientService.SendAsync(new GetMessageProperties(message.ChatId, message.Id)) as MessageProperties;
+                var properties = await item.ClientService.SendAsync(new GetMessageProperties(message.ChatId, message.Id)) as MessageProperties;
 
                 LoadSaveTo(flyout, item, properties, canAddToProfile);
 
-                flyout.CreateFlyoutSeparator();
-                flyout.CreateFlyoutItem(ShowInChat, message, Strings.ShowInChat2, Icons.ChatEmpty);
-
-                if (properties != null && properties.CanBeForwarded)
+                if (sameSession)
                 {
-                    flyout.CreateFlyoutItem(Forward, (message, properties), Strings.Forward, Icons.Share);
+                    flyout.CreateFlyoutSeparator();
+                    flyout.CreateFlyoutItem(ShowInChat, message, Strings.ShowInChat2, Icons.ChatEmpty);
+
+                    if (properties != null && properties.CanBeForwarded)
+                    {
+                        flyout.CreateFlyoutItem(Forward, (message, properties), Strings.Forward, Icons.Share);
+                    }
                 }
             }
             else if (item is PlaybackItemProfileAudio audio)
             {
                 LoadSaveTo(flyout, item, null, canAddToProfile);
 
-                flyout.CreateFlyoutItem(Forward, audio, Strings.Forward, Icons.Share);
+                if (sameSession)
+                {
+                    flyout.CreateFlyoutItem(Forward, audio, Strings.Forward, Icons.Share);
+                }
             }
         }
 
@@ -575,11 +585,11 @@ namespace Telegram.Views.Popups
         {
             if (item is PlaybackItemMessage message)
             {
-                _clientService.Send(new ForwardMessages(_clientService.Options.MyId, null, message.ChatId, new[] { message.Id }, null, false, false));
+                item.ClientService.Send(new ForwardMessages(item.ClientService.Options.MyId, null, message.ChatId, new[] { message.Id }, null, false, false));
             }
             else if (item is PlaybackItemProfileAudio audio)
             {
-                _clientService.Send(new SendMessage(_clientService.Options.MyId, null, null, null, audio.ToInputMessage()));
+                item.ClientService.Send(new SendMessage(item.ClientService.Options.MyId, null, null, null, audio.ToInputMessage()));
             }
 
             _navigationService.ShowToast(Strings.AudioSaveToSavedMessagesSaved, ToastPopupIcon.SavedMessages);
@@ -587,7 +597,7 @@ namespace Telegram.Views.Popups
 
         private void SaveToFiles(PlaybackItem item)
         {
-            var service = _clientService.Session.Resolve<IStorageService>();
+            var service = item.ClientService.Session.Resolve<IStorageService>();
             _ = service.SaveFileAsAsync(XamlRoot, item.Document);
         }
 
@@ -710,7 +720,7 @@ namespace Telegram.Views.Popups
 
         private void OnDragItemsStarting(object sender, DragItemsStartingEventArgs e)
         {
-            if (e.Items.Count > 1 || e.Items[0] is not PlaybackItemProfileAudio audio || audio.UserId != _clientService.Options.MyId)
+            if (e.Items.Count > 1 || e.Items[0] is not PlaybackItemProfileAudio audio || audio.UserId != audio.ClientService.Options.MyId)
             {
                 ScrollingHost.CanReorderItems = false;
                 e.Cancel = true;
@@ -743,11 +753,11 @@ namespace Telegram.Views.Popups
 
                 if (index > 0 && ScrollingHost.Items[index - 1] is PlaybackItemProfileAudio previous)
                 {
-                    _clientService.Send(new SetProfileAudioPosition(item.Id, previous.Id));
+                    item.ClientService.Send(new SetProfileAudioPosition(item.Id, previous.Id));
                 }
                 else
                 {
-                    _clientService.Send(new SetProfileAudioPosition(item.Id, 0));
+                    item.ClientService.Send(new SetProfileAudioPosition(item.Id, 0));
                 }
 
                 LifetimeService.Current.Playback.MoveTo(item, index);
@@ -777,7 +787,7 @@ namespace Telegram.Views.Popups
 
             _profileAudioPending = true;
 
-            var response = await _clientService.SendAsync(new AddProfileAudio(new InputAudio(new InputFileId(item.Document.Id), null, 0, string.Empty, string.Empty)));
+            var response = await item.ClientService.SendAsync(new AddProfileAudio(new InputAudio(new InputFileId(item.Document.Id), null, 0, string.Empty, string.Empty)));
 
             _profileAudioPending = false;
 
@@ -800,7 +810,7 @@ namespace Telegram.Views.Popups
 
             _profileAudioPending = true;
 
-            var response = await _clientService.SendAsync(new RemoveProfileAudio(item.Document.Id));
+            var response = await item.ClientService.SendAsync(new RemoveProfileAudio(item.Document.Id));
 
             _profileAudioPending = false;
 
@@ -810,7 +820,7 @@ namespace Telegram.Views.Popups
                 return false;
             }
 
-            LifetimeService.Current.Playback.ProfileAudioRemoved(item.Document.Id);
+            LifetimeService.Current.Playback.ProfileAudioRemoved(item);
             return true;
         }
 

@@ -2332,7 +2332,7 @@ namespace Telegram.Controls
                 if (userFull.FirstProfileAudio != null)
                 {
                     LifetimeService.Current.Playback.Play(XamlRoot, new AudioWithOwner(ViewModel.ClientService, user.Id, userFull.FirstProfileAudio));
-                    ViewModel.ShowPopup(new PlaybackPopup(ViewModel.ClientService, ViewModel.NavigationService));
+                    ViewModel.ShowPopup(new PlaybackPopup(ViewModel.NavigationService));
                 }
             }
         }

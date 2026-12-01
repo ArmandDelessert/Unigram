@@ -161,7 +161,7 @@ namespace Telegram.Services
         /// <summary>
         /// Tells the service an audio was removed from the current user's profile.
         /// </summary>
-        void ProfileAudioRemoved(int fileId);
+        void ProfileAudioRemoved(PlaybackItem item);
 
         void Play(XamlRoot xamlRoot, MessageWithOwner message, MessageTopic topic = null);
         void Play(XamlRoot xamlRoot, AudioWithOwner audio);
@@ -1402,8 +1402,9 @@ namespace Telegram.Services
             var audio = item?.Track;
 
             // addProfileAudio puts the audio first, and only the current user's own profile
-            // can be added to.
-            if (audio == null || _source is not UserProfileAudioPlaybackSource source || source.UserId != source.ClientService.Options.MyId)
+            // can be added to - the profile of the account that added it, which need not be
+            // the one whose playlist is playing.
+            if (audio == null || _source is not UserProfileAudioPlaybackSource source || !IsOwnProfile(source, item))
             {
                 return;
             }
@@ -1428,12 +1429,14 @@ namespace Telegram.Services
             PlaylistChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        public void ProfileAudioRemoved(int fileId)
+        public void ProfileAudioRemoved(PlaybackItem item)
         {
-            if (_source is not UserProfileAudioPlaybackSource source || source.UserId != source.ClientService.Options.MyId)
+            if (item?.Document == null || _source is not UserProfileAudioPlaybackSource source || !IsOwnProfile(source, item))
             {
                 return;
             }
+
+            var fileId = item.Document.Id;
 
             lock (_mediaPlayerLock)
             {
@@ -1464,6 +1467,12 @@ namespace Telegram.Services
             // Removing from your own profile is not somebody taking a message back, so an
             // audio playing when it leaves the list plays on.
             PlaylistChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private static bool IsOwnProfile(UserProfileAudioPlaybackSource source, PlaybackItem item)
+        {
+            return source.UserId == source.ClientService.Options.MyId
+                && source.ClientService.SessionId == item.ClientService.SessionId;
         }
 
         #endregion

@@ -256,7 +256,7 @@ namespace Telegram.Controls
             {
                 if (message.Message.Content is MessageAudio)
                 {
-                    _navigationService.ShowPopup(new PlaybackPopup(_clientService, _navigationService));
+                    _navigationService.ShowPopup(new PlaybackPopup(_navigationService));
                 }
                 else
                 {
@@ -265,7 +265,7 @@ namespace Telegram.Controls
             }
             else if (item is PlaybackItemProfileAudio)
             {
-                _navigationService.ShowPopup(new PlaybackPopup(_clientService, _navigationService));
+                _navigationService.ShowPopup(new PlaybackPopup(_navigationService));
             }
         }
 
