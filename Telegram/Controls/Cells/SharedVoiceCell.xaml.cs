@@ -25,10 +25,16 @@ namespace Telegram.Controls.Cells
 
         private long _fileToken;
 
+        private readonly AutomaticDragHelper _drag;
+
         public SharedVoiceCell()
         {
             DefaultStyleKey = typeof(SharedVoiceCell);
             Click += Button_Click;
+            DragStarting += OnDragStarting;
+
+            _drag = new AutomaticDragHelper(this, true);
+            _drag.StartDetectingDrag();
         }
 
         protected override void OnLoaded()
@@ -280,6 +286,11 @@ namespace Telegram.Controls.Cells
 
             video = null;
             return false;
+        }
+
+        private void OnDragStarting(UIElement sender, DragStartingEventArgs args)
+        {
+            MessageHelper.DragStarting(sender, _message, args);
         }
 
         private void Button_Click(object sender, RoutedEventArgs e)

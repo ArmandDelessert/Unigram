@@ -97,6 +97,11 @@ namespace Telegram.Views.Profile
             }
         }
 
+        private void Message_DragStarting(UIElement sender, DragStartingEventArgs args)
+        {
+            MessageHelper.DragStarting(sender, ScrollingHost.ItemFromContainer(sender) as MessageWithOwner, args);
+        }
+
         #region Context menu
 
         private async void Message_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
@@ -260,6 +265,13 @@ namespace Telegram.Views.Profile
                 if (args.Item is MessageWithOwner or null)
                 {
                     args.ItemContainer.ContextRequested += Message_ContextRequested;
+
+                    // A list's cells are file buttons that start their own drag.
+                    if (args.ItemContainer is ChatGridViewItem)
+                    {
+                        args.ItemContainer.CanDrag = true;
+                        args.ItemContainer.DragStarting += Message_DragStarting;
+                    }
                 }
             }
 

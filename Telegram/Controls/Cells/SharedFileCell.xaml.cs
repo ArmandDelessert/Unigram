@@ -26,10 +26,16 @@ namespace Telegram.Controls.Cells
 
         private long _fileToken;
 
+        private readonly AutomaticDragHelper _drag;
+
         public SharedFileCell()
         {
             DefaultStyleKey = typeof(SharedFileCell);
             Click += Button_Click;
+            DragStarting += OnDragStarting;
+
+            _drag = new AutomaticDragHelper(this, true);
+            _drag.StartDetectingDrag();
         }
 
         #region InitializeComponent
@@ -202,6 +208,11 @@ namespace Telegram.Controls.Cells
         private string UpdateTimeLabel(MessageWithOwner message)
         {
             return Formatter.BannedUntil(message.Date);
+        }
+
+        private void OnDragStarting(UIElement sender, DragStartingEventArgs args)
+        {
+            MessageHelper.DragStarting(sender, _message, args);
         }
 
         private async void Button_Click(object sender, RoutedEventArgs e)
