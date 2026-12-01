@@ -733,7 +733,7 @@ namespace Telegram.Controls.Chats
             }
         }
 
-        private void UpdateSelection(bool animate)
+        public void UpdateSelection(bool animate)
         {
             if (ContentTemplateRoot is IMultipleElement element)
             {

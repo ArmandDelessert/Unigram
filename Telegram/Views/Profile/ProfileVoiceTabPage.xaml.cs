@@ -23,6 +23,7 @@ namespace Telegram.Views.Profile
         public ProfileVoiceTabPage()
         {
             InitializeComponent();
+            ScrollingHost.RegisterPropertyChangedCallback(ListViewBase.SelectionModeProperty, OnCellSelectionModeChanged);
         }
 
         protected override void OnNavigatedTo(NavigatedEventArgs e)
@@ -55,7 +56,7 @@ namespace Telegram.Views.Profile
                     if (!IsProfile)
                     {
                         args.ItemContainer.BorderThickness = new Thickness(0);
-                        args.ItemContainer.Background = null;
+                        args.ItemContainer.Background = TransparentBackground;
                     }
 
                     if (args.Item is MessageWithOwner message)

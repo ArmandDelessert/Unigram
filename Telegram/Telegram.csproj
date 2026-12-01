@@ -1058,7 +1058,9 @@
     <Compile Include="Controls\Cells\Premium\PremiumFeatureUniqueStickersCell.xaml.cs">
       <DependentUpon>PremiumFeatureUniqueStickersCell.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Cells\CellSelection.cs" />
     <Compile Include="Controls\Cells\SelectableCell.cs" />
+    <Compile Include="Controls\Cells\SelectableFileButton.cs" />
     <Compile Include="Controls\Cells\SessionCell.xaml.cs">
       <DependentUpon>SessionCell.xaml</DependentUpon>
     </Compile>

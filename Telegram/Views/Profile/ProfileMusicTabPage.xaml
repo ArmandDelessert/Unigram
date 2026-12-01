@@ -14,10 +14,13 @@
     <Grid>
         <controls:TableListView x:Name="ScrollingHost"
                                 SelectionMode="None"
+                                IsItemClickEnabled="True"
+                                ItemClick="OnCellItemClick"
                                 ChoosingItemContainer="OnChoosingItemContainer"
                                 ContainerContentChanging="OnContainerContentChanging">
             <common:SelectedItemsBinder.Attached>
                 <common:SelectedItemsBinder SelectionMode="Auto"
+                                            IsItemClickEnabled="True"
                                             SelectedItems="{x:Bind ViewModel.SelectedItems}" />
             </common:SelectedItemsBinder.Attached>
             <ListView.Template>

@@ -19,7 +19,7 @@ using Windows.UI.Xaml.Media;
 
 namespace Telegram.Controls.Cells
 {
-    public sealed partial class SharedFileCell : SelectableCell
+    public sealed partial class SharedFileCell : SelectableFileButton
     {
         private MediaTabsViewModelBase _viewModel;
         private MessageWithOwner _message;
@@ -29,12 +29,15 @@ namespace Telegram.Controls.Cells
         public SharedFileCell()
         {
             DefaultStyleKey = typeof(SharedFileCell);
+            Click += Button_Click;
         }
 
         #region InitializeComponent
 
+        private FileButton Button => this;
+
         private Grid LayoutRoot;
-        private FileButton Button;
+        private Grid Icon;
         private TextBlock Title;
         private TextBlock TitleTrim;
         private TextBlock Subtitle;
@@ -42,15 +45,15 @@ namespace Telegram.Controls.Cells
 
         protected override void OnApplyTemplate()
         {
+            base.OnApplyTemplate();
+
             LayoutRoot = GetTemplateChild(nameof(LayoutRoot)) as Grid;
-            Button = GetTemplateChild(nameof(Button)) as FileButton;
+            Icon = GetTemplateChild(nameof(Icon)) as Grid;
             Title = GetTemplateChild(nameof(Title)) as TextBlock;
             TitleTrim = GetTemplateChild(nameof(TitleTrim)) as TextBlock;
             Subtitle = GetTemplateChild(nameof(Subtitle)) as TextBlock;
 
-            Button.Click += Button_Click;
-
-            SetSelectionTarget(LayoutRoot, Button, 48, 24);
+            SetSelectionTarget(LayoutRoot, Icon, 48, 24);
 
             _templateApplied = true;
 

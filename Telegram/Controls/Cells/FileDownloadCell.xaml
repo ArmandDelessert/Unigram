@@ -20,8 +20,7 @@
                    Margin="12,32,12,2" />
 
         <local:SharedFileCell x:Name="SharedFile"
-                              Background="Transparent"
-                              BorderBrush="Transparent"
+                              IsTabStop="True"
                               Grid.Row="1" />
     </Grid>
 </UserControl>

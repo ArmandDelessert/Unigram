@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
 using Telegram.Common;
 using Telegram.Controls;
 using Telegram.Controls.Chats;
@@ -14,9 +15,14 @@ using Telegram.Navigation;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Telegram.ViewModels.Profile;
+using Windows.UI;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation.Peers;
+using Windows.UI.Xaml.Automation.Provider;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
 
 namespace Telegram.Views.Profile
@@ -270,7 +276,38 @@ namespace Telegram.Views.Profile
             args.IsContainerPrepared = true;
         }
 
+        // The cell takes pointer presses itself, so an item click comes from the keyboard, a gamepad
+        // or UI Automation, and does what clicking the cell does.
+        protected void OnCellItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (ScrollingHost.ContainerFromItem(e.ClickedItem) is SelectorItem { ContentTemplateRoot: ButtonBase { IsEnabled: true } button }
+                && FrameworkElementAutomationPeer.CreatePeerForElement(button)?.GetPattern(PatternInterface.Invoke) is IInvokeProvider provider)
+            {
+                provider.Invoke();
+            }
+        }
 
+        // Rows learn of the mode with their selection, so the ones whose selection did not change
+        // are told here.
+        protected void OnCellSelectionModeChanged(DependencyObject sender, DependencyProperty dp)
+        {
+            ScrollingHost.ForEach(UpdateSelection);
+        }
+
+        private static void UpdateSelection(SelectorItem container)
+        {
+            if (container is TableAccessibleChatListViewItem item)
+            {
+                item.UpdateSelection(false);
+            }
+        }
+
+        [ThreadStatic]
+        private static SolidColorBrush t_transparent;
+
+        // A cell that stops taking input while the list is selecting leaves the press to its row,
+        // which is only hit-testable with a background.
+        protected static SolidColorBrush TransparentBackground => t_transparent ??= new SolidColorBrush(Colors.Transparent);
 
         private ListViewBase _scrollingHost;
         public ListViewBase ScrollingHost => _scrollingHost ??= FindName(nameof(ScrollingHost)) as ListViewBase;

@@ -17,7 +17,7 @@ using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls.Cells
 {
-    public sealed partial class SharedAudioCell : SelectableCell
+    public sealed partial class SharedAudioCell : SelectableFileButton
     {
         private MessageWithOwner _message;
         public MessageWithOwner Message => _message;
@@ -27,12 +27,15 @@ namespace Telegram.Controls.Cells
         public SharedAudioCell()
         {
             DefaultStyleKey = typeof(SharedAudioCell);
+            Click += Button_Click;
         }
 
         #region InitializeComponent
 
+        private FileButton Button => this;
+
         private Grid LayoutRoot;
-        private FileButton Button;
+        private Grid Icon;
         private Grid DownloadRoot;
         private FileButton Download;
         private TextBlock Title;
@@ -42,18 +45,19 @@ namespace Telegram.Controls.Cells
 
         protected override void OnApplyTemplate()
         {
+            base.OnApplyTemplate();
+
             LayoutRoot = GetTemplateChild(nameof(LayoutRoot)) as Grid;
-            Button = GetTemplateChild(nameof(Button)) as FileButton;
+            Icon = GetTemplateChild(nameof(Icon)) as Grid;
             DownloadRoot = GetTemplateChild(nameof(DownloadRoot)) as Grid;
             Download = GetTemplateChild(nameof(Download)) as FileButton;
             Title = GetTemplateChild(nameof(Title)) as TextBlock;
             TitleTrim = GetTemplateChild(nameof(TitleTrim)) as TextBlock;
             Subtitle = GetTemplateChild(nameof(Subtitle)) as TextBlock;
 
-            Button.Click += Button_Click;
             Download.Click += Download_Click;
 
-            SetSelectionTarget(LayoutRoot, Button, 48, 24);
+            SetSelectionTarget(LayoutRoot, Icon, 48, 24);
 
             _templateApplied = true;
 
