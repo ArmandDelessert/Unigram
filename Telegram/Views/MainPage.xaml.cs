@@ -2226,6 +2226,12 @@ namespace Telegram.Views
 
             _shouldGoBackWithDetail = true;
 
+            // Before the selection is cleared below.
+            if (e.SourcePageType == typeof(BlankPage))
+            {
+                FocusClosedChat();
+            }
+
             UpdatePaneToggleButtonVisibility();
             UpdatePlaybackVisibility();
             UpdateListViewsSelectedItem(MasterDetail.NavigationService.GetChatFromBackStack());
@@ -3810,6 +3816,45 @@ namespace Telegram.Views
         private void MenuItemWallet()
         {
             ViewModel.NavigationService.NavigateToWallet();
+        }
+
+        // The empty pane has nothing to focus, so focus stays on a message of the closed chat until the
+        // chat is released and parking disconnects its history. XAML's recovery then lands on the first chat.
+        private void FocusClosedChat()
+        {
+            if (FocusManagerEx.TryGetFocusedElement(XamlRoot) is not DependencyObject focused || !IsInLeavingPage(focused))
+            {
+                return;
+            }
+
+            if (_topicListCollapsed || ViewModel.Topics.LastSelectedItem is not MessageTopicForum forum || !TopicListPresenter.TryGetContainer(forum.ForumTopicId, out SelectorItem container))
+            {
+                if (!ChatsList.TryGetContainer(ViewModel.Chats.LastSelectedItem, out container))
+                {
+                    return;
+                }
+            }
+
+            var state = focused is Control control && control.FocusState != FocusState.Unfocused
+                ? control.FocusState
+                : FocusState.Programmatic;
+
+            container.Focus(state);
+        }
+
+        private static bool IsInLeavingPage(DependencyObject element)
+        {
+            while (element != null)
+            {
+                if (element is NavigationPage page)
+                {
+                    return page.IsLeaving;
+                }
+
+                element = VisualTreeHelper.GetParent(element);
+            }
+
+            return false;
         }
 
         private void ChatsList_GettingFocus(UIElement sender, GettingFocusEventArgs args)
