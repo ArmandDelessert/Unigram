@@ -9302,11 +9302,14 @@ namespace Telegram.Views
         }
 
         private bool _inlinePanelCollapsed = true;
+        private bool _inlinePanelPending;
         private int _inlinePanelTracker;
 
         private void InlinePanel_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            var show = e.NewSize.Height > TextAreaRadius;
+            // At rest the panel is as tall as the radius, which layout rounding can leave a pixel over:
+            // at 150% an odd radius is half a pixel, and reading that as content keeps the background up.
+            var show = e.NewSize.Height > TextAreaRadius + 1;
             var tracker = ++_inlinePanelTracker;
 
             var prev = e.PreviousSize.ToVector2();
@@ -9330,13 +9333,21 @@ namespace Telegram.Views
             if (_inlinePanelCollapsed == show)
             {
                 InlineBackground.Visibility = Visibility.Visible;
+                _inlinePanelPending = true;
+            }
 
+            // A size change during a transition voids that transition's completion, so the latest one
+            // finishes it: a background left visible here shows between the footer's side buttons.
+            if (_inlinePanelPending)
+            {
                 batch.Completed += (s, args) =>
                 {
                     if (_inlinePanelTracker != tracker)
                     {
                         return;
                     }
+
+                    _inlinePanelPending = false;
 
                     // Theme shadow for the inline panel must be added/removed manually when "visibility" changes
                     // Otherwise it's going to generate GPU artifacts on text box size changes.
