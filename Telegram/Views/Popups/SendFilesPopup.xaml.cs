@@ -1472,6 +1472,11 @@ namespace Telegram.Views.Popups
             var popup = new EditMediaPopup(XamlRoot, ViewModel.ClientService, media);
 
             var confirm = await popup.ShowAsync();
+
+            // The editor is an overlay, which gives focus back to nothing: it lands on the page
+            // behind, and typing would go to the chat's composer instead of the caption.
+            CaptionInput.FocusInput(FocusState.Keyboard);
+
             if (confirm == ModalPopupResult.Primary)
             {
                 _thumbnails.Invalidate(media);
