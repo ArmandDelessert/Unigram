@@ -26,6 +26,94 @@
             </Setter>
         </Style>
 
+        <Style x:Key="HeaderHyperlinkButtonStyle"
+               TargetType="HyperlinkButton">
+            <Setter Property="Background"
+                    Value="{ThemeResource HyperlinkButtonBackground}" />
+            <Setter Property="BackgroundSizing"
+                    Value="OuterBorderEdge" />
+            <Setter Property="Foreground"
+                    Value="{ThemeResource HyperlinkButtonForeground}" />
+            <Setter Property="BorderBrush"
+                    Value="{ThemeResource HyperlinkButtonBorderBrush}" />
+            <Setter Property="BorderThickness"
+                    Value="{ThemeResource HyperlinkButtonBorderThemeThickness}" />
+            <Setter Property="Padding"
+                    Value="{ThemeResource ButtonPadding}" />
+            <Setter Property="HorizontalAlignment"
+                    Value="Left" />
+            <Setter Property="VerticalAlignment"
+                    Value="Center" />
+            <Setter Property="FontFamily"
+                    Value="{ThemeResource ContentControlThemeFontFamily}" />
+            <Setter Property="FontSize"
+                    Value="{ThemeResource ControlContentThemeFontSize}" />
+            <Setter Property="UseSystemFocusVisuals"
+                    Value="True" />
+            <Setter Property="FocusVisualMargin"
+                    Value="-3" />
+            <Setter Property="CornerRadius"
+                    Value="{ThemeResource ControlCornerRadius}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="HyperlinkButton">
+                        <ContentPresenter x:Name="LayoutRoot"
+                                          Background="{TemplateBinding Background}"
+                                          BackgroundSizing="{TemplateBinding BackgroundSizing}"
+                                          BorderBrush="{TemplateBinding BorderBrush}"
+                                          BorderThickness="{TemplateBinding BorderThickness}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTransitions="{TemplateBinding ContentTransitions}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Padding="{TemplateBinding Padding}"
+                                          CornerRadius="{TemplateBinding CornerRadius}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          AutomationProperties.AccessibilityView="Raw">
+                            <ContentPresenter.BackgroundTransition>
+                                <BrushTransition Duration="0:0:0.083" />
+                            </ContentPresenter.BackgroundTransition>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="LayoutRoot.Foreground"
+                                                    Value="{ThemeResource HyperlinkButtonForegroundPointerOver}" />
+                                            <Setter Target="LayoutRoot.Background"
+                                                    Value="{ThemeResource HyperlinkButtonBackgroundPointerOver}" />
+                                            <Setter Target="LayoutRoot.BorderBrush"
+                                                    Value="{ThemeResource HyperlinkButtonBorderBrushPointerOver}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="LayoutRoot.Foreground"
+                                                    Value="{ThemeResource HyperlinkButtonForegroundPressed}" />
+                                            <Setter Target="LayoutRoot.Background"
+                                                    Value="{ThemeResource HyperlinkButtonBackgroundPressed}" />
+                                            <Setter Target="LayoutRoot.BorderBrush"
+                                                    Value="{ThemeResource HyperlinkButtonBorderBrushPressed}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="LayoutRoot.Foreground"
+                                                    Value="{ThemeResource HyperlinkButtonForegroundDisabled}" />
+                                            <Setter Target="LayoutRoot.Background"
+                                                    Value="{ThemeResource HyperlinkButtonBackgroundDisabled}" />
+                                            <Setter Target="LayoutRoot.BorderBrush"
+                                                    Value="{ThemeResource HyperlinkButtonBorderBrushDisabled}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </ContentPresenter>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="HeaderTemplate">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -36,23 +124,32 @@
                            FontFamily="{StaticResource EmojiThemeFontFamily}"
                            Margin="12,12,0,4" />
 
-                <controls:GlyphButton Click="ClearRecentChats_Click"
-                                      AutomationProperties.Name="{CustomResource Clear}"
-                                      AllowFocusOnInteraction="False"
-                                      VerticalAlignment="Bottom"
-                                      Margin="0,0,0,-6"
-                                      Glyph="&#xE711;"
-                                      FontSize="12"
-                                      Width="48"
-                                      Height="32"
-                                      Grid.Column="1" />
+                <HyperlinkButton Click="HeaderButton_Click"
+                                 AllowFocusOnInteraction="False"
+                                 Style="{StaticResource HeaderHyperlinkButtonStyle}"
+                                 FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
+                                 VerticalAlignment="Bottom"
+                                 Padding="8,0"
+                                 Margin="0,-4,0,-2"
+                                 Height="32"
+                                 Grid.Column="1" />
             </Grid>
         </DataTemplate>
 
         <DataTemplate x:Name="ProfileTemplate">
-            <cells:ProfileCell>
-                <controls:BadgeControl />
-            </cells:ProfileCell>
+            <cells:ProfileCell />
+        </DataTemplate>
+
+        <DataTemplate x:Name="UnreadBadgeTemplate">
+            <controls:BadgeControl />
+        </DataTemplate>
+
+        <DataTemplate x:Name="MainWebAppTemplate">
+            <Button Content="{CustomResource BotOpen}"
+                    Style="{StaticResource BadgeControlButtonStyle}"
+                    Padding="8,5,8,7"
+                    CornerRadius="10"
+                    Height="20" />
         </DataTemplate>
 
         <DataTemplate x:Name="MessageTemplate">

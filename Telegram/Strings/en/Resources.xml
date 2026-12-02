@@ -1690,6 +1690,7 @@
 
     <string name="GlobalSearch">Global search</string>
     <string name="ShowMore">Show more</string>
+    <string name="ShowLess">Show less</string>
 
     <string name="Lately">last seen recently</string>
     <string name="WithinAWeek">last seen within a week</string>
@@ -11089,6 +11090,10 @@
 
     <string name="SendAnotherGift">Send Another Gift</string>
     <string name="SendGiftTo">Send Gift to {0}</string>
+    <string name="SearchMessagesFilterAll">All Chats</string>
+    <string name="SearchMessagesFilterPrivate">Private Chats</string>
+    <string name="SearchMessagesFilterGroup">Group Chats</string>
+    <string name="SearchMessagesFilterChannels">Channels</string>
 
     <string name="Gift2ActionUpgrade">Tap \"Unpack\" to turn this gift into a unique collectible.</string>
     <string name="Gift2ActionUpgradeOut">{0} can turn this gift into a unique collectible.</string>

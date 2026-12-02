@@ -21,6 +21,11 @@ namespace Telegram.Collections
         int TotalCount { get; }
 
         string Key { get; }
+
+        // Set only through FlatteningCollection.PinHeader, which adds or removes the header row.
+        bool IsHeaderPinned { get; set; }
+
+        bool HasHeader { get; }
     }
 
     public partial class FlatteningCollection : IncrementalCollection<object>
@@ -41,10 +46,40 @@ namespace Telegram.Collections
         public void InvalidateKey(IKeyedCollection collection)
         {
             var index = collection.Index;
-            if (collection.Count > 0 && collection.Key != null && index < Count && ReferenceEquals(this[index], collection))
+            if (collection.HasHeader && index < Count && ReferenceEquals(this[index], collection))
             {
                 this[index] = collection;
             }
+        }
+
+        // A pinned group keeps its header row while it has no items, so whatever the header
+        // offers stays reachable when the group comes back empty.
+        public void PinHeader(IKeyedCollection collection, bool pinned)
+        {
+            if (collection.IsHeaderPinned == pinned)
+            {
+                return;
+            }
+
+            var hadHeader = collection.HasHeader;
+            collection.IsHeaderPinned = pinned;
+
+            if (hadHeader == collection.HasHeader)
+            {
+                return;
+            }
+
+            if (hadHeader)
+            {
+                RemoveAt(collection.Index);
+            }
+            else
+            {
+                Insert(collection.Index, collection);
+            }
+
+            UpdateIndexes(collection);
+            Assert();
         }
 
         public void AddInternal(IKeyedCollection collection)
@@ -53,7 +88,7 @@ namespace Telegram.Collections
             collection.CollectionChanged += OnCollectionChanged;
             collection.Index = Count;
 
-            if (collection.Count > 0)
+            if (collection.HasHeader)
             {
                 Add(collection);
             }
@@ -98,7 +133,7 @@ namespace Telegram.Collections
 
             foreach (var collection in _groups)
             {
-                if (collection.Count > 0 && collection.Key != null)
+                if (collection.HasHeader)
                 {
                     temp.Add(collection);
                 }
@@ -119,7 +154,7 @@ namespace Telegram.Collections
 
         private void Insert(IKeyedCollection collection, int newStartingIndex, IList newItems)
         {
-            if (newStartingIndex == 0 && newItems.Count == collection.Count && collection.Count > 0 && collection.Key != null)
+            if (newStartingIndex == 0 && newItems.Count == collection.Count && collection.Count > 0 && collection.Key != null && !collection.IsHeaderPinned)
             {
                 Insert(collection.Index, collection);
             }
@@ -138,7 +173,7 @@ namespace Telegram.Collections
                 RemoveAt(collection.TotalIndex + oldStartingIndex);
             }
 
-            if (collection.Count == 0 && oldItemsCount > 0 && collection.Key != null)
+            if (collection.Count == 0 && oldItemsCount > 0 && collection.Key != null && !collection.IsHeaderPinned)
             {
                 RemoveAt(collection.Index);
             }
@@ -159,6 +194,11 @@ namespace Telegram.Collections
             for (int i = collection.Index; i < collection.Index + count; i++)
             {
                 RemoveAt(collection.Index);
+            }
+
+            if (collection.IsHeaderPinned && collection.HasHeader)
+            {
+                Insert(collection.Index, collection);
             }
 
             Insert(collection, 0, collection);

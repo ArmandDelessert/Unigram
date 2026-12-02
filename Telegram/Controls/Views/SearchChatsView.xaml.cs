@@ -56,7 +56,17 @@ namespace Telegram.Controls.Views
             InitializeComponent();
 
             _chatFoldersShadow = new ThemeShadowEx(ChatFoldersShadow, Constants.BubbleElevation);
+
+            _typeToStrategy = new()
+            {
+                { "HeaderTemplate", new(Resources["HeaderTemplate"] as DataTemplate, Resources["HeaderListViewItemStyle"] as Style) },
+                { "ProfileTemplate", new(Resources["ProfileTemplate"] as DataTemplate, ItemsHost.ItemContainerStyle) },
+                { "MessageTemplate", new(Resources["MessageTemplate"] as DataTemplate, ItemsHost.ItemContainerStyle) },
+            };
         }
+
+        // Off where a row is picked rather than opened: the button would launch the app instead.
+        public bool CanOpenMainWebApps { get; set; } = true;
 
         public Thickness PaddingImpl
         {
@@ -90,26 +100,63 @@ namespace Telegram.Controls.Views
                 }
             });
 
-            ItemsHost.ForEach<ProfileCell, SearchResult>((content, result) =>
+            ItemsHost.ForEach<ProfileCell, SearchResult>(UpdateBadge);
+        }
+
+        private void UpdateBadge(ProfileCell content, SearchResult result)
+        {
+            // The cell's content is created the first time a row needs it and then kept, so most
+            // rows never load the cell's ContentPresenter and recycled ones only toggle visibility.
+            var chat = result.Chat;
+            if (chat != null && (chat.UnreadCount > 0 || chat.IsMarkedAsUnread))
             {
-                var badge = content.Content as BadgeControl;
-                if (badge != null)
+                if (content.Content is not BadgeControl badge)
                 {
-                    if (result.Chat != null)
-                    {
-                        var muted = ViewModel.ClientService.Notifications.IsMuted(result.Chat);
-                        badge.IsUnmuted = !muted;
-                        badge.Text = result.Chat.UnreadCount > 0 ? result.Chat.UnreadCount.ToString() : string.Empty;
-                        badge.Visibility = result.Chat.UnreadCount > 0 || result.Chat.IsMarkedAsUnread
-                            ? Visibility.Visible
-                            : Visibility.Collapsed;
-                    }
-                    else
-                    {
-                        badge.Visibility = Visibility.Collapsed;
-                    }
+                    badge = UnreadBadgeTemplate.LoadContent() as BadgeControl;
+                    content.Content = badge;
                 }
-            });
+
+                badge.IsUnmuted = !ViewModel.ClientService.Notifications.IsMuted(chat);
+                badge.Text = chat.UnreadCount > 0 ? chat.UnreadCount.ToString() : string.Empty;
+                badge.Visibility = Visibility.Visible;
+            }
+            else if (CanOpenMainWebApps && HasMainWebApp(result, out _))
+            {
+                if (content.Content is not Button open)
+                {
+                    open = MainWebAppTemplate.LoadContent() as Button;
+                    open.Click += BotOpen_Click;
+                    content.Content = open;
+                }
+
+                open.Visibility = Visibility.Visible;
+            }
+            else if (content.Content is UIElement element)
+            {
+                element.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private bool HasMainWebApp(SearchResult result, out User user)
+        {
+            user = result.User;
+
+            if (user == null && result.Chat != null)
+            {
+                ViewModel.ClientService.TryGetUser(result.Chat, out user);
+            }
+
+            return user?.Type is UserTypeBot { HasMainWebApp: true };
+        }
+
+        private void BotOpen_Click(object sender, RoutedEventArgs e)
+        {
+            var container = (sender as FrameworkElement)?.GetParent<SelectorItem>();
+            if (container != null && ItemsHost.ItemFromContainer(container) is SearchResult result && HasMainWebApp(result, out User user))
+            {
+                MessageHelper.NavigateToMainWebApp(ViewModel.ClientService, ViewModel.NavigationService, user, string.Empty, new WebAppOpenModeFullSize());
+                ItemClick?.Invoke(this, null);
+            }
         }
 
         public void Deactivate()
@@ -138,12 +185,22 @@ namespace Telegram.Controls.Views
 
         #region Recycle
 
-        private readonly Dictionary<string, HashSet<SelectorItem>> _typeToItemHashSetMapping = new()
+        private sealed class ContainerStrategy
         {
-            { "HeaderTemplate", new HashSet<SelectorItem>() },
-            { "ProfileTemplate", new HashSet<SelectorItem>() },
-            { "MessageTemplate", new HashSet<SelectorItem>() },
-        };
+            public ContainerStrategy(DataTemplate itemTemplate, Style itemStyle)
+            {
+                ItemTemplate = itemTemplate;
+                ItemStyle = itemStyle;
+            }
+
+            public DataTemplate ItemTemplate { get; }
+
+            public Style ItemStyle { get; }
+
+            public HashSet<SelectorItem> Queue { get; } = new();
+        }
+
+        private readonly Dictionary<string, ContainerStrategy> _typeToStrategy;
 
         private void OnChoosingItemContainer(ListViewBase sender, ChoosingItemContainerEventArgs args)
         {
@@ -155,24 +212,38 @@ namespace Telegram.Controls.Views
                 _ => null
             };
 
-            var relevantHashSet = _typeToItemHashSetMapping[typeName];
+            var strategy = _typeToStrategy[typeName];
 
             // args.ItemContainer is used to indicate whether the ListView is proposing an
             // ItemContainer (ListViewItem) to use. If args.Itemcontainer != null, then there was a
             // recycled ItemContainer available to be reused.
-            if (args.ItemContainer is SearchListViewItem container)
+            if (args.ItemContainer is SearchListViewItem selector)
             {
-                if (container.TypeName.Equals(typeName))
+                if (selector.TypeName == typeName)
                 {
                     // Suggestion matches what we want, so remove it from the recycle queue
-                    relevantHashSet.Remove(args.ItemContainer);
+                    strategy.Queue.Remove(args.ItemContainer);
+                }
+                else if (strategy.Queue.Count > 0)
+                {
+                    // Refused by handing back one of our own: null alone is consent. The refused
+                    // container stays queued, since XAML suggests it again on the very next call.
+                    args.ItemContainer = null;
                 }
                 else
                 {
-                    // The ItemContainer's datatemplate does not match the needed
-                    // datatemplate.
-                    // Don't remove it from the recycle queue, since XAML will resuggest it later
-                    args.ItemContainer = null;
+                    // Refusing with nothing of our own to hand back is microsoft-ui-xaml#9307: the
+                    // refusal mark is cleared only when a container is recycled again, so the panel
+                    // stops finding candidates and realizes a new container for every item.
+                    _typeToStrategy[selector.TypeName].Queue.Remove(selector);
+
+                    selector.TypeName = typeName;
+                    selector.ContentTemplate = strategy.ItemTemplate;
+
+                    if (selector.Style != strategy.ItemStyle)
+                    {
+                        selector.Style = strategy.ItemStyle;
+                    }
                 }
             }
 
@@ -180,22 +251,22 @@ namespace Telegram.Controls.Views
             // or create a new one
             if (args.ItemContainer == null)
             {
-                // See if we can fetch from the correct list.
-                if (relevantHashSet.Count > 0)
+                if (strategy.Queue.Count > 0)
                 {
-                    // Unfortunately have to resort to LINQ here. There's no efficient way of getting an arbitrary
-                    // item from a hashset without knowing the item. Queue isn't usable for this scenario
-                    // because you can't remove a specific element (which is needed in the block above).
-                    args.ItemContainer = relevantHashSet.First();
-                    relevantHashSet.Remove(args.ItemContainer);
+                    // First() cannot fast path a set and boxes its struct enumerator.
+                    foreach (var container in strategy.Queue)
+                    {
+                        args.ItemContainer = container;
+                        break;
+                    }
+
+                    strategy.Queue.Remove(args.ItemContainer);
                 }
                 else
                 {
-                    // There aren't any (recycled) ItemContainers available. So a new one
-                    // needs to be created.
                     var item = new SearchListViewItem(typeName);
-                    item.ContentTemplate = Resources[typeName] as DataTemplate;
-                    item.Style = args.Item is IKeyedCollection ? Resources["HeaderListViewItemStyle"] as Style : sender.ItemContainerStyle;
+                    item.ContentTemplate = strategy.ItemTemplate;
+                    item.Style = strategy.ItemStyle;
                     item.ContextRequested += OnContextRequested;
                     args.ItemContainer = item;
                 }
@@ -217,7 +288,7 @@ namespace Telegram.Controls.Views
                 if (args.ItemContainer is SearchListViewItem container)
                 {
                     // XAML has indicated that the item is no longer being shown, so add it to the recycle queue
-                    _typeToItemHashSetMapping[container.TypeName].Add(args.ItemContainer);
+                    _typeToStrategy[container.TypeName].Queue.Add(args.ItemContainer);
                 }
 
                 return;
@@ -231,10 +302,36 @@ namespace Telegram.Controls.Views
                 }
 
                 var text = content.Children[0] as TextBlock;
-                var clear = content.Children[1] as Button;
+                var button = content.Children[1] as HyperlinkButton;
 
                 text.Text = header.Key;
-                clear.Visibility = header.Key == Strings.Recent
+                button.Tag = header;
+
+                string action = null;
+
+                if (header == ViewModel.RecentGroup)
+                {
+                    action = Strings.ClearButton;
+                }
+                else if (header == ViewModel.MessagesGroup)
+                {
+                    action = ViewModel.MessagesFilter switch
+                    {
+                        SearchMessagesChatType.Private => Strings.SearchMessagesFilterPrivate,
+                        SearchMessagesChatType.Group => Strings.SearchMessagesFilterGroup,
+                        SearchMessagesChatType.Channel => Strings.SearchMessagesFilterChannels,
+                        _ => Strings.SearchMessagesFilterAll
+                    } + " " + Icons.ChevronUpDown14;
+                }
+                else if (header == ViewModel.GlobalSearchGroup && ViewModel.CanExpandGlobalSearch)
+                {
+                    action = ViewModel.IsGlobalSearchExpanded
+                        ? Strings.ShowLess
+                        : Strings.ShowMore;
+                }
+
+                button.Content = action;
+                button.Visibility = action != null
                     ? Visibility.Visible
                     : Visibility.Collapsed;
             }
@@ -246,25 +343,12 @@ namespace Telegram.Controls.Views
                     return;
                 }
 
-                content.UpdateSearchResult(ViewModel.ClientService, args, OnContainerContentChanging);
-
-                var badge = content.Content as BadgeControl;
-                if (badge != null)
+                if (args.Phase == 0)
                 {
-                    if (result.Chat != null)
-                    {
-                        var muted = ViewModel.ClientService.Notifications.IsMuted(result.Chat);
-                        badge.IsUnmuted = !muted;
-                        badge.Text = result.Chat.UnreadCount > 0 ? result.Chat.UnreadCount.ToString() : string.Empty;
-                        badge.Visibility = result.Chat.UnreadCount > 0 || result.Chat.IsMarkedAsUnread
-                            ? Visibility.Visible
-                            : Visibility.Collapsed;
-                    }
-                    else
-                    {
-                        badge.Visibility = Visibility.Collapsed;
-                    }
+                    UpdateBadge(content, result);
                 }
+
+                content.UpdateSearchResult(ViewModel.ClientService, args, OnContainerContentChanging);
             }
             else if (args.Item is Message message)
             {
@@ -368,6 +452,11 @@ namespace Telegram.Controls.Views
 
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
+            if (e.ClickedItem is not SearchResult and not Message)
+            {
+                return;
+            }
+
             if (e.ClickedItem is SearchResult result && result.Type == SearchResultType.RecentWebApps)
             {
                 var user = result.User ?? ViewModel.ClientService.GetUser(result.Chat);
@@ -437,9 +526,32 @@ namespace Telegram.Controls.Views
 
         #endregion
 
-        private void ClearRecentChats_Click(object sender, RoutedEventArgs e)
+        private void HeaderButton_Click(object sender, RoutedEventArgs e)
         {
-            ViewModel.ClearRecentChats();
+            if (sender is not HyperlinkButton button)
+            {
+                return;
+            }
+
+            if (button.Tag == ViewModel.RecentGroup)
+            {
+                ViewModel.ClearRecentChats();
+            }
+            else if (button.Tag == ViewModel.MessagesGroup)
+            {
+                var filter = ViewModel.MessagesFilter;
+
+                var flyout = new MenuFlyout();
+                flyout.CreateFlyoutItem(ViewModel.SetMessagesFilter, SearchMessagesChatType.All, Strings.SearchMessagesFilterAll, filter == SearchMessagesChatType.All ? Icons.Checkmark : null);
+                flyout.CreateFlyoutItem(ViewModel.SetMessagesFilter, SearchMessagesChatType.Private, Strings.SearchMessagesFilterPrivate, filter == SearchMessagesChatType.Private ? Icons.Checkmark : null);
+                flyout.CreateFlyoutItem(ViewModel.SetMessagesFilter, SearchMessagesChatType.Group, Strings.SearchMessagesFilterGroup, filter == SearchMessagesChatType.Group ? Icons.Checkmark : null);
+                flyout.CreateFlyoutItem(ViewModel.SetMessagesFilter, SearchMessagesChatType.Channel, Strings.SearchMessagesFilterChannels, filter == SearchMessagesChatType.Channel ? Icons.Checkmark : null);
+                flyout.ShowAt(button, FlyoutPlacementMode.BottomEdgeAlignedRight);
+            }
+            else if (button.Tag == ViewModel.GlobalSearchGroup)
+            {
+                ViewModel.ToggleGlobalSearch();
+            }
         }
 
         private void EmptyState_Loaded(object sender, RoutedEventArgs e)
@@ -772,7 +884,7 @@ namespace Telegram.Controls.Views
 
     public partial class SearchListViewItem : TextListViewItem
     {
-        public string TypeName { get; }
+        public string TypeName { get; set; }
 
         public SearchListViewItem(string typeName)
         {

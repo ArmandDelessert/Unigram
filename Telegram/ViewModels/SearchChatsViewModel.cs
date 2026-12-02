@@ -45,6 +45,14 @@ namespace Telegram.ViewModels
         public bool IsNew { get; }
     }
 
+    public enum SearchMessagesChatType
+    {
+        All,
+        Private,
+        Group,
+        Channel
+    }
+
     public partial class SearchChatsViewModel : MediaTabsViewModelBase, IIncrementalCollectionOwner
     {
         // Neither local group pages, and a ListView is told about every row one notification at a
@@ -53,6 +61,7 @@ namespace Telegram.ViewModels
         private const int RecentLimit = 50;
         private const int SearchLimit = 30;
         private const int MessagesLimit = 20;
+        private const int GlobalSearchCollapsedLimit = 3;
 
         private readonly KeyedCollection<SearchResult> _recent = new(Strings.Recent, new SearchResultDiffHandler());
         private readonly KeyedCollection<SearchResult> _chatsAndContacts1 = new(Strings.ChatsAndContacts, new SearchResultDiffHandler());
@@ -71,6 +80,15 @@ namespace Telegram.ViewModels
 
         private string _prevQuery;
         private string _nextOffset;
+
+        private SearchMessagesChatType _messagesFilter;
+
+        // Bumped by a filter change, so a page requested under the previous filter, the same
+        // query and an uncancelled token is dropped when it lands.
+        private int _messagesVersion;
+
+        private List<SearchResult> _globalSearchResults = new();
+        private bool _isGlobalSearchExpanded;
 
         public SearchChatsViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator)
             : base(clientService, settingsService, clientService.Session.Resolve<IStorageService>(), aggregator)
@@ -127,6 +145,18 @@ namespace Telegram.ViewModels
         public DiffObservableCollection<Chat> TopChats { get; }
 
         public FlatteningCollection Items { get; }
+
+        public IKeyedCollection RecentGroup => _recent;
+
+        public IKeyedCollection GlobalSearchGroup => _globalSearch;
+
+        public IKeyedCollection MessagesGroup => _messages;
+
+        public SearchMessagesChatType MessagesFilter => _messagesFilter;
+
+        public bool CanExpandGlobalSearch => _globalSearchResults.Count > GlobalSearchCollapsedLimit;
+
+        public bool IsGlobalSearchExpanded => _isGlobalSearchExpanded;
 
         public FlatteningCollection ItemsView => SelectedTab switch
         {
@@ -336,6 +366,13 @@ namespace Telegram.ViewModels
                 _chatsAndContacts2.ClearIfNotEmpty();
                 _globalSearch.ClearIfNotEmpty();
 
+                _globalSearchResults.Clear();
+                _isGlobalSearchExpanded = false;
+
+                // Reset with the query, which takes the header that offers the filter away with it.
+                _messagesFilter = SearchMessagesChatType.All;
+                Items.PinHeader(_messages, false);
+
                 IsTopChatsVisible = true;
 
                 // Both sent before the first await: awaiting one before sending the other cost a round
@@ -513,8 +550,36 @@ namespace Telegram.ViewModels
                     }
                 }
 
-                _globalSearch.Replace(temp);
+                var couldExpand = CanExpandGlobalSearch;
+
+                _globalSearchResults = temp;
+                ApplyGlobalSearch();
+
+                if (couldExpand != CanExpandGlobalSearch)
+                {
+                    Items.InvalidateKey(_globalSearch);
+                }
             }
+        }
+
+        private void ApplyGlobalSearch()
+        {
+            if (_isGlobalSearchExpanded || _globalSearchResults.Count <= GlobalSearchCollapsedLimit)
+            {
+                _globalSearch.Replace(_globalSearchResults);
+            }
+            else
+            {
+                _globalSearch.Replace(_globalSearchResults.GetRange(0, GlobalSearchCollapsedLimit));
+            }
+        }
+
+        public void ToggleGlobalSearch()
+        {
+            _isGlobalSearchExpanded = !_isGlobalSearchExpanded;
+
+            ApplyGlobalSearch();
+            Items.InvalidateKey(_globalSearch);
         }
 
         private async Task<uint> LoadMessagesAsync(string query, CancellationToken cancellationToken)
@@ -522,9 +587,18 @@ namespace Telegram.ViewModels
             _messagesToken = cancellationToken;
 
             var firstPage = string.IsNullOrEmpty(_nextOffset);
+            var version = _messagesVersion;
 
-            var response = await ClientService.SendAsync(new SearchMessages(null, query, _nextOffset ?? string.Empty, MessagesLimit, null, null, 0, 0));
-            if (response is FoundMessages messages && !cancellationToken.IsCancellationRequested)
+            SearchMessagesChatTypeFilter chatTypeFilter = _messagesFilter switch
+            {
+                SearchMessagesChatType.Private => new SearchMessagesChatTypeFilterPrivate(),
+                SearchMessagesChatType.Group => new SearchMessagesChatTypeFilterGroup(),
+                SearchMessagesChatType.Channel => new SearchMessagesChatTypeFilterChannel(),
+                _ => null
+            };
+
+            var response = await ClientService.SendAsync(new SearchMessages(null, query, _nextOffset ?? string.Empty, MessagesLimit, null, chatTypeFilter, 0, 0));
+            if (response is FoundMessages messages && !cancellationToken.IsCancellationRequested && version == _messagesVersion)
             {
                 _nextOffset = string.IsNullOrEmpty(messages.NextOffset) ? null : messages.NextOffset;
                 Items.HasMoreItems = _nextOffset != null && Options.ShowMessages;
@@ -568,6 +642,30 @@ namespace Telegram.ViewModels
         #endregion
 
         #region Commands
+
+        public async void SetMessagesFilter(SearchMessagesChatType filter)
+        {
+            if (_messagesFilter == filter)
+            {
+                return;
+            }
+
+            _messagesFilter = filter;
+            _messagesVersion++;
+            _nextOffset = null;
+            Items.HasMoreItems = false;
+
+            Items.PinHeader(_messages, filter != SearchMessagesChatType.All);
+            Items.InvalidateKey(_messages);
+
+            var query = _query.Value;
+            if (string.IsNullOrEmpty(query) || !Options.ShowMessages)
+            {
+                return;
+            }
+
+            await LoadMessagesAsync(query, _cancellation.Token);
+        }
 
         public async void ClearRecentChats()
         {
@@ -629,9 +727,13 @@ namespace Telegram.ViewModels
 
         public int Index { get; set; }
 
-        public int TotalIndex => Index + (Key != null && Count > 0 ? 1 : 0);
+        public bool IsHeaderPinned { get; set; }
 
-        public int TotalCount => Count + (Key != null && Count > 0 ? 1 : 0);
+        public bool HasHeader => Key != null && (Count > 0 || IsHeaderPinned);
+
+        public int TotalIndex => Index + (HasHeader ? 1 : 0);
+
+        public int TotalCount => Count + (HasHeader ? 1 : 0);
 
         public KeyedCollection(string key, IDiffHandler<T> handler)
             : base(handler)

@@ -462,6 +462,7 @@ namespace Telegram.Controls.Media
         public const string ChevronUp16 = "\uEAF3";
         public const string ChevronDown = "\uE0E5";
         public const string ChevronDown16 = "\uEA16";
+        public const string ChevronUpDown14 = "\uF7BE";
         public const string ChevronRight = "\uE0E3";
         public const string ChevronRight16 = "\uEAF4";
         public const string ShieldCheckmark = "\uEA1A";

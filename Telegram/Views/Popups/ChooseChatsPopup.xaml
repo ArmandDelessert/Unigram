@@ -159,6 +159,7 @@
                                    x:Load="False"
                                    DataContext="{x:Bind ViewModel.SearchChats}"
                                    AreTabsVisible="False"
+                                   CanOpenMainWebApps="False"
                                    ItemClick="ListView_ItemClick"
                                    PaddingImpl="12,0" />
 
