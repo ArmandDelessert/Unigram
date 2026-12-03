@@ -29,9 +29,7 @@ namespace Telegram.Views
             // opens without the page being loaded again.
             Retention = ApiInfo.IsXbox
                 ? PageRetention.Discard
-                : AppSettings.Diagnostics.ParkChatPageDebug
-                ? PageRetention.Resident
-                : PageRetention.Cache;
+                : PageRetention.Resident;
             Transition = PageTransition.None;
 
             // Reused for another chat, the view keeps the last one on screen until the new one is loaded.
