@@ -4238,12 +4238,8 @@ namespace Telegram.Views
                     flyout.CreateFlyoutItem(ViewModel.CopyMessageLink, message, Strings.CopyLink, Icons.Link);
                 }
 
-                flyout.CreateFlyoutItem(MessageCopyMedia_Loaded, ViewModel.CopyMessageMedia, message, Strings.CopyImage, Icons.Image);
-
-                if (message.Content is not MessageAlbum)
-                {
-                    flyout.CreateFlyoutItem(MessageSaveMedia_Loaded, ViewModel.CopyMessagePath, message, Strings.CopyAsPath, Icons.CopyAsPath);
-                }
+                var files = new MessageFileActions(message, XamlRoot, ViewModel.StorageService);
+                files.CreateCopyItems(flyout);
 
                 if (quote != null)
                 {
@@ -4264,11 +4260,7 @@ namespace Telegram.Views
                 flyout.CreateFlyoutSeparator();
 
                 // Files
-                flyout.CreateFlyoutItem(MessageSaveAnimation_Loaded, ViewModel.SaveMessageAnimation, message, Strings.SaveToGIFs, Icons.Gif);
-                flyout.CreateFlyoutItem(MessageSaveSound_Loaded, ViewModel.SaveMessageNotificationSound, message, Strings.SaveForNotifications, Icons.MusicNote2);
-                flyout.CreateFlyoutItem(MessageSaveMediaAs_Loaded, ViewModel.SaveMessageMedia, message, Strings.SaveAs, Icons.SaveAs);
-                flyout.CreateFlyoutItem(MessageOpenMedia_Loaded, ViewModel.OpenMessageWith, message, Strings.OpenWith, Icons.OpenWith);
-                flyout.CreateFlyoutItem(MessageOpenFolder_Loaded, ViewModel.OpenMessageFolder, message, Strings.ShowInFolder, Icons.FolderOpen);
+                files.CreateFileItems(flyout);
 
                 // Contacts
                 flyout.CreateFlyoutItem(MessageAddContact_Loaded, ViewModel.AddToContacts, message, Strings.AddContactTitle, Icons.Person);
@@ -5203,29 +5195,6 @@ namespace Telegram.Views
             return false;
         }
 
-        private bool MessageCopyMedia_Loaded(MessageViewModel message)
-        {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
-            {
-                return false;
-            }
-
-            if (message.Content is MessagePhoto)
-            {
-                return true;
-            }
-            else if (message.Content is MessageInvoice invoice)
-            {
-                return invoice.ProductInfo.Photo != null;
-            }
-            else if (message.Content is MessageText text)
-            {
-                return text.LinkPreview != null && text.LinkPreview.HasPhoto();
-            }
-
-            return false;
-        }
-
         private bool MessageSelect_Loaded(MessageViewModel message)
         {
             if (ViewModel.Type == DialogType.EventLog || ViewModel.IsSavedMessagesTab || message.IsService)
@@ -5275,82 +5244,6 @@ namespace Telegram.Views
             return false;
         }
 
-        private bool MessageSaveMedia_Loaded(MessageViewModel message)
-        {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
-            {
-                return false;
-            }
-
-            if (message.Content is MessageAlbum album)
-            {
-                foreach (var item in album.Messages)
-                {
-                    var temp = item.GetFile();
-                    if (temp != null && !temp.Local.IsDownloadingCompleted)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-
-            var file = message.GetFile();
-            if (file != null)
-            {
-                return file.Local.IsDownloadingCompleted;
-            }
-
-            return false;
-        }
-
-        private bool MessageSaveMediaAs_Loaded(MessageViewModel message)
-        {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
-            {
-                return false;
-            }
-
-            if (message.Content is MessageAlbum album)
-            {
-                foreach (var item in album.Messages)
-                {
-                    var temp = item.GetFile();
-                    if (temp != null && string.IsNullOrEmpty(temp.Remote.UniqueId))
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-
-            var file = message.GetFile();
-            if (file != null)
-            {
-                return !string.IsNullOrEmpty(file.Remote.UniqueId);
-            }
-
-            return false;
-        }
-
-        private bool MessageOpenMedia_Loaded(MessageViewModel message)
-        {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
-            {
-                return false;
-            }
-
-            return message.Content switch
-            {
-                MessageAudio audio => audio.Audio.AudioValue.Local.IsDownloadingCompleted,
-                MessageDocument document => document.Document.DocumentValue.Local.IsDownloadingCompleted,
-                MessageVideo video => video.Video.VideoValue.Local.IsDownloadingCompleted,
-                _ => false
-            };
-        }
-
         private bool MessageDownload_Loaded(MessageViewModel message)
         {
             if (message.SelfDestructType is not null || !message.CanBeSaved)
@@ -5365,77 +5258,6 @@ namespace Telegram.Views
                 MessageVideo video => video.Video.VideoValue.Local.CanBeDownloaded && !video.Video.VideoValue.Local.IsDownloadingActive && !video.Video.VideoValue.Local.IsDownloadingCompleted,
                 _ => false
             };
-        }
-
-        private bool MessageOpenFolder_Loaded(MessageViewModel message)
-        {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
-            {
-                return false;
-            }
-
-            return message.Content switch
-            {
-                MessagePhoto photo => ViewModel.StorageService.CheckAccessToFolder(photo.Photo.GetBig()?.Photo),
-                MessageAudio audio => ViewModel.StorageService.CheckAccessToFolder(audio.Audio.AudioValue),
-                MessageDocument document => ViewModel.StorageService.CheckAccessToFolder(document.Document.DocumentValue),
-                MessageVideo video => ViewModel.StorageService.CheckAccessToFolder(video.Video.VideoValue),
-                _ => false
-            };
-        }
-
-        private bool MessageSaveAnimation_Loaded(MessageViewModel message)
-        {
-            if (message.CanBeSaved is false)
-            {
-                return false;
-            }
-
-            if (message.Content is MessageText text)
-            {
-                return text.LinkPreview != null && text.LinkPreview.Type is LinkPreviewTypeAnimation;
-            }
-            else if (message.Content is MessageAnimation)
-            {
-                return true;
-            }
-
-            return false;
-        }
-
-        private bool MessageSaveSound_Loaded(MessageViewModel message)
-        {
-            if (message.CanBeSaved is false)
-            {
-                return false;
-            }
-
-            // TODO: max count
-            if (message.Content is MessageText text)
-            {
-                if (text.LinkPreview?.Type is LinkPreviewTypeAudio previewAudio)
-                {
-                    return previewAudio.Audio.Duration <= ViewModel.ClientService.Options.NotificationSoundDurationMax
-                        && previewAudio.Audio.AudioValue.Size <= ViewModel.ClientService.Options.NotificationSoundSizeMax;
-                }
-                else if (text.LinkPreview?.Type is LinkPreviewTypeVoiceNote previewVoiceNote)
-                {
-                    return previewVoiceNote.VoiceNote.Duration <= ViewModel.ClientService.Options.NotificationSoundDurationMax
-                        && previewVoiceNote.VoiceNote.Voice.Size <= ViewModel.ClientService.Options.NotificationSoundSizeMax;
-                }
-            }
-            else if (message.Content is MessageAudio audio)
-            {
-                return audio.Audio.Duration <= ViewModel.ClientService.Options.NotificationSoundDurationMax
-                    && audio.Audio.AudioValue.Size <= ViewModel.ClientService.Options.NotificationSoundSizeMax;
-            }
-            else if (message.Content is MessageVoiceNote voiceNote)
-            {
-                return voiceNote.VoiceNote.Duration <= ViewModel.ClientService.Options.NotificationSoundDurationMax
-                    && voiceNote.VoiceNote.Voice.Size <= ViewModel.ClientService.Options.NotificationSoundSizeMax;
-            }
-
-            return false;
         }
 
         private bool MessageCallAgain_Loaded(MessageViewModel message)

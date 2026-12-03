@@ -243,58 +243,6 @@ namespace Telegram.ViewModels.Profile
 
         #endregion
 
-        #region Save file as
-
-        public async void SaveMessageMedia(MessageWithOwner message)
-        {
-            var file = message.GetFile();
-            if (file != null)
-            {
-                await _storageService.SaveFileAsAsync(XamlRoot, file);
-            }
-        }
-
-        #endregion
-
-        #region Open with
-
-        public async void OpenMessageWith(MessageWithOwner message)
-        {
-            var file = message.GetFile();
-            if (file != null)
-            {
-                await _storageService.OpenFileWithAsync(file);
-            }
-        }
-
-        #endregion
-
-        #region Show in folder
-
-        public async void OpenMessageFolder(MessageWithOwner message)
-        {
-            var file = message.GetFile();
-            if (file != null)
-            {
-                await _storageService.OpenFolderAsync(file);
-            }
-        }
-
-        #endregion
-
-        #region Copy path
-
-        public async void CopyMessagePath(MessageWithOwner message)
-        {
-            var file = message.GetFile();
-            if (file != null)
-            {
-                await _storageService.CopyFilePathAsync(XamlRoot, file);
-            }
-        }
-
-        #endregion
-
         #region Delete
 
         public void DeleteMessage(MessageWithOwner message)

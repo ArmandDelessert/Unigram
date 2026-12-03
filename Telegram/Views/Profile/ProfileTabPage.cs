@@ -157,10 +157,10 @@ namespace Telegram.Views.Profile
                 }
 
                 flyout.CreateFlyoutItem(MessageSelect_Loaded, ViewModel.SelectMessage, message, Strings.Select, Icons.CheckmarkCircle);
-                flyout.CreateFlyoutItem(MessageSaveMedia_Loaded, ViewModel.CopyMessagePath, message, Strings.CopyAsPath, Icons.CopyAsPath);
-                flyout.CreateFlyoutItem(MessageSaveMedia_Loaded, ViewModel.SaveMessageMedia, message, Strings.SaveAs, Icons.SaveAs);
-                flyout.CreateFlyoutItem(MessageOpenMedia_Loaded, ViewModel.OpenMessageWith, message, Strings.OpenWith, Icons.OpenWith);
-                flyout.CreateFlyoutItem(MessageOpenFolder_Loaded, ViewModel.OpenMessageFolder, message, Strings.ShowInFolder, Icons.FolderOpen);
+
+                var files = new MessageFileActions(message, XamlRoot, ViewModel.StorageService);
+                files.CreateCopyItems(flyout);
+                files.CreateFileItems(flyout);
             }
 
             flyout.ShowAt(sender, args);
@@ -169,64 +169,6 @@ namespace Telegram.Views.Profile
         private bool MessageView_Loaded(MessageWithOwner message)
         {
             return true;
-        }
-
-        private bool MessageSaveMedia_Loaded(MessageWithOwner message)
-        {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
-            {
-                return false;
-            }
-
-            var file = message.GetFile();
-            if (file != null)
-            {
-                return file.Local.IsDownloadingCompleted;
-            }
-
-            return false;
-
-            return message.Content switch
-            {
-                MessagePhoto photo => photo.Photo.GetBig()?.Photo.Local.IsDownloadingCompleted ?? false,
-                MessageAudio audio => audio.Audio.AudioValue.Local.IsDownloadingCompleted,
-                MessageDocument document => document.Document.DocumentValue.Local.IsDownloadingCompleted,
-                MessageVideo video => video.Video.VideoValue.Local.IsDownloadingCompleted,
-                _ => false
-            };
-        }
-
-        private bool MessageOpenMedia_Loaded(MessageWithOwner message)
-        {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
-            {
-                return false;
-            }
-
-            return message.Content switch
-            {
-                MessageAudio audio => audio.Audio.AudioValue.Local.IsDownloadingCompleted,
-                MessageDocument document => document.Document.DocumentValue.Local.IsDownloadingCompleted,
-                MessageVideo video => video.Video.VideoValue.Local.IsDownloadingCompleted,
-                _ => false
-            };
-        }
-
-        private bool MessageOpenFolder_Loaded(MessageWithOwner message)
-        {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
-            {
-                return false;
-            }
-
-            return message.Content switch
-            {
-                MessagePhoto photo => ViewModel.StorageService.CheckAccessToFolder(photo.Photo.GetBig()?.Photo),
-                MessageAudio audio => ViewModel.StorageService.CheckAccessToFolder(audio.Audio.AudioValue),
-                MessageDocument document => ViewModel.StorageService.CheckAccessToFolder(document.Document.DocumentValue),
-                MessageVideo video => ViewModel.StorageService.CheckAccessToFolder(video.Video.VideoValue),
-                _ => false
-            };
         }
 
         private bool MessageDelete_Loaded(MessageWithOwner message, MessageProperties properties)

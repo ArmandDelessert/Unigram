@@ -1189,35 +1189,6 @@ namespace Telegram.ViewModels
 
         #endregion
 
-        #region Copy media
-
-        public async void CopyMessageMedia(MessageViewModel message)
-        {
-            var photo = message.GetPhoto();
-            if (photo == null)
-            {
-                return;
-            }
-
-            var big = photo.GetBig();
-            if (big == null)
-            {
-                return;
-            }
-
-            var cached = await ClientService.GetFileAsync(big.Photo);
-            if (cached != null)
-            {
-                var dataPackage = new DataPackage();
-                dataPackage.SetBitmap(RandomAccessStreamReference.CreateFromFile(await cached.ToStorageFileAsync()));
-                ClipboardEx.TrySetContent(dataPackage);
-
-                ToastPopup.Show(XamlRoot, Strings.ImageCopied, ToastPopupIcon.Copied);
-            }
-        }
-
-        #endregion
-
         #region Copy link
 
         public async void CopyMessageLink(MessageViewModel message)
@@ -1237,19 +1208,6 @@ namespace Telegram.ViewModels
             if (response is MessageLink link)
             {
                 MessageHelper.CopyLink(XamlRoot, link.Link, link.IsPublic);
-            }
-        }
-
-        #endregion
-
-        #region Copy path
-
-        public async void CopyMessagePath(MessageViewModel message)
-        {
-            var file = message.GetFile();
-            if (file != null)
-            {
-                await _storageService.CopyFilePathAsync(XamlRoot, file);
             }
         }
 
@@ -2244,110 +2202,11 @@ namespace Telegram.ViewModels
 
         #endregion
 
-        #region Save file as
-
-        public async void SaveMessageMedia(MessageViewModel message)
-        {
-            if (message.Content is MessageAlbum album)
-            {
-                await _storageService.SaveFilesAsync(XamlRoot, album.Messages.Select(x => (x.GetFile(), x.ChatId, x.Id)));
-            }
-            else
-            {
-                var file = message.GetFile();
-                if (file != null)
-                {
-                    await _storageService.SaveFileAsAsync(XamlRoot, file, message.ChatId, message.Id);
-                }
-            }
-        }
-
-        #endregion
-
-        #region Save to GIFs
-
-        public void SaveMessageAnimation(MessageViewModel message)
-        {
-            if (message.Content is MessageAnimation animation)
-            {
-                ClientService.Send(new AddSavedAnimation(new InputFileId(animation.Animation.AnimationValue.Id)));
-            }
-            else if (message.Content is MessageText text && text.LinkPreview != null && text.LinkPreview.Type is LinkPreviewTypeAnimation previewAnimation)
-            {
-                ClientService.Send(new AddSavedAnimation(new InputFileId(previewAnimation.Animation.AnimationValue.Id)));
-            }
-
-            ShowToast(Strings.GifSavedHint, ToastPopupIcon.Gif);
-        }
-
-        #endregion
-
-        #region Save for Notifications
-
-        public void SaveMessageNotificationSound(MessageViewModel message)
-        {
-            if (message.Content is MessageAudio audio)
-            {
-                ClientService.Send(new AddSavedNotificationSound(new InputFileId(audio.Audio.AudioValue.Id)));
-            }
-            if (message.Content is MessageVoiceNote voiceNote)
-            {
-                ClientService.Send(new AddSavedNotificationSound(new InputFileId(voiceNote.VoiceNote.Voice.Id)));
-            }
-            else if (message.Content is MessageText text && text.LinkPreview != null)
-            {
-                if (text.LinkPreview.Type is LinkPreviewTypeAudio previewAudio)
-                {
-                    ClientService.Send(new AddSavedNotificationSound(new InputFileId(previewAudio.Audio.AudioValue.Id)));
-                }
-                else if (text.LinkPreview.Type is LinkPreviewTypeVoiceNote previewVoiceNote)
-                {
-                    ClientService.Send(new AddSavedNotificationSound(new InputFileId(previewVoiceNote.VoiceNote.Voice.Id)));
-                }
-            }
-
-            var title = Strings.SoundAdded + Environment.NewLine + Strings.SoundAddedSubtitle;
-            var entity = new TextEntity(0, Strings.SoundAdded.Length, new TextEntityTypeBold());
-
-            var temp = new FormattedText(title, new[] { entity });
-            var markdown = ClientEx.ParseMarkdown(temp);
-
-            ToastPopup.Show(XamlRoot, markdown, ToastPopupIcon.SoundDownload);
-        }
-
-        #endregion
-
-        #region Open with
-
-        public async void OpenMessageWith(MessageViewModel message)
-        {
-            var file = message.GetFile();
-            if (file != null)
-            {
-                await _storageService.OpenFileWithAsync(file);
-            }
-        }
-
-        #endregion
-
         #region View in chat
 
         public void ViewMessageInChat(MessageViewModel message)
         {
             NavigationService.NavigateToChat(message.Chat, message.Id, TopicId);
-        }
-
-        #endregion
-
-        #region Show in folder
-
-        public async void OpenMessageFolder(MessageViewModel message)
-        {
-            var file = message.GetFile();
-            if (file != null)
-            {
-                await _storageService.OpenFolderAsync(file);
-            }
         }
 
         #endregion
