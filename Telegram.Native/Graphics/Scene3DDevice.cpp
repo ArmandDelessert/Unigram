@@ -421,7 +421,16 @@ namespace Graphics3D
 
                     try
                     {
-                        result = renderer->Frame(now);
+                        if (renderer->IsSurface())
+                        {
+                            // Only to load it. A surface is drawn on the UI thread.
+                            result = renderer->m_loaded ? Scene3DRenderer::FrameResult::Idle : renderer->LoadScene();
+                            SetActive(renderer, false);
+                        }
+                        else
+                        {
+                            result = renderer->Frame(now);
+                        }
                     }
                     catch (...)
                     {

@@ -6,7 +6,9 @@
 
 #include "DiamondScene.h"
 #include "IconScene.h"
+#include "../Controls/RenderCallback.h"
 
+#include <winrt/Telegram.Native.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
@@ -60,8 +62,14 @@ namespace winrt::Telegram::Native::Graphics::implementation
         // thread whenever a managed subclass owns the outer object - and XAML's remove_* is
         // thread-affine, so revoking there fails and fail-fasts. Same reasoning as
         // FrameworkElementEx.
+#ifdef WINUI3
+        // What makes it hit-testable: the scene is a child visual, which XAML does not test, and a
+        // Grid with no background lets the pointer through. Size and scale come from ArrangeOverride.
+        Background(winrt::UIXaml::Media::SolidColorBrush{ winrt::Windows::UI::Color{} });
+#else
         SizeChanged({ this, &Scene3DPanel::OnSizeChanged });
         CompositionScaleChanged({ this, &Scene3DPanel::OnCompositionScaleChanged });
+#endif
 
         PointerPressed({ this, &Scene3DPanel::OnPointerPressed });
         PointerMoved({ this, &Scene3DPanel::OnPointerMoved });
@@ -92,8 +100,7 @@ namespace winrt::Telegram::Native::Graphics::implementation
         // the app that changes its mind about which model it is showing.
         if (m_renderer != nullptr)
         {
-            m_renderer->Detach();
-            m_renderer.reset();
+            ReleaseRenderer();
         }
 
         // A different scene may well load where the last one did not.
@@ -198,16 +205,19 @@ namespace winrt::Telegram::Native::Graphics::implementation
         {
             // A target already in the tree has built a scene of its own, which this replaces.
             other->EndDrag();
-            other->m_renderer->Detach();
-            other->m_renderer.reset();
+            other->ReleaseRenderer();
         }
 
         auto renderer = std::move(m_renderer);
         m_given = true;
+        ClearRenderHandler();
 
-        if (!renderer->Rebind(target, other->NotifyHandler()))
+        const bool handled = !renderer->IsSurface() || other->SetRenderHandler();
+
+        if (!handled || !renderer->Rebind(target, other->NotifyHandler()))
         {
             renderer->Detach();
+            other->ClearRenderHandler();
             other->UpdateRunning();
             return false;
         }
@@ -320,8 +330,7 @@ namespace winrt::Telegram::Native::Graphics::implementation
                 // Here rather than in the destructor: handing the panel its swap chain back is a
                 // XAML call and has to happen on this thread, while a native object owned by a
                 // managed subclass can be destroyed on the finalizer one.
-                m_renderer->Detach();
-                m_renderer.reset();
+                ReleaseRenderer();
             }
 
             return;
@@ -349,9 +358,24 @@ namespace winrt::Telegram::Native::Graphics::implementation
             {
                 m_renderer = std::make_unique<::Graphics3D::Scene3DRenderer>(CreateScene(m_model));
 
-                if (!m_renderer->Attach(*this, NotifyHandler()))
+#ifdef WINUI3
+                // Our Microsoft.ui.xaml.dll is a given on WinUI. A stock one has no render callback
+                // to pace the surface, and drawing it on a clock of our own keeps every frame (#12540).
+                if (!SetRenderHandler())
                 {
-                    // No device on this machine, or the panel refused the swap chain.
+                    LOGGER_ERROR(L"Scene3D: no render callback, not our Microsoft.ui.xaml.dll");
+                    Fail();
+                    return;
+                }
+
+                const bool attached = m_renderer->AttachSurface(*this, NotifyHandler());
+#else
+                const bool attached = m_renderer->Attach(*this, NotifyHandler());
+#endif
+
+                if (!attached)
+                {
+                    // No device on this machine, or the panel refused the swap chain or the visual.
                     Fail();
                     return;
                 }
@@ -389,6 +413,78 @@ namespace winrt::Telegram::Native::Graphics::implementation
         }
 
         m_renderer->Start();
+
+        if (m_renderer->IsSurface())
+        {
+            RequestRender();
+        }
+    }
+
+    bool Scene3DPanel::SetRenderHandler()
+    {
+        if (m_renderHandler)
+        {
+            return true;
+        }
+
+        // A raw pointer rather than get_weak, which roots a composed control for good under
+        // NativeAOT. Safe because the handler is held by this element's own XAML object, and only
+        // while a renderer is here, which is only while the panel is in the tree:
+        // ReleaseRenderer takes it back on the way out.
+        m_renderHandler = winrt::Telegram::Native::Controls::implementation::RenderCallback::SetHandler(
+            *this, winrt::UIDispatching::DispatcherQueueHandler{ this, &Scene3DPanel::OnRender });
+
+        return m_renderHandler;
+    }
+
+    void Scene3DPanel::ClearRenderHandler()
+    {
+        if (!m_renderHandler)
+        {
+            return;
+        }
+
+        m_renderHandler = false;
+
+        try
+        {
+            // Never from inside OnRender: XAML is calling the handler this releases.
+            winrt::Telegram::Native::Controls::implementation::RenderCallback::SetHandler(*this, nullptr);
+        }
+        catch (...)
+        {
+            ::Graphics3D::LogException(L"Scene3D: clear render handler");
+        }
+    }
+
+    void Scene3DPanel::RequestRender()
+    {
+        try
+        {
+            winrt::Telegram::Native::Controls::implementation::RenderCallback::Invalidate(*this);
+        }
+        catch (...)
+        {
+            ::Graphics3D::LogException(L"Scene3D: request render");
+        }
+    }
+
+    void Scene3DPanel::OnRender()
+    {
+        // XAML's frame: nothing here may change the tree or this element's handler. A frame
+        // that fails or finds the device gone reaches OnRendererNotified through the queue.
+        // Out of view or stopped, the renderer says no and the requests stop until Start.
+        if (m_renderer != nullptr && m_renderer->IsSurface() && m_visible && m_renderer->RenderFrame())
+        {
+            RequestRender();
+        }
+    }
+
+    void Scene3DPanel::ReleaseRenderer()
+    {
+        m_renderer->Detach();
+        m_renderer.reset();
+        ClearRenderHandler();
     }
 
     std::function<void()> Scene3DPanel::NotifyHandler()
@@ -444,9 +540,7 @@ namespace winrt::Telegram::Native::Graphics::implementation
             // came from the device that went, and the pose starting over is no loss next to a
             // GPU reset.
             EndDrag();
-
-            m_renderer->Detach();
-            m_renderer.reset();
+            ReleaseRenderer();
 
             UpdateRunning();
         }
@@ -459,9 +553,11 @@ namespace winrt::Telegram::Native::Graphics::implementation
         if (m_renderer != nullptr)
         {
             EndDrag();
-
-            m_renderer->Detach();
-            m_renderer.reset();
+            ReleaseRenderer();
+        }
+        else
+        {
+            ClearRenderHandler();
         }
 
         UpdateFallback();
@@ -694,6 +790,11 @@ namespace winrt::Telegram::Native::Graphics::implementation
 
     void Scene3DPanel::UpdateSize()
     {
+        UpdateSize(static_cast<float>(ActualWidth()), static_cast<float>(ActualHeight()));
+    }
+
+    void Scene3DPanel::UpdateSize(float width, float height)
+    {
         if (m_renderer == nullptr)
         {
             return;
@@ -710,13 +811,27 @@ namespace winrt::Telegram::Native::Graphics::implementation
         }
         else
         {
+#ifdef WINUI3
+            scale = static_cast<float>(RasterizationScale());
+#else
             scale = CompositionScaleX();
+#endif
         }
 
-        m_renderer->SetSize(static_cast<float>(ActualWidth()), static_cast<float>(ActualHeight()),
-            scale * Oversample());
+        m_renderer->SetSize(width, height, scale * Oversample());
     }
 
+#ifdef WINUI3
+    Size Scene3DPanel::ArrangeOverride(Size const& finalSize)
+    {
+        // Both the size and the rasterization scale, which a Grid has no event for: XAML lays the
+        // tree out again when it changes. The arranged size rather than ActualWidth, which catches
+        // up only after this returns.
+        const auto size = base_type::ArrangeOverride(finalSize);
+        UpdateSize(size.Width, size.Height);
+        return size;
+    }
+#else
     void Scene3DPanel::OnSizeChanged(IInspectable const&, SizeChangedEventArgs const&)
     {
         UpdateSize();
@@ -726,6 +841,7 @@ namespace winrt::Telegram::Native::Graphics::implementation
     {
         UpdateSize();
     }
+#endif
 
     void Scene3DPanel::OnActualThemeChanged(FrameworkElement const&, IInspectable const&)
     {

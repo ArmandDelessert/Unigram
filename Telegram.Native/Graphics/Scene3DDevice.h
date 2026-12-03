@@ -74,6 +74,9 @@ namespace Graphics3D
         // has been failed, and one attaching now fails too.
         bool IsAbandoned() const noexcept { return m_abandoned; }
 
+        // Found gone, and not yet replaced. Nothing may draw on it in between.
+        bool IsLost() const noexcept { return m_lost; }
+
         // Which device a renderer's swap chain belongs to. Zero is none, so a renderer that
         // registered while the device was lost never matches.
         std::uint64_t Generation() const noexcept { return m_generation; }

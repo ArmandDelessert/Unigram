@@ -15,8 +15,8 @@
 namespace Graphics3D
 {
     /// <summary>
-    /// A swap chain sized to a <c>SwapChainPanel</c>, a frame clock and a pointer that turns
-    /// whatever is in it. Everything here is the same for any scene.
+    /// A swap chain or composition surface sized to its panel, a frame clock and a pointer that
+    /// turns whatever is in it. Everything here is the same for any scene.
     /// </summary>
     /// <remarks>
     /// Frames come off <see cref="Scene3DDevice"/>'s thread, shared with every other panel, rather
@@ -28,6 +28,13 @@ namespace Graphics3D
     /// between <see cref="Start"/> and <see cref="Stop"/>, both of which take the device lock and
     /// so cannot return while a frame of this renderer is under way. The UI thread leaves
     /// *requests* - a new size, a drag, a kick - which the thread picks up at the top of a frame.
+    ///
+    /// Attached with <see cref="AttachSurface"/> instead, frames are drawn on the UI thread into a
+    /// composition surface, one per XAML frame, from the panel's render callback. That is the WinUI
+    /// path: a swap chain there cuts a hole in whatever is composed beneath the panel, and a
+    /// drawing surface updated on a clock of its own keeps every update it is given (#12540), while
+    /// one updated in step with XAML's commit does not. The render thread then only loads the scene
+    /// and recovers a lost device.
     /// </remarks>
     class Scene3DRenderer
     {
@@ -44,14 +51,26 @@ namespace Graphics3D
         // notify is called on the render thread, under the device lock, when the renderer has
         // failed for good or its device has been replaced - HasFailed and WasReplaced say which.
         // Either way the panel has to drop this renderer, and must not do so from inside the call.
-        bool Attach(winrt::UIXaml::Controls::SwapChainPanel const& panel,
+        bool Attach(winrt::UIXaml::UIElement const& panel,
             std::function<void()> notify);
+
+        // As Attach, but onto a surface shown as the panel's child visual, drawn by RenderFrame.
+        bool AttachSurface(winrt::UIXaml::UIElement const& panel,
+            std::function<void()> notify);
+
         void Detach();
+
+        bool IsSurface() const noexcept { return m_surfaceTarget; }
+
+        // UI thread, from the panel's render callback, for a renderer attached to a surface. Draws
+        // one frame and says whether to ask for another. Failure and device loss are reported
+        // through notify, like the render thread's, never handled from inside the callback.
+        bool RenderFrame();
 
         // UI thread. Moves the swap chain to another panel and sends notifications to its owner
         // from now on; the scene, the pose and the clock carry on untouched. False if the new
         // panel refused the swap chain, which leaves the renderer to be detached from it.
-        bool Rebind(winrt::UIXaml::Controls::SwapChainPanel const& panel,
+        bool Rebind(winrt::UIXaml::UIElement const& panel,
             std::function<void()> notify);
 
         // Any thread.
@@ -103,13 +122,17 @@ namespace Graphics3D
             Lost
         };
 
-        // Render thread, under the device lock.
+        // Under the device lock, on the render thread, or on the UI one for a surface.
         FrameResult Frame(std::chrono::steady_clock::time_point now);
         std::uint64_t Generation() const noexcept { return m_generation; }
         void NotifyReplaced();
         void NotifyFailed();
 
+        FrameResult LoadScene();
         bool CreateSwapChain();
+        bool CreateSurface();
+        HRESULT CreateTarget();
+        FrameResult CopyToSurface();
         void Release();
         bool ApplyPending();
         void ApplyScale();
@@ -126,7 +149,7 @@ namespace Graphics3D
         // Read once from the scene, which decides it for its whole life.
         bool m_choreographed = false;
 
-        winrt::UIXaml::Controls::SwapChainPanel m_panel{ nullptr };
+        winrt::UIXaml::UIElement m_panel{ nullptr };
 
         std::shared_ptr<Scene3DDevice> m_device;
         std::function<void()> m_notify;
@@ -137,8 +160,23 @@ namespace Graphics3D
         std::uint64_t m_generation = 0;
         bool m_active = false;
 
+        // What m_active is for a surface renderer, which never sets that: the render thread would
+        // draw anything active.
+        bool m_running = false;
+
         winrt::com_ptr<IDXGISwapChain2> m_swapChain;
         winrt::com_ptr<ID3D11RenderTargetView> m_backBufferView;
+
+        // The surface path. The scene draws into a texture of its own, because the surface's
+        // texture comes with an offset into an atlas that neither scene can draw at: both set a
+        // viewport from the origin, and the icon resolves into the whole resource. The texture is
+        // under the device lock; the composition objects are UI thread only.
+        bool m_surfaceTarget = false;
+        winrt::com_ptr<ID3D11Texture2D> m_target;
+        winrt::UIComposition::CompositionGraphicsDevice m_graphicsDevice{ nullptr };
+        winrt::UIComposition::CompositionDrawingSurface m_surface{ nullptr };
+        winrt::com_ptr<winrt::UICompositionInterop::ICompositionDrawingSurfaceInterop> m_surfaceInterop;
+        winrt::UIComposition::SpriteVisual m_visual{ nullptr };
 
         // Where the scene stands, and the release spring that may be part way through. Members
         // rather than locals in Run, because stopping for a scroll and starting again must not

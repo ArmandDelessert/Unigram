@@ -20,8 +20,14 @@ namespace Telegram.Native.Graphics
         Golden
     };
 
+    // A Grid on WinUI, drawn into a composition surface paced by our Microsoft.ui.xaml.dll's render
+    // callback: there a swap chain cuts a hole in whatever is composed beneath the panel.
     [default_interface]
+#ifdef WINUI3
+    unsealed runtimeclass Scene3DPanel : UIXaml.Controls.Grid
+#else
     unsealed runtimeclass Scene3DPanel : UIXaml.Controls.SwapChainPanel
+#endif
     {
         Scene3DPanel();
 

@@ -2,13 +2,18 @@
 #include "Scene3DRenderer.h"
 
 #include <winrt/Telegram.Native.h>
+#include <winrt/Windows.Foundation.h>
+
+#include <d3d11_4.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <format>
 
+using namespace winrt::UIComposition;
 using namespace winrt::UIXaml::Controls;
+using namespace winrt::UIXaml::Hosting;
 
 namespace Graphics3D
 {
@@ -141,7 +146,7 @@ namespace Graphics3D
         Release();
     }
 
-    bool Scene3DRenderer::Attach(SwapChainPanel const& panel,
+    bool Scene3DRenderer::Attach(winrt::UIXaml::UIElement const& panel,
         std::function<void()> notify)
     {
         if (m_failed || m_scene == nullptr || m_device != nullptr)
@@ -214,6 +219,127 @@ namespace Graphics3D
         return false;
     }
 
+    bool Scene3DRenderer::AttachSurface(winrt::UIXaml::UIElement const& panel, std::function<void()> notify)
+    {
+        if (m_failed || m_scene == nullptr || m_device != nullptr)
+        {
+            return false;
+        }
+
+        m_device = Scene3DDevice::Acquire();
+
+        if (m_device == nullptr)
+        {
+            m_failed = true;
+            return false;
+        }
+
+        m_notify = std::move(notify);
+        m_panel = panel;
+        m_surfaceTarget = true;
+
+        {
+            std::scoped_lock lock(m_device->Lock());
+
+            if (m_device->IsAbandoned())
+            {
+                m_failed = true;
+            }
+            else
+            {
+                m_device->Register(this);
+
+                if (m_device->Device() == nullptr || m_device->IsLost())
+                {
+                    // As in Attach: the panel is told when the new device exists.
+                    return true;
+                }
+
+                if (!CreateSurface())
+                {
+                    if (FAILED(m_device->Device()->GetDeviceRemovedReason()))
+                    {
+                        m_device->MarkLost(m_device->Generation());
+                        return true;
+                    }
+
+                    m_failed = true;
+                }
+                else
+                {
+                    m_generation = m_device->Generation();
+                }
+            }
+        }
+
+        if (!m_failed)
+        {
+            try
+            {
+                ElementCompositionPreview::SetElementChildVisual(panel, m_visual);
+                return true;
+            }
+            catch (...)
+            {
+                LogException(L"Scene3D: SetElementChildVisual");
+                m_failed = true;
+            }
+        }
+
+        Detach();
+        return false;
+    }
+
+    bool Scene3DRenderer::CreateSurface()
+    {
+        try
+        {
+            // Composition drives this context too, in BeginDraw and EndDraw, and not necessarily
+            // only from the thread that holds the device lock.
+            winrt::com_ptr<ID3D11Multithread> multithread;
+            if (SUCCEEDED(m_device->Device()->QueryInterface(IID_PPV_ARGS(multithread.put()))))
+            {
+                multithread->SetMultithreadProtected(TRUE);
+            }
+
+            winrt::com_ptr<IDXGIDevice> dxgiDevice;
+            winrt::check_hresult(m_device->Device()->QueryInterface(IID_PPV_ARGS(dxgiDevice.put())));
+
+            const auto compositor = ElementCompositionPreview::GetElementVisual(m_panel).Compositor();
+            const auto interop = compositor.as<winrt::UICompositionInterop::ICompositorInterop>();
+
+            // One per renderer rather than one per device: closed with the renderer on the UI
+            // thread, never released from the render thread that replaces the device.
+#ifdef WINUI3
+            // The Windows App SDK declares the interop with the projected type, not an ABI one.
+            winrt::UIComposition::ICompositionGraphicsDevice graphicsDevice{ nullptr };
+            winrt::check_hresult(interop->CreateGraphicsDevice(dxgiDevice.get(), &graphicsDevice));
+#else
+            winrt::com_ptr<winrt::UICompositionInterop::ICompositionGraphicsDevice> graphicsDevice;
+            winrt::check_hresult(interop->CreateGraphicsDevice(dxgiDevice.get(), graphicsDevice.put()));
+#endif
+
+            m_graphicsDevice = graphicsDevice.as<CompositionGraphicsDevice>();
+            m_surface = m_graphicsDevice.CreateDrawingSurface2({ 1, 1 },
+                winrt::GraphicsDirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized,
+                winrt::GraphicsDirectX::DirectXAlphaMode::Premultiplied);
+            m_surfaceInterop = m_surface.as<winrt::UICompositionInterop::ICompositionDrawingSurfaceInterop>();
+
+            // Sized by ApplyScale, so nothing shows until there is a frame to show.
+            auto brush = compositor.CreateSurfaceBrush(m_surface);
+            brush.Stretch(CompositionStretch::Fill);
+
+            m_visual = compositor.CreateSpriteVisual();
+            m_visual.Brush(brush);
+            return true;
+        }
+        catch (...)
+        {
+            LogException(L"Scene3D: composition surface");
+            return false;
+        }
+    }
+
     void Scene3DRenderer::Detach()
     {
         Stop();
@@ -222,9 +348,16 @@ namespace Graphics3D
         {
             try
             {
-                // Before the swap chain goes, or the panel keeps presenting a dead one.
-                auto native = m_panel.as<ISwapChainPanelNative>();
-                native->SetSwapChain(nullptr);
+                if (m_surfaceTarget)
+                {
+                    ElementCompositionPreview::SetElementChildVisual(m_panel, nullptr);
+                }
+                else
+                {
+                    // Before the swap chain goes, or the panel keeps presenting a dead one.
+                    auto native = m_panel.as<ISwapChainPanelNative>();
+                    native->SetSwapChain(nullptr);
+                }
             }
             catch (...)
             {
@@ -234,14 +367,65 @@ namespace Graphics3D
             m_panel = nullptr;
         }
 
+        // Here, on the UI thread, and before Release: the graphics device holds the D3D device.
+        m_visual = nullptr;
+        m_surfaceInterop = nullptr;
+
+        if (m_surface != nullptr)
+        {
+            m_surface.Close();
+            m_surface = nullptr;
+        }
+
+        if (m_graphicsDevice != nullptr)
+        {
+            m_graphicsDevice.Close();
+            m_graphicsDevice = nullptr;
+        }
+
         Release();
     }
 
-    bool Scene3DRenderer::Rebind(SwapChainPanel const& panel, std::function<void()> notify)
+    bool Scene3DRenderer::Rebind(winrt::UIXaml::UIElement const& panel, std::function<void()> notify)
     {
         if (m_device == nullptr || m_panel == nullptr)
         {
             return false;
+        }
+
+        if (m_surfaceTarget)
+        {
+            {
+                std::scoped_lock lock(m_device->Lock());
+                m_notify = std::move(notify);
+            }
+
+            try
+            {
+                ElementCompositionPreview::SetElementChildVisual(m_panel, nullptr);
+            }
+            catch (...)
+            {
+                // The old panel may already be gone with its view.
+            }
+
+            m_panel = panel;
+
+            if (m_visual == nullptr)
+            {
+                return true;
+            }
+
+            try
+            {
+                ElementCompositionPreview::SetElementChildVisual(panel, m_visual);
+                return true;
+            }
+            catch (...)
+            {
+                LogException(L"Scene3D: SetElementChildVisual on rebind");
+                return false;
+            }
         }
 
         winrt::com_ptr<IDXGISwapChain2> swapChain;
@@ -303,6 +487,7 @@ namespace Graphics3D
             // Under the lock, because releasing a swap chain drives the immediate context.
             m_backBufferView = nullptr;
             m_swapChain = nullptr;
+            m_target = nullptr;
             m_scene.reset();
             m_generation = 0;
 
@@ -494,7 +679,22 @@ namespace Graphics3D
 
         std::scoped_lock lock(m_device->Lock());
 
-        if (!m_active)
+        if (m_surfaceTarget)
+        {
+            if (!m_running)
+            {
+                m_restart = true;
+                m_running = true;
+            }
+
+            // Loaded on the render thread, which is then done with it: nine files and a shader
+            // compile come to a tenth of a second, too long a stall for the UI thread.
+            if (!m_loaded)
+            {
+                m_device->SetActive(this, true);
+            }
+        }
+        else if (!m_active)
         {
             m_restart = true;
             m_device->SetActive(this, true);
@@ -509,11 +709,136 @@ namespace Graphics3D
         }
 
         std::scoped_lock lock(m_device->Lock());
+        m_running = false;
         m_device->SetActive(this, false);
+    }
+
+    bool Scene3DRenderer::RenderFrame()
+    {
+        if (m_device == nullptr || !m_surfaceTarget)
+        {
+            return false;
+        }
+
+        // Not waited for: the render thread holds it while it loads the scene, and the frame is
+        // better skipped than the UI thread stalled.
+        std::unique_lock lock(m_device->Lock(), std::try_to_lock);
+
+        if (!lock.owns_lock())
+        {
+            return true;
+        }
+
+        if (!m_running || m_failed)
+        {
+            return false;
+        }
+
+        // Lost, or replaced since the surface was made: the panel rebuilds this renderer once it
+        // is told of the new device, and starts asking again then.
+        if (m_device->IsLost() || m_device->Device() == nullptr || m_generation != m_device->Generation())
+        {
+            return false;
+        }
+
+        if (!m_loaded)
+        {
+            return true;
+        }
+
+        FrameResult result;
+
+        try
+        {
+            result = Frame(std::chrono::steady_clock::now());
+        }
+        catch (...)
+        {
+            LogException(L"Scene3D: frame");
+            m_failed = true;
+            result = FrameResult::Failed;
+        }
+
+        switch (result)
+        {
+        case FrameResult::Failed:
+            m_running = false;
+            NotifyFailed();
+            return false;
+        case FrameResult::Lost:
+            m_device->MarkLost(m_generation);
+            return false;
+        default:
+            return true;
+        }
+    }
+
+    HRESULT Scene3DRenderer::CreateTarget()
+    {
+        D3D11_TEXTURE2D_DESC desc = {};
+        desc.Width = m_width;
+        desc.Height = m_height;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+
+        HRESULT hr = m_device->Device()->CreateTexture2D(&desc, nullptr, m_target.put());
+
+        if (SUCCEEDED(hr))
+        {
+            hr = m_device->Device()->CreateRenderTargetView(m_target.get(), nullptr, m_backBufferView.put());
+        }
+
+        return hr;
+    }
+
+    Scene3DRenderer::FrameResult Scene3DRenderer::CopyToSurface()
+    {
+        winrt::com_ptr<IDXGISurface> surface;
+        POINT offset{};
+
+        HRESULT hr = m_surfaceInterop->BeginDraw(nullptr, __uuidof(IDXGISurface), surface.put_void(), &offset);
+
+        if (SUCCEEDED(hr))
+        {
+            if (const auto texture = surface.try_as<ID3D11Texture2D>())
+            {
+                const D3D11_BOX box{ 0, 0, 0, m_width, m_height, 1 };
+                m_device->Context()->CopySubresourceRegion(texture.get(), 0,
+                    static_cast<UINT>(offset.x), static_cast<UINT>(offset.y), 0, m_target.get(), 0, &box);
+            }
+
+            hr = m_surfaceInterop->EndDraw();
+        }
+
+        if (SUCCEEDED(hr))
+        {
+            return FrameResult::Presented;
+        }
+
+        if (FAILED(m_device->Device()->GetDeviceRemovedReason()))
+        {
+            return FrameResult::Lost;
+        }
+
+        LOGGER_ERROR(L"Scene3D: surface draw, 0x{:08X}", static_cast<std::uint32_t>(hr));
+        m_failed = true;
+        return FrameResult::Failed;
     }
 
     void Scene3DRenderer::ApplyScale()
     {
+        if (m_visual != nullptr)
+        {
+            // The surface holds physical pixels and stretches to fill the visual, which is laid
+            // out in logical ones.
+            m_visual.Size({ m_width / m_scale, m_height / m_scale });
+            return;
+        }
+
         if (m_swapChain == nullptr)
         {
             return;
@@ -595,7 +920,9 @@ namespace Graphics3D
             return ready();
         }
 
-        if (width != m_width || height != m_height)
+        const bool resized = width != m_width || height != m_height;
+
+        if (resized)
         {
             m_width = width;
             m_height = height;
@@ -604,17 +931,25 @@ namespace Graphics3D
             m_backBufferView = nullptr;
             m_device->Context()->OMSetRenderTargets(0, nullptr, nullptr);
 
-            const HRESULT hr = m_swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
-            if (FAILED(hr))
+            if (m_surfaceTarget)
             {
-                LOGGER_ERROR(L"Scene3D: ResizeBuffers to {}x{}, 0x{:08X}", width, height,
-                    static_cast<std::uint32_t>(hr));
-                m_failed = true;
-                return false;
+                m_target = nullptr;
+                m_surface.Resize({ static_cast<std::int32_t>(width), static_cast<std::int32_t>(height) });
+            }
+            else
+            {
+                const HRESULT hr = m_swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
+                if (FAILED(hr))
+                {
+                    LOGGER_ERROR(L"Scene3D: ResizeBuffers to {}x{}, 0x{:08X}", width, height,
+                        static_cast<std::uint32_t>(hr));
+                    m_failed = true;
+                    return false;
+                }
             }
         }
 
-        if (scale != m_scale)
+        if (scale != m_scale || (resized && m_surfaceTarget))
         {
             m_scale = scale;
             ApplyScale();
@@ -622,14 +957,23 @@ namespace Graphics3D
 
         if (m_backBufferView == nullptr)
         {
-            winrt::com_ptr<ID3D11Texture2D> backBuffer;
-            HRESULT hr = m_swapChain->GetBuffer(0, winrt::guid_of<ID3D11Texture2D>(),
-                backBuffer.put_void());
+            HRESULT hr;
 
-            if (SUCCEEDED(hr))
+            if (m_surfaceTarget)
             {
-                hr = m_device->Device()->CreateRenderTargetView(backBuffer.get(), nullptr,
-                    m_backBufferView.put());
+                hr = CreateTarget();
+            }
+            else
+            {
+                winrt::com_ptr<ID3D11Texture2D> backBuffer;
+                hr = m_swapChain->GetBuffer(0, winrt::guid_of<ID3D11Texture2D>(),
+                    backBuffer.put_void());
+
+                if (SUCCEEDED(hr))
+                {
+                    hr = m_device->Device()->CreateRenderTargetView(backBuffer.get(), nullptr,
+                        m_backBufferView.put());
+                }
             }
 
             if (FAILED(hr))
@@ -739,13 +1083,8 @@ namespace Graphics3D
 
         if (!m_loaded)
         {
-            m_loaded = true;
-
-            std::wstring error;
-            if (!m_scene->Load(m_device->Device(), m_device->Cache(), error))
+            if (LoadScene() == FrameResult::Failed)
             {
-                LOGGER_ERROR(L"Scene3D: {}", error);
-                m_failed = true;
                 return FrameResult::Failed;
             }
 
@@ -781,6 +1120,11 @@ namespace Graphics3D
 
         m_scene->Render(target, m_pose);
 
+        if (m_surfaceTarget)
+        {
+            return CopyToSurface();
+        }
+
         // Interval zero, because one refresh is waited for once for every panel - see
         // Scene3DDevice::WaitForVerticalBlank.
         const HRESULT hr = m_swapChain->Present(0, 0);
@@ -804,6 +1148,21 @@ namespace Graphics3D
         }
 
         return FrameResult::Presented;
+    }
+
+    Scene3DRenderer::FrameResult Scene3DRenderer::LoadScene()
+    {
+        m_loaded = true;
+
+        std::wstring error;
+        if (!m_scene->Load(m_device->Device(), m_device->Cache(), error))
+        {
+            LOGGER_ERROR(L"Scene3D: {}", error);
+            m_failed = true;
+            return FrameResult::Failed;
+        }
+
+        return FrameResult::Idle;
     }
 
     void Scene3DRenderer::Move(float delta)

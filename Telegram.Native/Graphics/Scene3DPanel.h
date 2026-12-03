@@ -14,8 +14,8 @@
 namespace winrt::Telegram::Native::Graphics::implementation
 {
     /// <summary>
-    /// A <c>SwapChainPanel</c> that draws one 3D scene, turns under the pointer and stops dead
-    /// when it leaves the tree.
+    /// A panel that draws one 3D scene, turns under the pointer and stops dead when it leaves the
+    /// tree: a <c>SwapChainPanel</c> on UWP, and on WinUI a <c>Grid</c> drawn into a composition surface.
     /// </summary>
     /// <remarks>
     /// The whole of the per-frame work is native and on a render thread shared by every panel, so
@@ -29,6 +29,11 @@ namespace winrt::Telegram::Native::Graphics::implementation
     /// observable from here** - Visibility is local to the element it is set on, and the effective
     /// viewport only moves for scrolling - so a host that hides this by collapsing something above
     /// it has to say so itself.
+    ///
+    /// On WinUI the frames come from <c>RenderCallback</c>, which only our Microsoft.ui.xaml.dll
+    /// has; with a stock one the panel shows its fallback. XAML calls back only for an element it
+    /// has drawn, so there a collapsed ancestor does stop the drawing; <c>IsPaused</c> still
+    /// releases the resources.
     ///
     /// The pointer is handled here rather than in C# so that a drag never crosses the managed
     /// boundary per move, and the motion itself - the spin, the clamp, the overshoot on release -
@@ -83,12 +88,18 @@ namespace winrt::Telegram::Native::Graphics::implementation
         void OnLoaded() override;
         void OnUnloaded() override;
 
+#ifdef WINUI3
+        winrt::Windows::Foundation::Size ArrangeOverride(winrt::Windows::Foundation::Size const& finalSize);
+#endif
+
     private:
+#ifndef WINUI3
         void OnSizeChanged(winrt::Windows::Foundation::IInspectable const& sender,
             winrt::UIXaml::SizeChangedEventArgs const& args);
 
         void OnCompositionScaleChanged(winrt::UIXaml::Controls::SwapChainPanel const& sender,
             winrt::Windows::Foundation::IInspectable const& args);
+#endif
 
         void OnActualThemeChanged(winrt::UIXaml::FrameworkElement const& sender,
             winrt::Windows::Foundation::IInspectable const& args);
@@ -114,16 +125,28 @@ namespace winrt::Telegram::Native::Graphics::implementation
         std::function<void()> NotifyHandler();
         void OnRendererNotified();
 
+        bool SetRenderHandler();
+        void ClearRenderHandler();
+        void RequestRender();
+        void OnRender();
+        void ReleaseRenderer();
+
         void Fail();
         void UpdateFallback();
 
         void UpdateRunning();
         void UpdateSize();
+        void UpdateSize(float width, float height);
         float Oversample() const noexcept;
         void UpdatePressScale(bool pressed);
         void EndDrag();
 
         std::unique_ptr<::Graphics3D::Scene3DRenderer> m_renderer;
+
+        // Whether XAML holds OnRender as this element's render callback, which is only while a
+        // renderer drawing to a surface is here.
+        bool m_renderHandler = false;
+
 
         // Set once this panel's scene cannot be drawn, which only a change of model undoes: a
         // device refused, an asset missing or a device not recovered does not improve by asking
