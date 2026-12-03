@@ -163,6 +163,9 @@ namespace Telegram.ViewModels
 
         public bool GeneratedContentUnread { get; set; }
 
+        // Kept on the message because the voice note control showing it is recycled across messages.
+        public bool IsTranscriptionOpen { get; set; }
+
         /// <summary>
         /// Whether the message exists only in this list: a pending message being streamed by a
         /// bot, or the new-thread footer. It carries an identifier that sorts it into place but

@@ -171,6 +171,7 @@ namespace Telegram.Controls.Messages.Content
                 Recognize.Visibility = Visibility.Collapsed;
             }
 
+            Recognize.IsChecked = message.IsTranscriptionOpen;
             UpdateRecognitionResult(voiceNote.SpeechRecognitionResult);
 
             UpdateManager.Subscribe(this, message, voiceNote.Voice, ref _fileToken, UpdateFile);
@@ -608,11 +609,15 @@ namespace Telegram.Controls.Messages.Content
                     Recognize.IsChecked = true;
                     UpdateRecognitionResult(voiceNote.SpeechRecognitionResult);
                 }
+
+                _message.IsTranscriptionOpen = Recognize.IsChecked is true;
             }
             else if (RecognizedText != null)
             {
                 Recognize.IsChecked = false;
                 UpdateRecognitionResult(null);
+
+                _message?.IsTranscriptionOpen = false;
             }
         }
 
