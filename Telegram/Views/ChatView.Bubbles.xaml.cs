@@ -1297,7 +1297,7 @@ namespace Telegram.Views
             // recycled ItemContainer available to be reused.
             if (args.ItemContainer is ChatHistoryViewItem selector)
             {
-                if (selector.TypeName.Equals(typeName))
+                if (selector.TypeName == typeName)
                 {
                     // Suggestion matches what we want, so remove it from the recycle queue
                     relevantHashSet.Matched++;
@@ -1615,11 +1615,6 @@ namespace Telegram.Views
             }
 
             _contentRecycleOwed.Clear();
-        }
-
-        private void OnPreparingContainerForItem(object sender, ChatHistoryViewItem selector)
-        {
-            selector.AddHandler(ContextRequestedEvent, _contextRequestedHandler ??= new ContextRequestedHandler(Message_ContextRequested), true);
         }
 
         private void Item_SizeChanged(object sender, SizeChangedEventArgs e)
