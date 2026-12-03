@@ -561,20 +561,6 @@ namespace winrt::Telegram::Native::implementation
         return result;
     }
 
-    inline double clamp(double value, double min, double max)
-    {
-        if (value > max)
-        {
-            return max;
-        }
-        else if (value < min)
-        {
-            return min;
-        }
-
-        return value;
-    }
-
     bool VideoAnimation::RenderSync(uint8_t* pixels, int32_t width, int32_t height, bool preview, double& seconds, bool& completed, double skipBefore)
     {
         slim_lock_guard const guard(m_lock);
@@ -712,7 +698,9 @@ namespace winrt::Telegram::Native::implementation
 
                         if (dropper.should_display_frame(nextFrame) && (nextFrame >= skipBefore || ++skipped > MaxSkippedFrames))
                         {
-                            seconds = clamp(nextFrame, 0.0, duration);
+                            // Not capped at the container's duration: a muxer that never went back
+                            // to write it leaves an estimate that can end well before the frames do.
+                            seconds = std::max(nextFrame, 0.0);
 
                             // Decode and render the frame
                             int decode_result = decode_frame(pixels, width, height);
