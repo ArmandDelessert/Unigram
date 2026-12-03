@@ -198,14 +198,16 @@
     <CustomBeforeMicrosoftCommonTargets>$(MSBuildThisFileDirectory)Telegram.WinUI.Unpackaged.targets</CustomBeforeMicrosoftCommonTargets>
   </PropertyGroup>
 
-  <!-- -p:TelegramXaml=<folder>: our build of Microsoft.ui.xaml.dll and its <lang>\*.mui in place of
-       the Windows App SDK's, packaged or not. LoadMUILibrary only takes a .mui whose checksum
-       matches the DLL's, so every one is replaced, and one left over from the SDK would make the
-       first localized string a fail-fast. -->
-  <Target Name="UseTelegramXaml" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents" Condition="'$(TelegramXaml)' != ''">
+  <!-- TelegramXaml: our build of Microsoft.ui.xaml.dll and its <lang>\*.mui in place of the Windows
+       App SDK's, packaged or not; Libraries\winui\<platform> unless something sets it. Required: the
+       app draws through a render callback only our build has. LoadMUILibrary only takes a .mui whose
+       checksum matches the DLL's, so every one is replaced, and one left over from the SDK would make
+       the first localized string a fail-fast. -->
+  <Target Name="UseTelegramXaml" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
     <PropertyGroup>
-      <_TelegramXamlDir>$([MSBuild]::EnsureTrailingSlash('$(TelegramXaml)'))</_TelegramXamlDir>
+      <_TelegramXamlDir Condition="'$(TelegramXaml)' != ''">$([MSBuild]::EnsureTrailingSlash('$(TelegramXaml)'))</_TelegramXamlDir>
     </PropertyGroup>
+    <Error Condition="'$(_TelegramXamlDir)' == '' or !Exists('$(_TelegramXamlDir)Microsoft.ui.xaml.dll')" Text="No Microsoft.ui.xaml.dll in '$(TelegramXaml)'. The WinUI app needs our build of XAML, not the Windows App SDK's: run Bootstrap.ps1 (its windows target builds it into Libraries\winui), or set TelegramXaml to a folder with one. See Documentation\Build-instructions.md." />
     <ItemGroup>
       <_TelegramXamlStock Include="@(None)" Condition="'%(Filename)%(Extension)' == 'Microsoft.ui.xaml.dll' or '%(Filename)%(Extension)' == 'Microsoft.ui.xaml.dll.mui'" />
       <_TelegramXaml Include="@(_TelegramXamlStock->'$(_TelegramXamlDir)%(Link)')" />

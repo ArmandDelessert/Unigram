@@ -46,7 +46,8 @@ param(
     [version] $Version,
 
     # A folder with our own build of Microsoft.ui.xaml.dll and its <lang>\*.mui, which replace the
-    # Windows App SDK's in the payload. A package built with it is self-contained.
+    # Windows App SDK's in the payload. Libraries\winui\<Platform>, which Bootstrap.ps1 builds, by
+    # default; there is no building without one.
     [string] $Xaml
 )
 

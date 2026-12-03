@@ -4,6 +4,12 @@
 -->
 <Project>
 
+  <!-- Our build of XAML, which Bootstrap.ps1 lays down; without it the app draws no text. Here rather
+       than in the project so that a TelegramXaml in the .csproj.user, imported just before, wins. -->
+  <PropertyGroup Condition="'$(TelegramXaml)' == ''">
+    <TelegramXaml>$(MSBuildThisFileDirectory)..\Libraries\winui\$(Platform)\</TelegramXaml>
+  </PropertyGroup>
+
   <!-- A -p:Unpackaged on the command line wins either way, so Build.WinUI.ps1 passes it for both
        builds and a profile left selected in Visual Studio cannot change what the script makes. -->
   <PropertyGroup Condition="'$(Unpackaged)' == '' and '$(ActiveDebugProfile)' == 'Telegram.WinUI (Unpackaged)'">
@@ -20,10 +26,10 @@
   <PropertyGroup Condition="'$(Unpackaged)' != 'true'">
     <AppxPackage>true</AppxPackage>
     <!-- A framework-dependent package loads XAML from the framework package, never from its own. -->
-    <WindowsAppSDKSelfContained Condition="'$(TelegramXaml)' != ''">true</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <!-- Self-contained, XAML's <lang>\*.mui become language resource packs, and only the languages
          the manifest declares - English - survive packaging. Unsplit they all stay in the main one. -->
-    <AppxBundleAutoResourcePackageQualifiers Condition="'$(TelegramXaml)' != ''">Scale|DXFeatureLevel</AppxBundleAutoResourcePackageQualifiers>
+    <AppxBundleAutoResourcePackageQualifiers>Scale|DXFeatureLevel</AppxBundleAutoResourcePackageQualifiers>
   </PropertyGroup>
 
   <!-- Last, so the MSIX props read the values above. -->
