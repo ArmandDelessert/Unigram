@@ -5,7 +5,9 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
 using Telegram.Common;
+using Telegram.Views;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -40,6 +42,10 @@ namespace Telegram.Controls
 
         private ScrollViewer _scrollingHost;
         private FrameworkElement _contentRoot;
+        private Thickness _contentMargin;
+
+        private HostedPage _page;
+        private double _bannerHeight;
 
         private CompositionPropertySet _properties;
         private CompositionPropertySet _layout;
@@ -199,6 +205,55 @@ namespace Telegram.Controls
 
         #endregion
 
+        #region Banner
+
+        /// <summary>
+        /// How much of the top of the page the banner over it covers, when the page
+        /// <see cref="HostedPage.ExtendsUnderBanner"/>. The scrolled content is inset by as much,
+        /// so the header pins below the banner, and its background reaches up behind it.
+        /// </summary>
+        public double BannerHeight => _bannerHeight;
+
+        internal event EventHandler BannerHeightChanged;
+
+        private void OnPageBannerHeightChanged(object sender, EventArgs e)
+        {
+            UpdateBannerHeight();
+        }
+
+        private void UpdateBannerHeight()
+        {
+            var height = _page?.BannerHeight ?? 0;
+
+            // On top of the content's own margin rather than over it. Nothing measured here moves:
+            // the thresholds are positions within the content, and the extent grows by as much as
+            // the page above it does.
+            if (_contentRoot != null)
+            {
+                var margin = _contentMargin;
+                _contentRoot.Margin = new Thickness(margin.Left, margin.Top + height, margin.Right, margin.Bottom);
+            }
+
+            if (_bannerHeight != height)
+            {
+                _bannerHeight = height;
+                UpdateBackgroundHeight();
+
+                BannerHeightChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        private void UpdateBackgroundHeight()
+        {
+            if (BackgroundPart != null)
+            {
+                BackgroundPart.Height = CollapsedHeight + _bannerHeight;
+                BackgroundPart.Margin = new Thickness(0, -_bannerHeight, 0, 0);
+            }
+        }
+
+        #endregion
+
         #region ScrollingHost
 
         /// <summary>
@@ -249,6 +304,7 @@ namespace Telegram.Controls
             if (BackgroundPart != null)
             {
                 ElementComposition.GetElementVisual(BackgroundPart).Opacity = 0;
+                UpdateBackgroundHeight();
             }
 
             if (SeparatorPart != null)
@@ -334,6 +390,7 @@ namespace Telegram.Controls
 
             _scrollingHost = scrollingHost;
             _contentRoot = contentRoot;
+            _contentMargin = contentRoot.Margin;
             _resting = scrollingHost.VerticalOffset;
 
             _scrollingHost.SizeChanged += OnLayoutChanged;
@@ -341,6 +398,15 @@ namespace Telegram.Controls
             _contentRoot.SizeChanged += OnLayoutChanged;
 
             LiftItemsHost(this, contentRoot);
+
+            _page = this.GetParent<HostedPage>();
+
+            if (_page != null)
+            {
+                _page.BannerHeightChanged += OnPageBannerHeightChanged;
+            }
+
+            UpdateBannerHeight();
 
             Start();
         }
@@ -401,9 +467,16 @@ namespace Telegram.Controls
             _scrollingHost.SizeChanged -= OnLayoutChanged;
             _scrollingHost.ViewChanged -= OnViewChanged;
 
+            if (_page != null)
+            {
+                _page.BannerHeightChanged -= OnPageBannerHeightChanged;
+                _page = null;
+            }
+
             if (_contentRoot != null)
             {
                 _contentRoot.SizeChanged -= OnLayoutChanged;
+                _contentRoot.Margin = _contentMargin;
                 _contentRoot = null;
             }
 
@@ -674,13 +747,17 @@ namespace Telegram.Controls
                 ? $"{reach} * max(strip.Size.Y - {StickyHeaderTabs.HeaderOverlap}, 0)"
                 : "0";
 
+            // How far the bottom edge sits below the collapsed bar's.
+            var extra = $"{CollapsedHeight} * (0.357 - header.Progress * 0.357) + ({growth})";
+
             // Only Y: the background spans the width already, and scaling X would just push its
-            // right edge off-screen the way MasterDetailView's does.
-            var scale = compositor.CreateExpressionAnimation($"vector3(1, 1.357 - header.Progress * 0.357 + ({growth}) / {CollapsedHeight}, 1)");
+            // right edge off-screen. Scaled from its top, which is behind the banner when there is
+            // one, so it is its own height that the bottom edge is stretched against.
+            var scale = compositor.CreateExpressionAnimation($"vector3(1, 1 + ({extra}) / max(this.Target.Size.Y, {CollapsedHeight}), 1)");
 
             // The separator is drawn apart from the background so it can follow that bottom edge -
             // scaling the background would stretch the line itself.
-            var follow = compositor.CreateExpressionAnimation($"{CollapsedHeight} * (0.357 - header.Progress * 0.357) + ({growth})");
+            var follow = compositor.CreateExpressionAnimation(extra);
 
             scale.SetReferenceParameter("header", properties);
             follow.SetReferenceParameter("header", properties);

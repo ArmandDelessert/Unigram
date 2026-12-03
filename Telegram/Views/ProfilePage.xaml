@@ -10,6 +10,7 @@
                   xmlns:chats="using:Telegram.Controls.Chats"
                   mc:Ignorable="d"
                   ShowHeader="False"
+                  ExtendsUnderBanner="True"
                   NavigationMode="Root">
 
     <Grid Background="{ThemeResource SettingsPageBackground}">
@@ -19,7 +20,8 @@
                       SizeChanged="OnSizeChanged"
                       DirectManipulationStarted="OnDirectManipulationStarted"
                       ViewChanged="OnViewChanged">
-            <controls:HeaderGrid HeaderMeasured="OnHeaderMeasured">
+            <controls:HeaderGrid x:Name="ContentRoot"
+                                 HeaderMeasured="OnHeaderMeasured">
                 <StackPanel x:Name="Header"
                             SizeChanged="ProfileHeader_SizeChanged"
                             VerticalAlignment="Top"
@@ -144,7 +146,8 @@
             </controls:HeaderGrid>
         </ScrollViewer>
 
-        <Grid MaxWidth="1000"
+        <Grid x:Name="ChromeRoot"
+              MaxWidth="1000"
               Margin="24,0">
             <controls:BackButton x:Name="BackButton"
                                  Margin="-20,18,0,0"

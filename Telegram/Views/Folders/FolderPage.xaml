@@ -12,7 +12,8 @@
                   mc:Ignorable="d"
                   Loaded="OnLoaded"
                   Title="{x:Bind ConvertTitle(ViewModel.Folder), Mode=OneWay}"
-                  ShowHeader="False">
+                  ShowHeader="False"
+                  ExtendsUnderBanner="True">
 
     <Grid Background="{ThemeResource SettingsPageBackground}">
         <controls:TableListView x:Name="ScrollingHost"

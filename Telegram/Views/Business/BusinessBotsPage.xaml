@@ -9,7 +9,8 @@
                   xmlns:cells="using:Telegram.Controls.Cells"
                   xmlns:local="using:Telegram.Views"
                   mc:Ignorable="d"
-                  ShowHeader="False">
+                  ShowHeader="False"
+                  ExtendsUnderBanner="True">
 
     <Grid Background="{ThemeResource SettingsPageBackground}">
         <controls:TableListView x:Name="ScrollingHost"

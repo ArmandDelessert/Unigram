@@ -461,6 +461,164 @@ namespace Telegram.Controls
             LifetimeService.Current.Playback?.Seek(e.NewPosition);
         }
 
+        // Every size the player takes in the banner follows from these, the page insets and the
+        // slide included.
+        private const float DockedHeight = 40;
+
+        // As tall as the cards under the chat header, and capped at their radius.
+        private const float IslandHeight = 32;
+        private const int IslandMaxRadius = 16;
+
+        // From the pane's sides and top, as the chat's islands are.
+        private const float IslandInset = 8;
+
+        // How far the card reaches into the next island's inset, leaving the 4 between them that
+        // the chat's islands keep.
+        private const float IslandOverlap = 4;
+
+        // The chat's islands under adaptive width.
+        private const float IslandMaxWidth = 1024 - IslandInset * 2;
+
+        private ThemeShadowEx _islandShadow;
+
+        private int _islandRadius = -1;
+        private bool _islandDocked;
+        private bool _islandAdaptive;
+        private bool _islandWallpaper;
+
+        /// <summary>
+        /// The height the player takes in the banner, and so how far it moves what is under it.
+        /// </summary>
+        public float BannerHeight => _islandDocked
+            ? DockedHeight
+            : IslandInset + IslandHeight - IslandOverlap;
+
+        /// <summary>
+        /// How far below its top it draws, which is further than <see cref="BannerHeight"/> as an
+        /// island: the card reaches into what is under it, and over the wallpaper so does its shadow.
+        /// </summary>
+        public float BannerExtent => _islandDocked
+            ? DockedHeight
+            : IslandInset + IslandHeight + (_islandWallpaper ? (float)ThemeShadowEx.GetInsets(Constants.BubbleElevation).Bottom : 0);
+
+        /// <summary>
+        /// Shapes the player after the chat header's island, from the same settings: the radius of
+        /// the composer, the docked layout and adaptive width. Docked, or at 0, it is the flat strip
+        /// across the pane.
+        /// </summary>
+        /// <param name="wallpaper">
+        /// Whether it is over the wallpaper, which sets it apart, so it takes the chat islands'
+        /// shadow. Elsewhere it is over a background as light as it is, and it takes the settings
+        /// cards' stroke instead.
+        /// </param>
+        public void UpdateIsland(bool wallpaper)
+        {
+            var radius = AppSettings.Appearance.CornerRadius;
+            var adaptive = AppSettings.IsAdaptiveWideEnabled;
+            var merged = radius == 0 || AppSettings.IsDockedLayoutEnabled;
+
+            if (radius == _islandRadius && merged == _islandDocked && adaptive == _islandAdaptive && wallpaper == _islandWallpaper)
+            {
+                return;
+            }
+
+            _islandRadius = radius;
+            _islandDocked = merged;
+            _islandAdaptive = adaptive;
+            _islandWallpaper = wallpaper;
+
+            if (merged)
+            {
+                Island.Margin = new Thickness();
+                Island.MaxWidth = double.PositiveInfinity;
+
+                Card.ClearValue(Grid.CornerRadiusProperty);
+                SliderClip.ClearValue(Border.CornerRadiusProperty);
+
+                CardStroke.Visibility = Visibility.Collapsed;
+                IslandShadow.Visibility = Visibility.Collapsed;
+
+                if (_islandShadow != null)
+                {
+                    _islandShadow.IsVisible = false;
+                }
+
+                UpdateButtons(DockedHeight, null);
+                return;
+            }
+
+            var card = Math.Min(radius, IslandMaxRadius);
+
+            Island.Margin = new Thickness(IslandInset, IslandInset, IslandInset, -IslandOverlap);
+            Island.MaxWidth = adaptive ? IslandMaxWidth : double.PositiveInfinity;
+
+            Card.CornerRadius = SliderClip.CornerRadius = CardStroke.CornerRadius = new CornerRadius(card);
+
+            CardStroke.Visibility = wallpaper ? Visibility.Collapsed : Visibility.Visible;
+
+            if (wallpaper)
+            {
+                IslandShadow.RadiusX = IslandShadow.RadiusY = card;
+                IslandShadow.Visibility = Visibility.Visible;
+
+                _islandShadow ??= new ThemeShadowEx(IslandShadow, Constants.BubbleElevation);
+                _islandShadow.IsVisible = true;
+                _islandShadow.Invalidate();
+            }
+            else
+            {
+                IslandShadow.Visibility = Visibility.Collapsed;
+
+                if (_islandShadow != null)
+                {
+                    _islandShadow.IsVisible = false;
+                }
+            }
+
+            // Every button draws 4 in from the card's edges, the ends included, so all of them are
+            // concentric with the card at 4 less.
+            UpdateButtons(IslandHeight, new CornerRadius(Math.Max(4, card - 4)));
+
+            ViewButton.CornerRadius = new CornerRadius(card);
+        }
+
+        private void UpdateButtons(double height, CornerRadius? radius)
+        {
+            PreviousButton.Height =
+                PlaybackButton.Height =
+                NextButton.Height =
+                VolumeButton.Height =
+                SpeedButton.Height =
+                SpeedButton.MinHeight =
+                RepeatButton.Height =
+                OrderButton.Height =
+                ClearButton.Height = height;
+
+            if (radius is CornerRadius corners)
+            {
+                PreviousButton.CornerRadius =
+                    PlaybackButton.CornerRadius =
+                    NextButton.CornerRadius =
+                    VolumeButton.CornerRadius =
+                    SpeedButton.CornerRadius =
+                    RepeatButton.CornerRadius =
+                    OrderButton.CornerRadius =
+                    ClearButton.CornerRadius = corners;
+            }
+            else
+            {
+                ViewButton.ClearValue(Control.CornerRadiusProperty);
+                PreviousButton.ClearValue(Control.CornerRadiusProperty);
+                PlaybackButton.ClearValue(Control.CornerRadiusProperty);
+                NextButton.ClearValue(Control.CornerRadiusProperty);
+                VolumeButton.ClearValue(Control.CornerRadiusProperty);
+                SpeedButton.ClearValue(Control.CornerRadiusProperty);
+                RepeatButton.ClearValue(Control.CornerRadiusProperty);
+                OrderButton.ClearValue(Control.CornerRadiusProperty);
+                ClearButton.ClearValue(Control.CornerRadiusProperty);
+            }
+        }
+
         private void Buttons_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             ViewButton.Padding = new Thickness(LeftButtons.ActualWidth + 4, 0, RightButtons.ActualWidth + 4, 0);

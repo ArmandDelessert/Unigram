@@ -1661,7 +1661,10 @@ namespace Telegram.Views
             var detailVisible = playing && (!minimal || !blank);
             var masterVisible = playing && minimal;
 
-            MasterDetail.ShowHideBanner(detailVisible, animate);
+            // Navigation runs this, so a change to the islands in the settings reaches the player too.
+            PlaybackDetail?.UpdateIsland(GetDetailBackground(MasterDetail.NavigationService.CurrentPageType) == BackgroundKind.Background);
+
+            MasterDetail.ShowHideBanner(detailVisible, animate, PlaybackDetail?.BannerHeight ?? 0, PlaybackDetail?.BannerExtent ?? 0);
 
             ShowHideBannerRow(PlaybackMaster, masterVisible);
             UpdateBannerHeight(BannerMaster.ActualSize.X > 0);
@@ -2190,25 +2193,30 @@ namespace Telegram.Views
             }
         }
 
+        private BackgroundKind GetDetailBackground(Type current)
+        {
+            var allowed = current == typeof(ChatPage) ||
+                current == typeof(ChatPinnedPage) ||
+                current == typeof(ChatScheduledPage) ||
+                current == typeof(ChatEventLogPage) ||
+                current == typeof(ChatBusinessRepliesPage) ||
+                current == typeof(ChatWelcomeMessagesPage) ||
+                current == typeof(BlankPage);
+
+            if (MasterDetail.CurrentState == MasterDetailState.Minimal && current == typeof(BlankPage))
+            {
+                return BackgroundKind.None;
+            }
+
+            return allowed ? BackgroundKind.Background : BackgroundKind.Material;
+        }
+
         private void OnNavigated(object sender, NavigatedEventArgs e)
         {
-            var allowed = e.SourcePageType == typeof(ChatPage) ||
-                e.SourcePageType == typeof(ChatPinnedPage) ||
-                e.SourcePageType == typeof(ChatScheduledPage) ||
-                e.SourcePageType == typeof(ChatEventLogPage) ||
-                e.SourcePageType == typeof(ChatBusinessRepliesPage) ||
-                e.SourcePageType == typeof(ChatWelcomeMessagesPage) ||
-                e.SourcePageType == typeof(BlankPage);
-
             var animate = MasterDetail.CurrentState != MasterDetailState.Minimal ||
                 (e.SourcePageType != typeof(BlankPage) && e.Content is not BlankPage);
 
-            var type = allowed ? BackgroundKind.Background : BackgroundKind.Material;
-
-            if (MasterDetail.CurrentState == MasterDetailState.Minimal && e.SourcePageType == typeof(BlankPage))
-            {
-                type = BackgroundKind.None;
-            }
+            var type = GetDetailBackground(e.SourcePageType);
 
             if (MasterDetail.CurrentState != MasterDetailState.Unknown)
             {
@@ -2270,21 +2278,7 @@ namespace Telegram.Views
 
             ChatsList.UpdateViewState(MasterDetail.CurrentState);
 
-            var current = MasterDetail.NavigationService.CurrentPageType;
-            var allowed = current == typeof(ChatPage) ||
-                current == typeof(ChatPinnedPage) ||
-                current == typeof(ChatScheduledPage) ||
-                current == typeof(ChatEventLogPage) ||
-                current == typeof(ChatBusinessRepliesPage) ||
-                current == typeof(ChatWelcomeMessagesPage) ||
-                current == typeof(BlankPage);
-
-            var type = allowed ? BackgroundKind.Background : BackgroundKind.Material;
-
-            if (MasterDetail.CurrentState == MasterDetailState.Minimal && current == typeof(BlankPage))
-            {
-                type = BackgroundKind.None;
-            }
+            var type = GetDetailBackground(MasterDetail.NavigationService.CurrentPageType);
 
             if (MasterDetail.CurrentState != MasterDetailState.Unknown)
             {

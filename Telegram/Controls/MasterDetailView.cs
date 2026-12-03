@@ -288,6 +288,7 @@ namespace Telegram.Controls
             _backgroundType = show;
 
             ShowHideDetailHeader(show == BackgroundKind.Material && _showDetailHeader, _showDetailHeaderBackground);
+            UpdateBannerInset(NavigationService?.Content);
 
             // Without a transition running there is nothing to follow, and the page cut too.
             if (animate is false || _transition == null)
@@ -508,14 +509,32 @@ namespace Telegram.Controls
 
         public event EventHandler BannerCollapsed;
 
-        public void ShowHideBanner(bool show, bool animate)
+        /// <summary>
+        /// Shows or hides <see cref="Banner"/>, sliding the page by <paramref name="height"/> and the
+        /// banner by <paramref name="extent"/>, how far below its top it draws, so that it clears the
+        /// top edge. It cannot measure either while it is still collapsed.
+        /// </summary>
+        public void ShowHideBanner(bool show, bool animate, float height, float extent)
         {
             if (_bannerCollapsed != show)
             {
+                // Still shown, but at the height the island settings now give it.
+                if (show)
+                {
+                    SetBannerInset(height);
+                }
+
                 return;
             }
 
             _bannerCollapsed = !show;
+
+            // Before the banner slides in, so the page slides with it; it goes only once the banner
+            // has slid out, when the page no longer moves. Without a template nothing slides.
+            if (show || !animate || BannerPresenter == null)
+            {
+                SetBannerInset(show ? height : 0);
+            }
 
             if (BannerPresenter == null)
             {
@@ -564,6 +583,14 @@ namespace Telegram.Controls
                     chatPage.CompleteBannerAnimation();
                 }
 
+                // The slide opened the clip above the page; only a page laid out under the banner
+                // still draws there.
+                if (NavigationService?.Content is not HostedPage { ExtendsUnderBanner: true }
+                    && ElementComposition.GetElementVisual(DetailPresenter).Clip is InsetClip presenterClip)
+                {
+                    presenterClip.TopInset = _showDetailHeader ? 2 : 0;
+                }
+
                 detail.Properties.InsertVector3("Translation", Vector3.Zero);
                 master.Properties.InsertVector3("Translation", Vector3.Zero);
 
@@ -574,15 +601,22 @@ namespace Telegram.Controls
                 {
                     BannerPresenter.Visibility = Visibility.Collapsed;
                     BannerCollapsed?.Invoke(this, EventArgs.Empty);
+
+                    SetBannerInset(0);
                 }
             };
 
             var translate = banner.Compositor.CreateScalarKeyFrameAnimation();
-            translate.InsertKeyFrame(show ? 0 : 1, -40);
+            translate.InsertKeyFrame(show ? 0 : 1, -height);
             translate.InsertKeyFrame(show ? 1 : 0, 0);
             translate.Duration = Constants.FastAnimation;
 
-            banner.StartAnimation("Translation.Y", translate);
+            var slide = banner.Compositor.CreateScalarKeyFrameAnimation();
+            slide.InsertKeyFrame(show ? 0 : 1, -Math.Max(height, extent));
+            slide.InsertKeyFrame(show ? 1 : 0, 0);
+            slide.Duration = Constants.FastAnimation;
+
+            banner.StartAnimation("Translation.Y", slide);
 
             if (CurrentState == MasterDetailState.Minimal && NavigationService?.CurrentPageType == BlankPageType)
             {
@@ -594,20 +628,52 @@ namespace Telegram.Controls
             else
             {
                 var detailVisual = ElementComposition.GetElementVisual(DetailPresenter);
-                detailVisual.Clip = detailVisual.Compositor.CreateInsetClip(0, -40, 0, 0);
+                detailVisual.Clip = detailVisual.Compositor.CreateInsetClip(0, -height, 0, 0);
 
                 if (NavigationService.Content is IChatPage chatPage)
                 {
                     chatPage.StartBannerAnimation(translate);
+
+                    // A chat's messages render outside the list's bounds, so the clip moves with
+                    // the header rather than opening at once: nothing shows above it.
+                    detailVisual.Clip.StartAnimation("TopInset", translate);
                 }
                 else
                 {
-                    DetailRoot.Margin = new Thickness(0, 0, 0, -40);
+                    DetailRoot.Margin = new Thickness(0, 0, 0, -height);
                     detail.StartAnimation("Translation.Y", translate);
                 }
             }
 
             batch.End();
+        }
+
+        private float _bannerInset;
+
+        private void SetBannerInset(float height)
+        {
+            _bannerInset = height;
+            UpdateBannerInset(NavigationService?.Content);
+        }
+
+        private void UpdateBannerInset(object content)
+        {
+            if (content is HostedPage { ExtendsUnderBanner: true } hosted)
+            {
+                hosted.BannerHeight = _bannerInset;
+
+                if (DetailPresenter == null)
+                {
+                    return;
+                }
+
+                // The page starts above the presenter, behind the banner.
+                var detailVisual = ElementComposition.GetElementVisual(DetailPresenter);
+                if (detailVisual.Clip is InsetClip clip)
+                {
+                    clip.TopInset = -_bannerInset;
+                }
+            }
         }
 
         private void BackgroundPart_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -679,6 +745,7 @@ namespace Telegram.Controls
 
                     DetailHeaderPresenter.Text = string.Empty;
                     ShowHideDetailHeader(false, false);
+                    UpdateBannerInset(hosted);
                 }
             }
             else
@@ -757,8 +824,10 @@ namespace Telegram.Controls
             var slideOut3 = visual1.Compositor.CreateExpressionAnimation(expOut3);
             slideOut3.SetReferenceParameter("scrollViewer", properties);
 
-            var expIn = "clamp(1.357 - ((-scrollViewer.Translation.Y / 32) * 0.357), 1, 1.357)";
-            var slideIn = visual1.Compositor.CreateExpressionAnimation($"vector3({expIn}, {expIn}, 1)");
+            // The background runs from the top of the banner to 48 below it, so its bottom edge is
+            // stretched by the same amount at rest whatever the banner's height, as StickyHeader's is.
+            var expIn = "1 + (1 - clamp(-scrollViewer.Translation.Y / 32, 0, 1)) * 48 * 0.357 / max(this.Target.Size.Y, 48)";
+            var slideIn = visual1.Compositor.CreateExpressionAnimation($"vector3(1, {expIn}, 1)");
             slideIn.SetReferenceParameter("scrollViewer", properties);
 
             visual1.StartAnimation("Scale", slideIn);

@@ -7,7 +7,8 @@
                   xmlns:graphics="using:Telegram.Native.Graphics"
                   xmlns:local="using:Telegram.Views"
                   mc:Ignorable="d"
-                  ShowHeader="False">
+                  ShowHeader="False"
+                  ExtendsUnderBanner="True">
 
     <Grid>
         <Grid.RowDefinitions>

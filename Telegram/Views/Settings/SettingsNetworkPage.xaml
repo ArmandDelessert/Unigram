@@ -8,6 +8,7 @@
                   xmlns:local="using:Telegram.Views"
                   d:DesignHeight="2000"
                   ShowHeader="False"
+                  ExtendsUnderBanner="True"
                   ShowHeaderBackground="False"
                   mc:Ignorable="d">
 

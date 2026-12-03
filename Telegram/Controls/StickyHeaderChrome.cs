@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -24,6 +25,7 @@ namespace Telegram.Controls
     //     </controls:StickyHeaderChrome>
     public partial class StickyHeaderChrome : ContentControl
     {
+        private Grid LayoutPart;
         private BackButton BackPart;
         private ContentPresenter ActionPart;
 
@@ -48,18 +50,50 @@ namespace Telegram.Controls
 
         private static void OnHeaderChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
+            var chrome = d as StickyHeaderChrome;
+
+            if (e.OldValue is StickyHeader oldHeader)
+            {
+                oldHeader.BannerHeightChanged -= chrome.OnBannerHeightChanged;
+            }
+
+            if (e.NewValue is StickyHeader newHeader)
+            {
+                newHeader.BannerHeightChanged += chrome.OnBannerHeightChanged;
+            }
+
             // The header is usually set from XAML, before the template has been applied.
-            (d as StickyHeaderChrome).UpdateHeader();
+            chrome.UpdateHeader();
+            chrome.UpdateBannerHeight();
+        }
+
+        private void OnBannerHeightChanged(object sender, EventArgs e)
+        {
+            UpdateBannerHeight();
+        }
+
+        /// <summary>
+        /// Puts the box's top where the header pins, which is under the banner when the page
+        /// reaches up behind one.
+        /// </summary>
+        private void UpdateBannerHeight()
+        {
+            if (LayoutPart != null)
+            {
+                LayoutPart.Margin = new Thickness(24, Header?.BannerHeight ?? 0, 24, 0);
+            }
         }
 
         #endregion
 
         protected override void OnApplyTemplate()
         {
+            LayoutPart = GetTemplateChild(nameof(LayoutPart)) as Grid;
             BackPart = GetTemplateChild(nameof(BackPart)) as BackButton;
             ActionPart = GetTemplateChild(nameof(ActionPart)) as ContentPresenter;
 
             UpdateHeader();
+            UpdateBannerHeight();
 
             base.OnApplyTemplate();
         }

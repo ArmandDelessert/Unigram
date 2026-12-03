@@ -1442,10 +1442,12 @@ namespace Telegram.Views
             if (_scrimBackground != null)
             {
                 _scrimBackground.ScrimSourceChanged -= Background_ScrimSourceChanged;
+                _scrimBackground.SizeChanged -= Background_SizeChanged;
             }
 
             control.IsScrimEnabled = true;
             control.ScrimSourceChanged += Background_ScrimSourceChanged;
+            control.SizeChanged += Background_SizeChanged;
             _scrimBackground = control;
 
             var source = control.ScrimSource;
@@ -1463,9 +1465,13 @@ namespace Telegram.Views
             _headerScrimLayout.InsertScalar("Width", 0);
             _headerScrimLayout.InsertScalar("Stacked", 0);
             _headerScrimLayout.InsertScalar("Edge", 0);
+            _headerScrimLayout.InsertVector2("Source", Vector2.Zero);
 
-            var edge = compositor.CreateExpressionAnimation("p.Top + (p.Stacked > 0 ? outer.Translation.Y + clipper.Offset.Y : 0) + outset");
+            // With nothing stacked the edge is the header's, which the banner slides through its own
+            // Translation; ClipperOuter's Translation carries that share already.
+            var edge = compositor.CreateExpressionAnimation("p.Top + (p.Stacked > 0 ? outer.Translation.Y + clipper.Offset.Y : b.Banner) + outset");
             edge.SetReferenceParameter("p", _headerScrimLayout);
+            edge.SetReferenceParameter("b", _clipperTranslation);
             edge.SetReferenceParameter("outer", ElementComposition.GetElementVisual(ClipperOuter));
             edge.SetReferenceParameter("clipper", ElementComposition.GetElementVisual(Clipper));
             edge.SetScalarParameter("outset", ScrimOutset);
@@ -1473,15 +1479,18 @@ namespace Telegram.Views
             _headerScrimLayout.StartAnimation("Edge", edge);
 
             // The host sits where ClipperOuter starts, under the header: the sprite reaches up from
-            // there to the top of the chat, and down to the edge.
+            // there to the top of the chat, and down to the edge. While the banner slides, the header
+            // is drawn above the chat's top, over messages that render outside the list's bounds, so
+            // the sprite reaches up with it by the banner's share, b.Banner, which is never positive.
             top.RelativeSizeAdjustment = new Vector2(1, 0);
-            top.StartAnimation("Offset", CreateScrimAnimation(_headerScrimLayout, "Vector3(0, -p.Top, 0)"));
-            top.StartAnimation("Size", CreateScrimAnimation(_headerScrimLayout, "Vector2(0, p.Edge)"));
+            top.StartAnimation("Offset", CreateScrimAnimation(_headerScrimLayout, "Vector3(0, b.Banner - p.Top, 0)"));
+            top.StartAnimation("Size", CreateScrimAnimation(_headerScrimLayout, "Vector2(0, p.Edge - b.Banner)"));
 
-            _headerScrim.StartAnimation("SourceSize", CreateScrimAnimation(_headerScrimLayout, "Vector2(p.Width, p.Edge)"));
+            _headerScrim.StartAnimation("SourceOffset", CreateScrimAnimation(_headerScrimLayout, "Vector2(p.Source.X, p.Source.Y + b.Banner)"));
+            _headerScrim.StartAnimation("SourceSize", CreateScrimAnimation(_headerScrimLayout, "Vector2(p.Width, p.Edge - b.Banner)"));
 
-            topMask.StartAnimation("StartPoint", CreateScrimAnimation(_headerScrimLayout, "Vector2(0, p.Edge)"));
-            topMask.StartAnimation("EndPoint", CreateScrimAnimation(_headerScrimLayout, "Vector2(0, p.Edge - fade)"));
+            topMask.StartAnimation("StartPoint", CreateScrimAnimation(_headerScrimLayout, "Vector2(0, p.Edge - b.Banner)"));
+            topMask.StartAnimation("EndPoint", CreateScrimAnimation(_headerScrimLayout, "Vector2(0, p.Edge - b.Banner - fade)"));
 
             // The composer header takes its full height in layout as soon as it shows, and keeps it
             // until it has finished hiding, while the composer's visible top slides between the two.
@@ -1499,10 +1508,11 @@ namespace Telegram.Views
             ElementCompositionPreview.SetElementChildVisual(FooterScrim, bottom);
         }
 
-        private static ExpressionAnimation CreateScrimAnimation(CompositionPropertySet layout, string expression)
+        private ExpressionAnimation CreateScrimAnimation(CompositionPropertySet layout, string expression)
         {
             var animation = layout.Compositor.CreateExpressionAnimation(expression);
             animation.SetReferenceParameter("p", layout);
+            animation.SetReferenceParameter("b", _clipperTranslation);
             animation.SetScalarParameter("fade", ScrimFadeHeight);
             return animation;
         }
@@ -1525,6 +1535,13 @@ namespace Telegram.Views
 
             _headerScrim?.SourceVisual = source;
             _footerScrim?.SourceVisual = source;
+        }
+
+        // The banner moves the background up by its height a layout pass after the chat has moved
+        // down, which resizes the background but not the chat.
+        private void Background_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateHeaderScrim();
         }
 
         // A live mirror of the background's ScrimSource rather than a copy of its fill, so the
@@ -1575,6 +1592,7 @@ namespace Telegram.Views
             if (_scrimBackground != null)
             {
                 _scrimBackground.ScrimSourceChanged -= Background_ScrimSourceChanged;
+                _scrimBackground.SizeChanged -= Background_SizeChanged;
                 _scrimBackground = null;
             }
 
@@ -5532,6 +5550,10 @@ namespace Telegram.Views
 
         private void ContentPanel_SizeChanged(object sender, SizeChangedEventArgs e)
         {
+            // The chat is shorter by the banner while it shows, and starts lower by as much: the
+            // scrim's host moves against the background without changing its own size.
+            UpdateHeaderScrim();
+
             ListInline?.MaxHeight = Math.Min(320, Math.Max(e.NewSize.Height - 48, 0));
 
             ListAutocomplete.MaxHeight = Math.Min(320, Math.Max(e.NewSize.Height - 48, 0));
@@ -8178,7 +8200,7 @@ namespace Telegram.Views
         // when ClipperOuter is shown, or the header's own when it is not.
         private void UpdateHeaderScrim()
         {
-            var background = FindBackgroundControl();
+            var background = _scrimBackground;
             if (_headerScrim == null || background == null)
             {
                 return;
@@ -8191,7 +8213,7 @@ namespace Telegram.Views
             _headerScrimLayout.InsertScalar("Width", HeaderScrim.ActualSize.X);
             _headerScrimLayout.InsertScalar("Stacked", ClipperOuter.Visibility == Visibility.Visible ? 1 : 0);
 
-            _headerScrim.SourceOffset = HeaderScrim.TransformToVector2(background) - new Vector2(0, top);
+            _headerScrimLayout.InsertVector2("Source", HeaderScrim.TransformToVector2(background) - new Vector2(0, top));
         }
 
         private void FooterScrim_SizeChanged(object sender, SizeChangedEventArgs e)

@@ -62,6 +62,46 @@ namespace Telegram.Views
 
         #endregion
 
+        #region Banner
+
+        /// <summary>
+        /// Whether the page is laid out from the top of the banner along the top of the detail
+        /// view rather than below it, so that its own header can reach up behind the banner.
+        /// A page with a <see cref="StickyHeader"/> needs nothing else: the header insets the
+        /// content it scrolls. Only read with <see cref="ShowHeader"/> off, since the shared
+        /// header would sit between the two.
+        /// </summary>
+        public bool ExtendsUnderBanner { get; set; }
+
+        private double _bannerHeight;
+
+        /// <summary>
+        /// How much of the top of the page the banner covers when it <see cref="ExtendsUnderBanner"/>,
+        /// and so how far it insets its content.
+        /// </summary>
+        public double BannerHeight
+        {
+            get => _bannerHeight;
+            set
+            {
+                if (_bannerHeight != value)
+                {
+                    _bannerHeight = value;
+                    Margin = new Thickness(0, -value, 0, 0);
+                    OnBannerHeightChanged();
+                    BannerHeightChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        public event EventHandler BannerHeightChanged;
+
+        protected virtual void OnBannerHeightChanged()
+        {
+        }
+
+        #endregion
+
         #region Action
 
         public UIElement Action

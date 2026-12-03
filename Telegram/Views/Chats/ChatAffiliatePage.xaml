@@ -9,6 +9,7 @@
                   xmlns:local="using:Telegram.Views"
                   mc:Ignorable="d"
                   ShowHeader="False"
+                  ExtendsUnderBanner="True"
                   NavigationMode="Root">
 
     <Grid Background="{ThemeResource SettingsPageBackground}">

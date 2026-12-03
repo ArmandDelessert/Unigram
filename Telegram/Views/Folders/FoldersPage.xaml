@@ -8,7 +8,8 @@
                   xmlns:local="using:Telegram.Views"
                   mc:Ignorable="d"
                   NavigationMode="Root"
-                  ShowHeader="False">
+                  ShowHeader="False"
+                  ExtendsUnderBanner="True">
 
     <Grid Background="{ThemeResource SettingsPageBackground}">
         <controls:TableListView x:Name="ScrollingHost"

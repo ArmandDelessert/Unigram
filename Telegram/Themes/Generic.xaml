@@ -2249,13 +2249,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:StickyHeader">
-                    <Grid>
+                    <!-- The header takes input over its own box, and the background none: under a
+                         banner it reaches above the header, over what the page shows there. -->
+                    <Grid Background="Transparent">
                         <!-- Neither part carries an Opacity: XAML pushes UIElement.Opacity onto the
                              element visual, which would overwrite the expression driving it. The
                              control hides them on their visuals instead. -->
                         <Border x:Name="BackgroundPart"
                                 Background="{TemplateBinding Background}"
                                 Height="48"
+                                IsHitTestVisible="False"
                                 VerticalAlignment="Top" />
 
                         <!-- Drawn apart from the background so that a pinned StickyHeaderTabs can
@@ -2294,8 +2297,10 @@
             <Setter.Value>
                 <ControlTemplate TargetType="local:StickyHeaderChrome">
                     <!-- The box every page used to restate: it is what puts the two parts where
-                         StickyHeader.Follow expects to find them. -->
-                    <Grid MaxWidth="1000"
+                         StickyHeader.Follow expects to find them. Moved down under the banner by
+                         the control, with the header. -->
+                    <Grid x:Name="LayoutPart"
+                          MaxWidth="1000"
                           Margin="24,0">
                         <local:BackButton x:Name="BackPart"
                                           AutomationProperties.Name="{CustomResource AccDescrGoBack}"
@@ -2468,15 +2473,16 @@
                                       Grid.RowSpan="2"
                                       Grid.Row="1" />
 
+                                <!-- Spans the banner too, so the player rests on the same surface as the title.
+                                     Sized for the scrolled header, where its bottom line must not be scaled. -->
                                 <Border x:Name="DetailHeaderBackground"
                                         Visibility="Collapsed"
-                                        Height="48"
+                                        Margin="0,0,0,16"
                                         Background="{ThemeResource PageSubHeaderBackgroundBrush2}"
                                         BorderBrush="{ThemeResource NavigationViewContentGridBorderBrush}"
                                         BorderThickness="0,0,0,1"
                                         BackgroundSizing="InnerBorderEdge"
-                                        VerticalAlignment="Top"
-                                        Grid.Row="1" />
+                                        Grid.RowSpan="2" />
 
                                 <local:PlaybackOverlay Visibility="Collapsed"
                                                        Grid.Row="1"

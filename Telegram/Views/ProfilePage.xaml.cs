@@ -73,6 +73,10 @@ namespace Telegram.Views
             ScrollingHost.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(OnPointerWheelChanged), true);
 
             _toolTipShadow = new ThemeShadowEx(ToolTip, 32);
+
+            _contentMargin = ContentRoot.Margin;
+            _chromeMargin = ChromeRoot.Margin;
+            _toolTipMargin = ToolTip.Margin;
         }
 
         public override HostedPagePositionBase GetPosition()
@@ -646,6 +650,33 @@ namespace Telegram.Views
             MediaFrame.MinHeight = ScrollingHost.ActualHeight + e.NewSize.Height - 80;
         }
 
+        // Where each rests without a banner, which pushes all of them down.
+        private readonly Thickness _contentMargin;
+        private readonly Thickness _chromeMargin;
+        private readonly Thickness _toolTipMargin;
+
+        private static Thickness Below(Thickness margin, double banner)
+        {
+            return new Thickness(margin.Left, margin.Top + banner, margin.Right, margin.Bottom);
+        }
+
+        protected override void OnBannerHeightChanged()
+        {
+            var banner = BannerHeight;
+
+            ContentRoot.Margin = Below(_contentMargin, banner);
+            ChromeRoot.Margin = Below(_chromeMargin, banner);
+            ToolTip.Margin = Below(_toolTipMargin, banner);
+
+            ProfileHeader.BannerHeight = banner;
+
+            // The page keeps its height when the banner comes or goes, so no SizeChanged follows.
+            if (BackgroundRoot.ActualSize.X > 0)
+            {
+                UpdateBackgroundClip();
+            }
+        }
+
         // Before the tab is measured: a list laid out under a header shorter than the real one
         // realizes the rows the header then covers.
         private void OnHeaderMeasured(object sender, EventArgs e)
@@ -659,10 +690,8 @@ namespace Telegram.Views
         private Thumb _scrollBarThumb;
         private Border _scrollBarPanningThumb;
 
-        private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+        private void UpdateBackgroundClip()
         {
-            MediaFrame.MinHeight = Header.ActualHeight + e.NewSize.Height - 80;
-
             var material = ElementComposition.GetElementVisual(BackgroundRoot);
             var properties = ElementCompositionPreview.GetScrollViewerManipulationPropertySet(ScrollingHost);
             var width = Math.Min(24 + 1000 + 24, BackgroundRoot.ActualSize.X) - 24 - 24;
@@ -674,10 +703,17 @@ namespace Telegram.Views
 
             var animation = material.Compositor.CreateExpressionAnimation("max(4, _.Translation.Y + HeaderHeight + 4)");
             animation.SetReferenceParameter("_", properties);
-            animation.SetScalarParameter("HeaderHeight", Math.Max(Header.ActualSize.Y, MinimumHeaderHeight));
+            animation.SetScalarParameter("HeaderHeight", Math.Max(Header.ActualSize.Y, MinimumHeaderHeight) + (float)BannerHeight);
 
             material.Clip = clip;
             clip.StartAnimation("Offset.Y", animation);
+        }
+
+        private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            MediaFrame.MinHeight = Header.ActualHeight + e.NewSize.Height - 80;
+
+            UpdateBackgroundClip();
 
             var scrollBar = ScrollingHost.GetLastChild<ScrollBar>(x => x.Orientation == Orientation.Vertical);
             if (scrollBar != null && _scrollBarThumb == null)

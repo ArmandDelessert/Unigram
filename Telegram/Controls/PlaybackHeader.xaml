@@ -309,163 +309,178 @@
 
     </controls:UserControlEx.Resources>
 
-    <Grid Background="{ThemeResource PageSubHeaderBackgroundBrush2}">
-        <Button x:Name="ViewButton"
-                Click="View_Click"
-                HorizontalContentAlignment="Stretch"
-                VerticalContentAlignment="Center"
-                Padding="54,0,96,0"
-                Background="Transparent"
-                Style="{StaticResource ListEmptyButtonStyle}"
-                AutomationProperties.Name="{CustomResource AccDescrOpenChat}">
-            <Grid Margin="0,-2,0,0">
-                <TextBlock x:Name="Label1"
-                           TextTrimming="CharacterEllipsis"
-                           TextWrapping="NoWrap"
-                           Style="{StaticResource BodyTextBlockStyle}"
-                           FontFamily="{ThemeResource EmojiThemeFontFamily}">
-                    <Run x:Name="TitleLabel1"
-                         FontWeight="SemiBold" />
-                    <Run x:Name="SubtitleLabel1" />
-                </TextBlock>
+    <Grid x:Name="Island">
+        <Rectangle x:Name="IslandShadow"
+                   Visibility="Collapsed" />
+        <Grid x:Name="Card"
+              Background="{ThemeResource PageSubHeaderBackgroundBrush2}">
+            <Button x:Name="ViewButton"
+                    Click="View_Click"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Center"
+                    Padding="54,0,96,0"
+                    Background="Transparent"
+                    Style="{StaticResource ListEmptyButtonStyle}"
+                    AutomationProperties.Name="{CustomResource AccDescrOpenChat}">
+                <Grid Margin="0,-2,0,0">
+                    <TextBlock x:Name="Label1"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap"
+                               Style="{StaticResource BodyTextBlockStyle}"
+                               FontFamily="{ThemeResource EmojiThemeFontFamily}">
+                        <Run x:Name="TitleLabel1"
+                             FontWeight="SemiBold" />
+                        <Run x:Name="SubtitleLabel1" />
+                    </TextBlock>
 
-                <TextBlock x:Name="Label2"
-                           TextTrimming="CharacterEllipsis"
-                           TextWrapping="NoWrap"
-                           Style="{StaticResource BodyTextBlockStyle}"
-                           FontFamily="{ThemeResource EmojiThemeFontFamily}">
-                    <Run x:Name="TitleLabel2"
-                         FontWeight="SemiBold" />
-                    <Run x:Name="SubtitleLabel2" />
-                </TextBlock>
+                    <TextBlock x:Name="Label2"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap"
+                               Style="{StaticResource BodyTextBlockStyle}"
+                               FontFamily="{ThemeResource EmojiThemeFontFamily}">
+                        <Run x:Name="TitleLabel2"
+                             FontWeight="SemiBold" />
+                        <Run x:Name="SubtitleLabel2" />
+                    </TextBlock>
+                </Grid>
+            </Button>
+
+            <Grid x:Name="LeftButtons"
+                  SizeChanged="Buttons_SizeChanged"
+                  HorizontalAlignment="Left"
+                  Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <controls:PlaybackNextButton x:Name="PreviousButton"
+                                             Click="Previous_Click"
+                                             IsPrevious="True"
+                                             Glyph="&#xE892;"
+                                             Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                                             Width="40"
+                                             Height="40"
+                                             Margin="0,0,-4,0"
+                                             AutomationProperties.Name="{CustomResource AccDescrPrevious}"
+                                             ToolTipService.ToolTip="{CustomResource AccDescrPrevious}" />
+                <controls:PlaybackPlayButton x:Name="PlaybackButton"
+                                             Click="Toggle_Click"
+                                             Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                                             Width="48"
+                                             Height="40"
+                                             Grid.Column="1" />
+                <controls:PlaybackNextButton x:Name="NextButton"
+                                             Click="Next_Click"
+                                             IsPrevious="False"
+                                             Glyph="&#xE893;"
+                                             Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                                             Width="40"
+                                             Height="40"
+                                             Margin="-4,0,0,0"
+                                             Grid.Column="2"
+                                             AutomationProperties.Name="{CustomResource Next}"
+                                             ToolTipService.ToolTip="{CustomResource Next}" />
             </Grid>
-        </Button>
 
-        <Grid x:Name="LeftButtons"
-              SizeChanged="Buttons_SizeChanged"
-              HorizontalAlignment="Left"
-              Background="Transparent">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+            <Grid x:Name="RightButtons"
+                  SizeChanged="Buttons_SizeChanged"
+                  HorizontalAlignment="Right"
+                  Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <controls:GlyphButton x:Name="VolumeButton"
+                                      Click="VolumeButton_Click"
+                                      Glyph="&#xE74F;"
+                                      Width="40"
+                                      Height="40"
+                                      Margin="0,0,-4,0"
+                                      Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
+                                      AutomationProperties.Name="{CustomResource VoipGroupVolume}"
+                                      ToolTipService.ToolTip="{CustomResource VoipGroupVolume}" />
 
-            <controls:PlaybackNextButton x:Name="PreviousButton"
-                                         Click="Previous_Click"
-                                         IsPrevious="True"
-                                         Glyph="&#xE892;"
-                                         Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                <TextBlock x:Name="SpeedText"
+                           Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
+                           TextAlignment="Center"
+                           Typography.NumeralAlignment="Tabular"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontSize="10"
+                           Margin="0,5,-4,6"
+                           Grid.Column="1" />
+
+                <controls:SettingsButton x:Name="SpeedButton"
+                                         Click="Speed_Click"
+                                         Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
+                                         Glyph="&#xEA13;"
                                          Width="40"
                                          Height="40"
+                                         MinHeight="40"
+                                         Padding="8"
                                          Margin="0,0,-4,0"
-                                         AutomationProperties.Name="{CustomResource AccDescrPrevious}"
-                                         ToolTipService.ToolTip="{CustomResource AccDescrPrevious}" />
-            <controls:PlaybackPlayButton x:Name="PlaybackButton"
-                                         Click="Toggle_Click"
-                                         Foreground="{ThemeResource AccentFillColorDefaultBrush}"
-                                         Width="48"
-                                         Height="40"
-                                         Grid.Column="1" />
-            <controls:PlaybackNextButton x:Name="NextButton"
-                                         Click="Next_Click"
-                                         IsPrevious="False"
-                                         Glyph="&#xE893;"
-                                         Foreground="{ThemeResource AccentFillColorDefaultBrush}"
-                                         Width="40"
-                                         Height="40"
-                                         Margin="-4,0,0,0"
-                                         Grid.Column="2"
-                                         AutomationProperties.Name="{CustomResource Next}"
-                                         ToolTipService.ToolTip="{CustomResource Next}" />
+                                         Grid.Column="1"
+                                         AutomationProperties.Name="{CustomResource Speed}"
+                                         ToolTipService.ToolTip="{CustomResource Speed}"
+                                         Style="{StaticResource DefaultGlyphButtonStyle}"
+                                         Visibility="Collapsed" />
+
+                <controls:GlyphToggleButton x:Name="RepeatButton"
+                                            Click="Repeat_Click"
+                                            UncheckedForeground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
+                                            CheckedForeground="{ThemeResource SystemControlForegroundAccentBrush}"
+                                            Glyph="&#xEA14;"
+                                            CheckedGlyph="&#xEA14;"
+                                            IndeterminateGlyph="&#xEA15;"
+                                            Width="40"
+                                            Height="40"
+                                            Grid.Column="2"
+                                            IsOneWay="False"
+                                            IsThreeState="True"
+                                            Margin="0,0,-4,0"
+                                            Style="{StaticResource ThreeStateToggleStyle}" />
+                <controls:GlyphToggleButton x:Name="OrderButton"
+                                            Click="Order_Click"
+                                            UncheckedForeground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
+                                            CheckedForeground="{ThemeResource SystemControlForegroundAccentBrush}"
+                                            Glyph="&#xE8CB;"
+                                            CheckedGlyph="&#xE8CB;"
+                                            IndeterminateGlyph="&#xE8B1;"
+                                            Width="40"
+                                            Height="40"
+                                            Grid.Column="3"
+                                            IsOneWay="False"
+                                            IsThreeState="True"
+                                            Margin="0,0,-4,0"
+                                            Style="{StaticResource ThreeStateToggleStyle}" />
+
+                <controls:GlyphButton x:Name="ClearButton"
+                                      Click="Clear_Click"
+                                      Glyph="&#xE711;"
+                                      Width="48"
+                                      Height="40"
+                                      Grid.Column="4"
+                                      AutomationProperties.Name="{CustomResource AccDescrClosePlayer}"
+                                      ToolTipService.ToolTip="{CustomResource AccDescrClosePlayer}" />
+            </Grid>
+
+            <!-- Rounded with the card, so the slider is cut by its corners. -->
+            <Border x:Name="SliderClip">
+                <controls:PlaybackSlider x:Name="Slider"
+                                         Height="6"
+                                         VerticalAlignment="Bottom" />
+            </Border>
         </Grid>
 
-        <Grid x:Name="RightButtons"
-              SizeChanged="Buttons_SizeChanged"
-              HorizontalAlignment="Right"
-              Background="Transparent">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <controls:GlyphButton x:Name="VolumeButton"
-                                  Click="VolumeButton_Click"
-                                  Glyph="&#xE74F;"
-                                  Width="40"
-                                  Height="40"
-                                  Margin="0,0,-4,0"
-                                  Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
-                                  AutomationProperties.Name="{CustomResource VoipGroupVolume}"
-                                  ToolTipService.ToolTip="{CustomResource VoipGroupVolume}" />
-
-            <TextBlock x:Name="SpeedText"
-                       Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
-                       TextAlignment="Center"
-                       Typography.NumeralAlignment="Tabular"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       FontSize="10"
-                       Margin="0,5,-4,6"
-                       Grid.Column="1" />
-
-            <controls:SettingsButton x:Name="SpeedButton"
-                                     Click="Speed_Click"
-                                     Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
-                                     Glyph="&#xEA13;"
-                                     Width="40"
-                                     Height="40"
-                                     MinHeight="40"
-                                     Padding="8"
-                                     Margin="0,0,-4,0"
-                                     Grid.Column="1"
-                                     AutomationProperties.Name="{CustomResource Speed}"
-                                     ToolTipService.ToolTip="{CustomResource Speed}"
-                                     Style="{StaticResource DefaultGlyphButtonStyle}"
-                                     Visibility="Collapsed" />
-
-            <controls:GlyphToggleButton x:Name="RepeatButton"
-                                        Click="Repeat_Click"
-                                        UncheckedForeground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
-                                        CheckedForeground="{ThemeResource SystemControlForegroundAccentBrush}"
-                                        Glyph="&#xEA14;"
-                                        CheckedGlyph="&#xEA14;"
-                                        IndeterminateGlyph="&#xEA15;"
-                                        Width="40"
-                                        Height="40"
-                                        Grid.Column="2"
-                                        IsOneWay="False"
-                                        IsThreeState="True"
-                                        Margin="0,0,-4,0"
-                                        Style="{StaticResource ThreeStateToggleStyle}" />
-            <controls:GlyphToggleButton x:Name="OrderButton"
-                                        Click="Order_Click"
-                                        UncheckedForeground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
-                                        CheckedForeground="{ThemeResource SystemControlForegroundAccentBrush}"
-                                        Glyph="&#xE8CB;"
-                                        CheckedGlyph="&#xE8CB;"
-                                        IndeterminateGlyph="&#xE8B1;"
-                                        Width="40"
-                                        Height="40"
-                                        Grid.Column="3"
-                                        IsOneWay="False"
-                                        IsThreeState="True"
-                                        Margin="0,0,-4,0"
-                                        Style="{StaticResource ThreeStateToggleStyle}" />
-
-            <controls:GlyphButton Click="Clear_Click"
-                                  Glyph="&#xE711;"
-                                  Width="48"
-                                  Height="40"
-                                  Grid.Column="4"
-                                  AutomationProperties.Name="{CustomResource AccDescrClosePlayer}"
-                                  ToolTipService.ToolTip="{CustomResource AccDescrClosePlayer}" />
-        </Grid>
-
-        <controls:PlaybackSlider x:Name="Slider"
-                                 Height="6"
-                                 VerticalAlignment="Bottom" />
+        <Border x:Name="CardStroke"
+                Visibility="Collapsed"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                IsHitTestVisible="False" />
     </Grid>
 </controls:UserControlEx>

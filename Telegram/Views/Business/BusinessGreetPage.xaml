@@ -10,7 +10,8 @@
                   xmlns:local="using:Telegram.Views"
                   xmlns:business="using:Telegram.Controls.Cells.Business"
                   mc:Ignorable="d"
-                  ShowHeader="False">
+                  ShowHeader="False"
+                  ExtendsUnderBanner="True">
 
     <Grid Background="{ThemeResource SettingsPageBackground}">
         <ScrollViewer x:Name="ScrollingHost"

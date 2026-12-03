@@ -107,6 +107,78 @@ namespace Telegram.Controls
 
         public double OccludedHeight => ViewModel.IsSavedMessages ? 0 : HeaderRoot.ActualHeight - 48;
 
+        private double _bannerHeight;
+        private double _clipperTop;
+
+        /// <summary>
+        /// How far above its top the header's surfaces reach, behind the banner over the page.
+        /// </summary>
+        public double BannerHeight
+        {
+            get => _bannerHeight;
+            set
+            {
+                if (_bannerHeight != value)
+                {
+                    _bannerHeight = value;
+                    UpdateBannerHeight();
+                }
+            }
+        }
+
+        private void UpdateBannerHeight()
+        {
+            var banner = _bannerHeight;
+
+            // Each reaches up by the banner from where it rests: the background over the header's
+            // padding, and the glow from the pattern's box, which it masks.
+            var padding = HeaderRoot.Padding;
+            HeaderBackground.Margin = new Thickness(-padding.Left, -padding.Top - banner, -padding.Right, -padding.Bottom);
+
+            UpdateClipperBackground();
+
+            var pattern = Pattern.Margin;
+            HeaderGlow.Height = GlowHeight + banner;
+            HeaderGlow.Margin = new Thickness(pattern.Left, pattern.Top - banner, pattern.Right, pattern.Bottom);
+            UpdateGlowGeometry();
+
+            var glowVisual = ElementCompositionPreview.GetElementChildVisual(HeaderGlow);
+            if (glowVisual != null)
+            {
+                glowVisual.Offset = new Vector3(0, (float)banner, 0);
+            }
+        }
+
+        private void UpdateClipperBackground()
+        {
+            var margin = ClipperBackground.Margin;
+            ClipperBackground.Margin = new Thickness(margin.Left, _clipperTop - _bannerHeight, margin.Right, margin.Bottom);
+        }
+
+        // The pattern's height, and the glow's at rest.
+        private const double GlowHeight = 320;
+
+        // Relative to the glow at rest, where its gradient sits over the photo.
+        private const double GlowCenterY = 0.3;
+        private const double GlowOriginY = 0.5;
+        private const double GlowRadiusY = 0.6;
+
+        // The glow grows upwards, so its gradient is moved to stay where it rests.
+        private void UpdateGlowGeometry()
+        {
+            if (_glowBrush == null)
+            {
+                return;
+            }
+
+            var banner = _bannerHeight;
+            var height = GlowHeight + banner;
+
+            _glowBrush.Center = new Point(0.5f, (float)((GlowHeight * GlowCenterY + banner) / height));
+            _glowBrush.GradientOrigin = new Point(0.5f, (float)((GlowHeight * GlowOriginY + banner) / height));
+            _glowBrush.RadiusY = GlowHeight * GlowRadiusY / height;
+        }
+
         public float HeaderHeight => HeaderRoot.ActualSize.Y;
 
         public ElementTheme HeaderTheme => HeaderRoot.RequestedTheme;
@@ -350,7 +422,8 @@ namespace Telegram.Controls
             // TODO: too tall
             if (ViewModel.IsSavedMessages)
             {
-                ClipperBackground.Margin = new Thickness(0, -48, 0, -8);
+                _clipperTop = -48;
+                UpdateClipperBackground();
 
                 var clipperTranslation = root.Compositor.CreateExpressionAnimation($"-scrollViewer.Translation.Y + 32");
                 clipperTranslation.SetReferenceParameter("scrollViewer", properties);
@@ -470,18 +543,15 @@ namespace Telegram.Controls
 
         private void UpdateProfileBackgroundCustomEmoji(ProfileColors colors, bool pattern)
         {
-            if (!_glowBackground)
+            if (_glowBrush == null)
             {
-                _glowBackground = true;
+                _glowBrush = new RadialGradientBrush();
+                _glowBrush.RadiusX = 0.4;
+                _glowBrush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(50, 255, 255, 255) });
+                _glowBrush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0, 255, 255, 255), Offset = 1 });
+                UpdateGlowGeometry();
 
-                var radial2 = new RadialGradientBrush();
-                radial2.Center = new Point(0.5f, 0.3f);
-                radial2.RadiusX = 0.4;
-                radial2.RadiusY = 0.6;
-                radial2.GradientStops.Add(new GradientStop { Color = Color.FromArgb(50, 255, 255, 255) });
-                radial2.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0, 255, 255, 255), Offset = 1 });
-
-                HeaderGlow.Background = radial2;
+                HeaderGlow.Background = _glowBrush;
             }
 
             // The glow is masked by the pattern, so with no pattern there is nothing to draw, and a
@@ -563,14 +633,14 @@ namespace Telegram.Controls
 
             var visual = compositor.CreateSpriteVisual();
             visual.Size = new Vector2(1000, 320);
-            visual.Offset = new Vector3(0, 0, 0);
+            visual.Offset = new Vector3(0, (float)_bannerHeight, 0);
             visual.Brush = maskBrush;
 
             ElementCompositionPreview.SetElementChildVisual(HeaderGlow, visual);
             _glowVisual = true;
         }
 
-        private bool _glowBackground;
+        private RadialGradientBrush _glowBrush;
         private bool _glowVisual;
 
         private ElementTheme _actualTheme = ElementTheme.Default;
