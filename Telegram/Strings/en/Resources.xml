@@ -3204,6 +3204,8 @@
     <string name="YourPasswordRemember">Your account is protected by 2-Step Verification.\nDo you still remember your password?</string>
     <string name="YourPasswordRememberYes">Yes, definitely</string>
     <string name="YourPasswordRememberNo">Not sure</string>
+    <string name="YourPasswordReset">Your password was successfully deactivated</string>
+    <string name="YourPasswordChangedSuccessText">Your password for Two-Step Verification has been changed.</string>
 
 
     <string name="EnterPassword">Enter password</string>

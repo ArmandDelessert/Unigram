@@ -89,25 +89,39 @@ namespace Telegram.ViewModels.Authorization
 
             IsLoading = false;
 
-            var password = new SettingsPasswordCreatePopup();
+            var password = new SettingsPasswordCreatePopup(true);
             if (ModalPopupResult.Primary != await ShowPopupAsync(password))
             {
                 return;
             }
 
-            var hint = new SettingsPasswordHintPopup(null, null, password.Password);
-            if (ModalPopupResult.Primary != await ShowPopupAsync(hint))
+            var newPassword = password.Password ?? string.Empty;
+            var newHint = string.Empty;
+
+            // Skipping the new password removes two-step verification, and a hint means nothing then.
+            if (newPassword.Length > 0)
             {
-                return;
+                var hint = new SettingsPasswordHintPopup(null, null, newPassword);
+                if (ModalPopupResult.Primary != await ShowPopupAsync(hint))
+                {
+                    return;
+                }
+
+                newHint = hint.Hint ?? string.Empty;
             }
 
             IsLoading = true;
 
-            response = await ClientService.SendAsync(new RecoverAuthenticationPassword(code, password.Password, hint.Hint ?? string.Empty));
+            response = await ClientService.SendAsync(new RecoverAuthenticationPassword(code, newPassword, newHint));
             if (response is Error recoverError)
             {
                 IsLoading = false;
                 await HandleErrorAsync(recoverError);
+            }
+            else
+            {
+                // Skip never asks for confirmation, so this is where the user learns the password is gone.
+                await ShowPopupAsync(newPassword.Length > 0 ? Strings.YourPasswordChangedSuccessText : Strings.YourPasswordReset, Strings.TwoStepVerification, Strings.Continue);
             }
         }
 

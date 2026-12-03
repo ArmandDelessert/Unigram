@@ -18,8 +18,22 @@ namespace Telegram.Views.Settings.Password
     public sealed partial class SettingsPasswordCreatePopup : ModalPopup
     {
         public SettingsPasswordCreatePopup()
+            : this(false)
+        {
+        }
+
+        /// <summary>
+        /// With <paramref name="skippable"/>, a Skip button closes the popup with
+        /// <see cref="ModalPopupResult.Primary"/> and a null <see cref="Password"/>.
+        /// </summary>
+        public SettingsPasswordCreatePopup(bool skippable)
         {
             InitializeComponent();
+
+            if (skippable)
+            {
+                FindName(nameof(Skip));
+            }
 
             PrimaryButtonText = Strings.Continue;
             SecondaryButtonText = Strings.Cancel;
@@ -34,10 +48,18 @@ namespace Telegram.Views.Settings.Password
             };
         }
 
+        private bool _skipping;
+
         public string Password { get; private set; }
 
         private void OnPrimaryButtonClick(ModalPopup sender, ModalPopupButtonClickEventArgs args)
         {
+            if (_skipping)
+            {
+                Password = null;
+                return;
+            }
+
             var password1 = Field1.Password;
             var password2 = Field2.Password;
 
@@ -80,6 +102,13 @@ namespace Telegram.Views.Settings.Password
 
                 e.Handled = true;
             }
+        }
+
+        private void Skip_Click(object sender, RoutedEventArgs e)
+        {
+            // Hide(Primary) runs OnPrimaryButtonClick, which would refuse the empty fields.
+            _skipping = true;
+            Hide(ModalPopupResult.Primary);
         }
 
         private void Reveal_Click(object sender, RoutedEventArgs e)
