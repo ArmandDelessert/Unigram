@@ -47,6 +47,11 @@ namespace Telegram.Navigation.Services
         bool CanGoBack { get; }
         bool CanGoForward { get; }
 
+        /// <summary>
+        /// The back stack was edited directly, outside a navigation, which raises Navigated instead.
+        /// </summary>
+        event EventHandler BackStackChanged;
+
         void Suspend();
         void Resume();
 
@@ -323,7 +328,7 @@ namespace Telegram.Navigation.Services
         {
             while (_backStack.Count > index + 1)
             {
-                RemoveFromBackStack(index + 1);
+                _backStack.RemoveAt(index + 1);
             }
 
             if (CanGoBack && back)
@@ -359,11 +364,13 @@ namespace Telegram.Navigation.Services
         public void InsertToBackStack(int index, Type type, object parameter = null)
         {
             _backStack.Insert(index, new NavigationStackItem(type, parameter));
+            BackStackChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public void AddToBackStack(Type type, object parameter = null)
         {
             _backStack.Add(new NavigationStackItem(type, parameter));
+            BackStackChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public void RemoveFromBackStack(int index)
@@ -371,12 +378,17 @@ namespace Telegram.Navigation.Services
             if (_backStack.Count > index)
             {
                 _backStack.RemoveAt(index);
+                BackStackChanged?.Invoke(this, EventArgs.Empty);
             }
         }
 
         public void ClearBackStack()
         {
-            _backStack.Clear();
+            if (_backStack.Count > 0)
+            {
+                _backStack.Clear();
+                BackStackChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         public void ClearForwardStack()

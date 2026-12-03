@@ -33,20 +33,46 @@ namespace Telegram.Views.Authorization
 
         private bool _waiting = true;
 
+        private INavigationService _navigationService;
+
         protected override void OnNavigatedTo(NavigatedEventArgs e)
         {
             ViewModel.Window.SetTitleBar(TitleBar);
             ViewModel.PropertyChanged += OnPropertyChanged;
 
-            Back.Visibility = Frame?.NavigationService?.CanGoBack is true
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            // The callers add the entry to go back to only after the navigation has returned.
+            _navigationService = Frame?.NavigationService;
+
+            if (_navigationService != null)
+            {
+                _navigationService.BackStackChanged += OnBackStackChanged;
+            }
+
+            UpdateBack();
         }
 
         protected override void OnNavigatedFrom(NavigatedEventArgs e)
         {
             ViewModel.Window.SetTitleBar(null);
             ViewModel.PropertyChanged -= OnPropertyChanged;
+
+            if (_navigationService != null)
+            {
+                _navigationService.BackStackChanged -= OnBackStackChanged;
+                _navigationService = null;
+            }
+        }
+
+        private void OnBackStackChanged(object sender, EventArgs e)
+        {
+            UpdateBack();
+        }
+
+        private void UpdateBack()
+        {
+            Back.Visibility = _navigationService?.CanGoBack is true
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
 
         protected override void OnLayoutMetricsChanged(SystemOverlayMetrics metrics)
