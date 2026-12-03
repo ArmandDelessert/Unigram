@@ -12,6 +12,7 @@ using Telegram.Common;
 using Telegram.Composition;
 using Telegram.Converters;
 using Telegram.Native.Calls;
+using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services.Calls;
 using Telegram.Td.Api;
@@ -36,6 +37,11 @@ namespace Telegram.Controls.Calls
         private CompositionLensVisual _lens;
         private CallIndicatorStyle _style;
 
+        // A hidden window does not commit composition, and every tick the lens hands it piles up
+        // until the next commit, which then takes long enough to hang the UI thread.
+        private WindowContext _window;
+        private bool _windowVisible = true;
+
         private DispatcherTimer _clock;
 
         private string _callState;
@@ -56,7 +62,16 @@ namespace Telegram.Controls.Calls
             _neutralToken = NeutralInk.RegisterPropertyChangedCallback(Border.BackgroundProperty, OnNeutralInkChanged);
             WatchNeutralBrush();
 
-            _lens?.Start();
+            if (_window == null && WindowContext.TryGetForXamlRoot(XamlRoot, out _window))
+            {
+                _window.VisibilityChanged += OnWindowVisibilityChanged;
+                _windowVisible = _window.IsVisible;
+            }
+
+            if (_windowVisible)
+            {
+                _lens?.Start();
+            }
 
             // Update can run before the first layout, when going to a state may not take.
             _callState = null;
@@ -69,8 +84,29 @@ namespace Telegram.Controls.Calls
             _neutralBrush?.UnregisterColorChangedCallback(ref _neutralBrushToken);
             _neutralBrush = null;
 
+            if (_window != null)
+            {
+                _window.VisibilityChanged -= OnWindowVisibilityChanged;
+                _window = null;
+                _windowVisible = true;
+            }
+
             _lens?.Stop();
             StopClock();
+        }
+
+        private void OnWindowVisibilityChanged(object sender, WindowVisibilityEventArgs e)
+        {
+            _windowVisible = e.IsVisible;
+
+            if (_windowVisible && IsConnected)
+            {
+                _lens?.Start();
+            }
+            else
+            {
+                _lens?.Stop();
+            }
         }
 
         public void Update(INavigationService navigationService, VoipCallBase value, CallIndicatorStyle style)
@@ -110,7 +146,7 @@ namespace Telegram.Controls.Calls
                 _style = style;
                 animated = false;
 
-                if (IsConnected)
+                if (IsConnected && _windowVisible)
                 {
                     _lens.Start();
                 }
