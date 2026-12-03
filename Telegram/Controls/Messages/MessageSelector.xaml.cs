@@ -371,10 +371,15 @@ namespace Telegram.Controls.Messages
             {
                 base.OnToggle();
 
-                CreateIcon();
-                UpdateIcon(IsChecked is true, true);
+                // _selected is what the early-outs compare against, so it has to describe what is
+                // drawn. The view model may decline the change (service messages) or not reach this
+                // container on the way back, and UpdateSelection then puts the check right.
+                _selected = IsChecked is true;
 
-                if (IsChecked is true)
+                CreateIcon();
+                UpdateIcon(_selected, true);
+
+                if (_selected)
                 {
                     message.Delegate.Select(message);
                 }
@@ -382,6 +387,8 @@ namespace Telegram.Controls.Messages
                 {
                     message.Delegate.Unselect(message, true);
                 }
+
+                UpdateSelection();
             }
         }
 
@@ -565,18 +572,24 @@ namespace Telegram.Controls.Messages
         }
 
         private bool _selectionEnabled;
+        private bool _shifted;
 
         public void UpdateSelectionEnabled(bool value, bool animate)
         {
             if (_message is MessageViewModel message && _templateApplied)
             {
-                var selected = value && message.Delegate.SelectedItems.ContainsKey(message.Key);
-                if (selected == _selected && value == _selectionEnabled)
+                var selected = value && IsSelected(message);
+                var outgoing = (message.IsOutgoing && !message.IsChannelPost) || (message.IsSaved && message.ForwardInfo?.Source is { IsOutgoing: true });
+                var shifted = !outgoing && !IsAlbumChild;
+
+                // A reused container keeps the last message's shift, which only shows while selecting.
+                if (selected == _selected && value == _selectionEnabled && (!value || shifted == _shifted))
                 {
                     return;
                 }
 
                 _selectionEnabled = value;
+                _shifted = shifted;
 
                 _interactionSource?.PositionXSourceMode = value
                     ? InteractionSourceMode.Disabled
@@ -589,7 +602,6 @@ namespace Telegram.Controls.Messages
                 CreateIcon();
 
                 var presenter = ElementComposition.GetElementVisual(Presenter);
-                var outgoing = (message.IsOutgoing && !message.IsChannelPost) || (message.IsSaved && message.ForwardInfo?.Source is { IsOutgoing: true });
 
                 if (animate)
                 {
@@ -605,7 +617,7 @@ namespace Telegram.Controls.Messages
                         UpdateIconOffset(value, outgoing, true);
                     }
 
-                    if (!outgoing && !IsAlbumChild)
+                    if (shifted)
                     {
                         var offset = BootStrapper.Current.Compositor.CreateScalarKeyFrameAnimation();
                         offset.InsertKeyFrame(0, value ? 0 : 36);
@@ -629,7 +641,7 @@ namespace Telegram.Controls.Messages
                         UpdateIconOffset(value, outgoing, false);
                     }
 
-                    if (!outgoing && !IsAlbumChild)
+                    if (shifted)
                     {
                         presenter.Offset = new Vector3(value ? 36 : 0, 0, 0);
                     }
@@ -651,23 +663,7 @@ namespace Telegram.Controls.Messages
             var message = _message;
             if (message != null && _templateApplied)
             {
-                bool selected;
-                if (_selectionEnabled)
-                {
-                    if (message.Content is MessageAlbum album)
-                    {
-                        selected = album.Messages.All(x => message.Delegate.SelectedItems.ContainsKey(x.Key));
-                    }
-                    else
-                    {
-                        selected = message.Delegate.SelectedItems.ContainsKey(message.Key);
-                    }
-                }
-                else
-                {
-                    selected = false;
-                }
-
+                var selected = _selectionEnabled && IsSelected(message);
                 if (selected != _selected)
                 {
                     IsChecked = _selected = selected;
@@ -680,6 +676,33 @@ namespace Telegram.Controls.Messages
                     peer?.RaiseAutomationEvent(AutomationEvents.SelectionItemPatternOnElementSelected);
                 }
             }
+        }
+
+        // An album is selected when every item in it is: its own key aliases one item's, so testing
+        // it alone reads that one item's state as the album's.
+        private static bool IsSelected(MessageViewModel message)
+        {
+            var selectedItems = message.Delegate.SelectedItems;
+
+            if (message.Content is MessageAlbum album)
+            {
+                if (album.Messages.Count == 0)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < album.Messages.Count; i++)
+                {
+                    if (!selectedItems.ContainsKey(album.Messages[i].Key))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            return selectedItems.ContainsKey(message.Key);
         }
 
         public void UpdateSelection(long messageId)
@@ -1013,21 +1036,11 @@ namespace Telegram.Controls.Messages
                     _tracker.MaxPosition = new Vector3(reply ? 72 : 0);
                 }
 
+                // The swipe moves the presenter by Translation, which the tracker drives. Its Offset
+                // belongs to the selection shift and is left alone.
                 if (_tracker.Position.X != 0)
                 {
                     _tracker.TryUpdatePosition(new Vector3());
-                }
-
-                try
-                {
-                    if (_visual != null && _visual.Offset.X != 0)
-                    {
-                        _visual.Offset = new Vector3();
-                    }
-                }
-                catch
-                {
-                    // ???
                 }
             }
 
