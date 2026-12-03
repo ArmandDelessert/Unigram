@@ -1,0 +1,21 @@
+namespace Telegram.Native.Controls
+{
+    // Calls the handler from the render walk, where XAML draws a native element's content, so what
+    // it draws goes out with that frame. The handler must not change or dirty the tree, which the
+    // walk forbids. An element the walk culls (collapsed, transparent, clipped out) keeps the
+    // request until it is drawn. Needs Unigram's Microsoft.ui.xaml.dll: on UWP,
+    // or with a stock one, both methods return false and the caller draws right away instead.
+    [default_interface]
+    static runtimeclass RenderCallback
+    {
+        // A null handler clears it, with any pending request.
+#ifdef WINUI3
+        static Boolean SetHandler(UIXaml.UIElement element, Microsoft.UI.Dispatching.DispatcherQueueHandler handler);
+#else
+        static Boolean SetHandler(UIXaml.UIElement element, Windows.System.DispatcherQueueHandler handler);
+#endif
+
+        // UI thread only, after SetHandler. Calling it from the handler asks for the next frame.
+        static Boolean Invalidate(UIXaml.UIElement element);
+    }
+}

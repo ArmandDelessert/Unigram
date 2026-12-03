@@ -395,6 +395,10 @@
       <DependentUpon>Controls\ControlEx.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClInclude>
+    <ClInclude Include="Controls\RenderCallback.h">
+      <DependentUpon>Controls\RenderCallback.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClInclude>
     <ClInclude Include="AppModelPaths.h" />
     <ClInclude Include="UIFlavor.h" />
     <ClInclude Include="DebugUtils.h" />
@@ -1368,6 +1372,10 @@
       <DependentUpon>Controls\ControlEx.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
+    <ClCompile Include="Controls\RenderCallback.cpp">
+      <DependentUpon>Controls\RenderCallback.idl</DependentUpon>
+      <SubType>Code</SubType>
+    </ClCompile>
     <ClCompile Include="FatalError.cpp">
       <DependentUpon>FatalError.idl</DependentUpon>
       <SubType>Code</SubType>
@@ -1679,6 +1687,9 @@
     <Midl Include="Composition\DirectRectangleClip2.idl" />
     <Midl Include="Composition\WindowVisual.idl" />
     <Midl Include="Controls\ControlEx.idl">
+      <SubType>Designer</SubType>
+    </Midl>
+    <Midl Include="Controls\RenderCallback.idl">
       <SubType>Designer</SubType>
     </Midl>
     <Midl Include="FatalError.idl">
