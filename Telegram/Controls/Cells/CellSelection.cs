@@ -28,6 +28,7 @@ namespace Telegram.Controls.Cells
         private FrameworkElement _target;
         private float _size;
         private float _cornerRadius;
+        private float _checkInset;
 
         private bool _selected;
         private bool _connected;
@@ -39,22 +40,26 @@ namespace Telegram.Controls.Cells
 
         private Visual _content;
         private ShapeVisual _outline;
+        private CompositionRoundedRectangleGeometry _outlineGeometry;
         private ShapeVisual _check;
         private CompositionPathGeometry _checkMark;
 
         /// <summary>
         /// The target is a square element placed at the top left of the root's padding, and the
-        /// selection visuals are hung off the root, so the cell adds no element for them.
+        /// selection visuals are hung off the root, so the cell adds no element for them. The check's
+        /// top left sits <paramref name="checkInset"/> in from the target's bottom right.
         /// </summary>
-        public void SetTarget(Grid root, FrameworkElement target, float size, float cornerRadius)
+        public void SetTarget(Grid root, FrameworkElement target, float size, float cornerRadius, float checkInset = 19)
         {
             _root = root;
             _target = target;
             _size = size;
             _cornerRadius = cornerRadius;
+            _checkInset = checkInset;
 
             _content = null;
             _outline = null;
+            _outlineGeometry = null;
             _check = null;
             _checkMark = null;
 
@@ -62,6 +67,16 @@ namespace Telegram.Controls.Cells
             {
                 _selected = false;
                 UpdateState(true, false);
+            }
+        }
+
+        public void SetCornerRadius(float value)
+        {
+            _cornerRadius = value;
+
+            if (_outlineGeometry != null)
+            {
+                _outlineGeometry.CornerRadius = new Vector2(value - 1);
             }
         }
 
@@ -155,7 +170,7 @@ namespace Telegram.Controls.Cells
             check.Shapes.Add(fillShape);
             check.Shapes.Add(checkMarkShape);
             check.Size = new Vector2(20);
-            check.Offset = new Vector3(size - 19, size - 19, 0);
+            check.Offset = new Vector3(size - _checkInset, size - _checkInset, 0);
             check.CenterPoint = new Vector3(8);
             check.Scale = new Vector3(0);
 
@@ -172,6 +187,7 @@ namespace Telegram.Controls.Cells
             _content.CenterPoint = new Vector3(size / 2, size / 2, 0);
 
             _outline = outlineVisual;
+            _outlineGeometry = outline;
             _check = check;
             _checkMark = checkMark;
         }

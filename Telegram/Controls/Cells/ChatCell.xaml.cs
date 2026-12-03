@@ -56,7 +56,7 @@ namespace Telegram.Controls.Cells
 
     public sealed partial class ChatCell : ControlEx2, IMultipleElement
     {
-        private bool _selected;
+        private readonly CellSelection _selection = new();
 
         private Chat _chat;
         private ChatList _chatList;
@@ -100,7 +100,7 @@ namespace Telegram.Controls.Cells
         protected override void OnLoaded()
         {
             _strokeBrush?.Register();
-            _selectionStrokeBrush?.Register();
+            _selection.Register();
 
             StartHeart();
         }
@@ -108,7 +108,7 @@ namespace Telegram.Controls.Cells
         protected override void OnUnloaded()
         {
             _strokeBrush?.Unregister();
-            _selectionStrokeBrush?.Unregister();
+            _selection.Unregister();
 
             StopHeart();
         }
@@ -168,7 +168,6 @@ namespace Telegram.Controls.Cells
         private FormattedTextBlock BriefText;
         private Span BriefLabel;
         private ImageBrush Minithumbnail;
-        private Rectangle SelectionOutline;
         private ActiveStoriesSegments Segments;
         private ProfilePicture Photo;
         private Border OnlineBadge;
@@ -210,7 +209,6 @@ namespace Telegram.Controls.Cells
             BriefText = GetTemplateChild(nameof(BriefText)) as FormattedTextBlock;
             BriefLabel = GetTemplateChild(nameof(BriefLabel)) as Span;
             Minithumbnail = GetTemplateChild(nameof(Minithumbnail)) as ImageBrush;
-            SelectionOutline = GetTemplateChild(nameof(SelectionOutline)) as Rectangle;
             Segments = GetTemplateChild(nameof(Segments)) as ActiveStoriesSegments;
             Photo = GetTemplateChild(nameof(Photo)) as ProfilePicture;
             Folders = GetTemplateChild(nameof(Folders)) as StackPanel;
@@ -220,6 +218,8 @@ namespace Telegram.Controls.Cells
 
             Segments.Click += Segments_Click;
             BotOpen.Click += BotOpen_Click;
+
+            _selection.SetTarget(PhotoPanel, Segments, 48, 24);
 
             _templateApplied = true;
 
@@ -936,8 +936,7 @@ namespace Telegram.Controls.Cells
             Segments.SetChat(_clientService, chat, 48);
             Photo.Source = ProfilePictureSource.Chat(_clientService, chat);
 
-            SelectionOutline.RadiusX = Photo.ComputedShape == ProfilePictureShape.Superellipse ? 12 : 24;
-            SelectionOutline.RadiusY = Photo.ComputedShape == ProfilePictureShape.Superellipse ? 12 : 24;
+            _selection.SetCornerRadius(Photo.ComputedShape == ProfilePictureShape.Superellipse ? 12 : 24);
 
             if (Segments.HasLiveBadge)
             {
@@ -2402,8 +2401,6 @@ namespace Telegram.Controls.Cells
 
         #region SelectionStroke
 
-        private CompositionColorSource _selectionStrokeBrush;
-
         public SolidColorBrush SelectionStroke
         {
             get => (SolidColorBrush)GetValue(SelectionStrokeProperty);
@@ -2415,158 +2412,15 @@ namespace Telegram.Controls.Cells
 
         private static void OnSelectionStrokeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            ((ChatCell)d).OnSelectionStrokeChanged(e.NewValue as SolidColorBrush, e.OldValue as SolidColorBrush);
-        }
-
-        private void OnSelectionStrokeChanged(SolidColorBrush newValue, SolidColorBrush oldValue)
-        {
-            _selectionStrokeBrush?.PropertyChanged(newValue, IsConnected);
+            ((ChatCell)d)._selection.SetSelectionStroke(e.NewValue as SolidColorBrush);
         }
 
         #endregion
-
-        #region Selection Animation
-
-        private Visual _selectionOutline;
-        private Visual _selectionPhoto;
-
-        private CompositionPathGeometry _polygon;
-        private ShapeVisual _visual;
-
-        private void InitializeSelection()
-        {
-            static CompositionPath GetCheckMark()
-            {
-                CanvasGeometry result;
-                using (var builder = new CanvasPathBuilder(null))
-                {
-                    //builder.BeginFigure(new Vector2(3.821f, 7.819f));
-                    //builder.AddLine(new Vector2(6.503f, 10.501f));
-                    //builder.AddLine(new Vector2(12.153f, 4.832f));
-                    builder.BeginFigure(new Vector2(5.821f, 9.819f));
-                    builder.AddLine(new Vector2(7.503f, 12.501f));
-                    builder.AddLine(new Vector2(14.153f, 6.832f));
-                    builder.EndFigure(CanvasFigureLoop.Open);
-                    result = CanvasGeometry.CreatePath(builder);
-                }
-
-                using (result)
-                {
-                    return new CompositionPath(result);
-                }
-            }
-
-            var compositor = BootStrapper.Current.Compositor;
-            //12.711,5.352 11.648,4.289 6.5,9.438 4.352,7.289 3.289,8.352 6.5,11.563
-
-            var polygon = compositor.CreatePathGeometry();
-            polygon.Path = GetCheckMark();
-
-            var shape1 = compositor.CreateSpriteShape();
-            shape1.Geometry = polygon;
-            shape1.StrokeThickness = 1.5f;
-            shape1.StrokeBrush = compositor.CreateColorBrush(Colors.White);
-
-            var ellipse = compositor.CreateEllipseGeometry();
-            ellipse.Radius = new Vector2(8);
-            ellipse.Center = new Vector2(10);
-
-            var shape2 = compositor.CreateSpriteShape();
-            shape2.Geometry = ellipse;
-            shape2.FillBrush = _strokeBrush ??= new CompositionColorSource(Stroke, IsConnected);
-
-            var outer = compositor.CreateEllipseGeometry();
-            outer.Radius = new Vector2(10);
-            outer.Center = new Vector2(10);
-
-            var shape3 = compositor.CreateSpriteShape();
-            shape3.Geometry = outer;
-            shape3.FillBrush = _selectionStrokeBrush ??= new CompositionColorSource(SelectionStroke, IsConnected);
-
-            var visual = compositor.CreateShapeVisual();
-            visual.Shapes.Add(shape3);
-            visual.Shapes.Add(shape2);
-            visual.Shapes.Add(shape1);
-            visual.Size = new Vector2(20, 20);
-            visual.Offset = new Vector3(48 - 19, 48 - 19, 0);
-            visual.CenterPoint = new Vector3(8);
-            visual.Scale = new Vector3(0);
-
-            ElementCompositionPreview.SetElementChildVisual(PhotoPanel, visual);
-
-            _polygon = polygon;
-            _visual = visual;
-
-            _selectionPhoto = ElementComposition.GetElementVisual(Segments);
-            _selectionOutline = ElementComposition.GetElementVisual(SelectionOutline);
-            _selectionPhoto.CenterPoint = new Vector3(24);
-            _selectionOutline.CenterPoint = new Vector3(24);
-            _selectionOutline.Opacity = 0;
-
-            SelectionOutline.Visibility = Visibility.Visible;
-        }
 
         public void UpdateState(bool selected, bool animate, bool multiple)
         {
-            if (_selected == selected)
-            {
-                return;
-            }
-
-            if (_visual == null)
-            {
-                InitializeSelection();
-            }
-
-            if (animate)
-            {
-                var compositor = BootStrapper.Current.Compositor;
-
-                var anim3 = compositor.CreateScalarKeyFrameAnimation();
-                anim3.InsertKeyFrame(selected ? 0 : 1, 0);
-                anim3.InsertKeyFrame(selected ? 1 : 0, 1);
-
-                var anim1 = compositor.CreateScalarKeyFrameAnimation();
-                anim1.InsertKeyFrame(selected ? 0 : 1, 0);
-                anim1.InsertKeyFrame(selected ? 1 : 0, 1);
-                anim1.DelayTime = TimeSpan.FromMilliseconds(anim1.Duration.TotalMilliseconds / 2);
-                anim1.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
-
-                var anim2 = compositor.CreateVector3KeyFrameAnimation();
-                anim2.InsertKeyFrame(selected ? 0 : 1, new Vector3(0));
-                anim2.InsertKeyFrame(selected ? 1 : 0, new Vector3(1));
-
-                _polygon.StartAnimation("TrimEnd", anim1);
-                _visual.StartAnimation("Scale", anim2);
-                _visual.StartAnimation("Opacity", anim3);
-
-                var anim4 = compositor.CreateVector3KeyFrameAnimation();
-                anim4.InsertKeyFrame(selected ? 0 : 1, new Vector3(1));
-                anim4.InsertKeyFrame(selected ? 1 : 0, new Vector3(40f / 48f));
-
-                var anim5 = compositor.CreateVector3KeyFrameAnimation();
-                anim5.InsertKeyFrame(selected ? 1 : 0, new Vector3(1));
-                anim5.InsertKeyFrame(selected ? 0 : 1, new Vector3(40f / 48f));
-
-                _selectionPhoto.StartAnimation("Scale", anim4);
-                _selectionOutline.StartAnimation("Scale", anim5);
-                _selectionOutline.StartAnimation("Opacity", anim3);
-            }
-            else
-            {
-                _polygon.TrimEnd = selected ? 1 : 0;
-                _visual.Scale = new Vector3(selected ? 1 : 0);
-                _visual.Opacity = selected ? 1 : 0;
-
-                _selectionPhoto.Scale = new Vector3(selected ? 40f / 48f : 1);
-                _selectionOutline.Scale = new Vector3(selected ? 1 : 40f / 48f);
-                _selectionOutline.Opacity = selected ? 1 : 0;
-            }
-
-            _selected = selected;
+            _selection.UpdateState(selected, animate);
         }
-
-        #endregion
 
         #region Tick Animation
 
@@ -2604,6 +2458,7 @@ namespace Telegram.Controls.Cells
         private void OnStrokeChanged(SolidColorBrush newValue, SolidColorBrush oldValue)
         {
             _strokeBrush?.PropertyChanged(newValue, IsConnected);
+            _selection.SetStroke(newValue);
         }
 
         #endregion
