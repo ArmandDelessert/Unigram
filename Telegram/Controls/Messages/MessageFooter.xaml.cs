@@ -120,7 +120,7 @@ namespace Telegram.Controls.Messages
             UpdateMessageDateImpl(message);
             UpdateMessageEditedImpl(message);
             UpdateMessageIsPinnedImpl(message);
-            UpdateMessageEffectImpl(message, fromApplyTemplate);
+            UpdateMessageEffectImpl(message);
 
             // UpdateMessageInteractionInfo is always invoked by MessageBubble.UpdateMessage
 
@@ -133,10 +133,11 @@ namespace Telegram.Controls.Messages
 
         public void UpdateMessageEffect(MessageViewModel message)
         {
-            UpdateMessageEffectImpl(message, false);
+            UpdateMessageEffectImpl(message);
+            UpdateLabel();
         }
 
-        public void UpdateMessageEffectImpl(MessageViewModel message, bool fromApplyTemplate)
+        private void UpdateMessageEffectImpl(MessageViewModel message)
         {
             if (!_templateApplied)
             {
@@ -167,11 +168,6 @@ namespace Telegram.Controls.Messages
                 Effect?.Visibility = Visibility.Collapsed;
 
                 Effect?.Source = null;
-            }
-
-            if (!fromApplyTemplate)
-            {
-                UpdateLabel();
             }
         }
 
