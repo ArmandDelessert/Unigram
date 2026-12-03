@@ -169,9 +169,23 @@ namespace Telegram.Controls.Messages
         // node per message is what XAML walks on every frame while the list scrolls. Built when a
         // pointer first reaches the message instead: touch and pen enter before they press, and a
         // touchpad pan starts under a cursor that has already entered.
+        //
+        // The same moment configures the gesture for the message, on every entry: the container is
+        // reused for other messages, and a message is updated in place once its send succeeds.
         private void EnsureTracker()
         {
-            if (_trackerOwner != null || RootGrid == null || IsAlbumChild || !IsTrackerEnabled || !(AppSettings.SwipeToReply || AppSettings.SwipeToShare || AppSettings.SwipeToGoBack))
+            if (_trackerOwner != null)
+            {
+                // Not under a gesture: its bounds would move beneath it.
+                if (_message != null && !_interacting)
+                {
+                    UpdateSwipe(_message);
+                }
+
+                return;
+            }
+
+            if (RootGrid == null || IsAlbumChild || !IsTrackerEnabled || !(AppSettings.SwipeToReply || AppSettings.SwipeToShare || AppSettings.SwipeToGoBack))
             {
                 return;
             }
@@ -191,6 +205,12 @@ namespace Telegram.Controls.Messages
             ElementCompositionPreview.SetElementChildVisual(this, _container);
 
             _hitTest ??= ElementComposition.GetElementVisual(this);
+
+            if (_message != null)
+            {
+                UpdateSwipe(_message);
+            }
+
             ConfigureInteractionTracker();
 
             if (IsConnected)
@@ -990,7 +1010,7 @@ namespace Telegram.Controls.Messages
                 && !(message.ClientService.TryGetSupergroup(chat, out var supergroup) && supergroup.IsDirectMessagesGroup);
         }
 
-        public void PrepareForItemOverride(MessageViewModel message, bool canReply)
+        private void UpdateSwipe(MessageViewModel message)
         {
             bool share = false;
             bool reply = false;
@@ -1004,7 +1024,7 @@ namespace Telegram.Controls.Messages
                 // message that had already left it.
                 share = AppSettings.SwipeToShare && CanBeForwarded(message);
 
-                // canReply is deliberately not consulted: it is not reliable yet, and it
+                // The chat's reply state is deliberately not consulted: it is not reliable yet, and it
                 // is wrong in the costlier direction. Offering the gesture on the few
                 // messages that turn out not to accept a reply is a smaller failure than
                 // withholding it wherever the flag is wrong, which reads as the feature
@@ -1034,13 +1054,6 @@ namespace Telegram.Controls.Messages
                 {
                     _tracker.Properties.InsertBoolean("CanReply", reply);
                     _tracker.MaxPosition = new Vector3(reply ? 72 : 0);
-                }
-
-                // The swipe moves the presenter by Translation, which the tracker drives. Its Offset
-                // belongs to the selection shift and is left alone.
-                if (_tracker.Position.X != 0)
-                {
-                    _tracker.TryUpdatePosition(new Vector3());
                 }
             }
 
