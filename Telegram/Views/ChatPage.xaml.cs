@@ -33,6 +33,9 @@ namespace Telegram.Views
                 ? PageRetention.Resident
                 : PageRetention.Cache;
             Transition = PageTransition.None;
+
+            // Reused for another chat, the view keeps the last one on screen until the new one is loaded.
+            DefersInPlaceTransition = true;
         }
 
         public override string GetTitle()

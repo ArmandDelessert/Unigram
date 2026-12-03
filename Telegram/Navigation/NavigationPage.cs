@@ -31,6 +31,12 @@ namespace Telegram.Navigation
         public PageRetention Retention { get; set; }
 
         /// <summary>
+        /// The page shows its new content only once it has loaded, so a transition that reuses it in
+        /// place waits, behind the copy of what it showed before, until <see cref="ContentShown"/>.
+        /// </summary>
+        public bool DefersInPlaceTransition { get; set; }
+
+        /// <summary>
         /// Between leaving and being released: the page is still on screen, playing its exit, but it
         /// is no longer the one navigated to, and its view model has been told so.
         /// </summary>
@@ -146,6 +152,12 @@ namespace Telegram.Navigation
         internal void RaiseNavigatedTo(NavigatedEventArgs e) => OnNavigatedTo(e);
 
         internal void RaiseParked() => OnParked();
+
+        /// <summary>
+        /// The content of the navigation that reused the page in place is on screen: a transition
+        /// held for it may start.
+        /// </summary>
+        public void ContentShown() => Frame?.StartHeldTransition(this);
 
         protected override AutomationPeer OnCreateAutomationPeer()
         {

@@ -636,6 +636,23 @@ namespace Telegram.Common
                             {
                                 transition = PageTransition.Forward;
                             }
+                            else if (CurrentPageType == typeof(ChatPage))
+                            {
+                                transition = PageTransition.Forward;
+                            }
+
+                            // The chat page is reused in place, so the chat leaving is a still copy
+                            // of it, taken at the next commit: the page may only change after that.
+                            if (transition == PageTransition.Forward && Frame != null && Frame.TryFreezeContent(target, transition, NavigationMode.New, out int token))
+                            {
+                                await VisualUtilities.WaitForCompositionRenderedAsync();
+
+                                // Another navigation came first and took the copy.
+                                if (Frame.IsFrozen(token) is false)
+                                {
+                                    return;
+                                }
+                            }
                         }
 
                         if (Navigate(target, parameter, state, transition))
@@ -644,6 +661,10 @@ namespace Telegram.Common
                             {
                                 GoBackAt(0, false);
                             }
+                        }
+                        else
+                        {
+                            Frame?.DiscardFrozenContent();
                         }
                     }
                 }

@@ -842,6 +842,11 @@ namespace Telegram.Views
 
             Bindings.Update();
             CheckChecksHint();
+
+            if (Parent is NavigationPage page)
+            {
+                page.ContentShown();
+            }
         }
 
         public void DisableScreenCapture()

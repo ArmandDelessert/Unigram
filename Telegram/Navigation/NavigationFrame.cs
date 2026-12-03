@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Telegram.Common;
+using Telegram.Composition;
 using Telegram.Navigation.Services;
 using Windows.Foundation;
 using Windows.UI.Composition;
@@ -132,6 +133,19 @@ namespace Telegram.Navigation
 
         private NavigationPage _focusFrom;
 
+        // A still copy of a page that is reused in place: it stands for the page leaving.
+        private SpriteVisual _frozen;
+        private NavigationPage _frozenPage;
+        private int _frozenToken;
+        private SpriteVisual _snapshot;
+        private Border _snapshotHost;
+        private bool _held;
+        private DispatcherTimer _holdTimer;
+
+        // Longer than a chat takes to load from the local database. Past it the transition is dropped:
+        // played late, it would slide the old content in.
+        private static readonly TimeSpan HoldLimit = TimeSpan.FromSeconds(1);
+
         private CompositionPropertySet _properties;
         private ScalarKeyFrameAnimation _progress;
         private ExpressionAnimation _fadeIn;
@@ -186,6 +200,12 @@ namespace Telegram.Navigation
                 throw new ArgumentNullException(nameof(sourcePageType));
             }
 
+            // Taken by this navigation or by none: a copy outlives only the navigation it was for.
+            var frozen = _frozen;
+            var frozenPage = _frozenPage;
+            _frozen = null;
+            _frozenPage = null;
+
             var previous = _content;
             var navigating = new NavigatingEventArgs
             {
@@ -202,6 +222,7 @@ namespace Telegram.Navigation
 
             if (navigating.Cancel)
             {
+                DisposeSnapshot(frozen);
                 return false;
             }
 
@@ -211,6 +232,7 @@ namespace Telegram.Navigation
 
                 if (navigating.Cancel)
                 {
+                    DisposeSnapshot(frozen);
                     return false;
                 }
             }
@@ -244,7 +266,16 @@ namespace Telegram.Navigation
 
             if (inPlace is false)
             {
+                DisposeSnapshot(frozen);
                 Show(previous, page, Resolve(transition, mode, previous, page));
+            }
+            else if (frozen != null && frozenPage == page)
+            {
+                ShowInPlace(page, frozen, Resolve(transition, mode, previous, page));
+            }
+            else
+            {
+                DisposeSnapshot(frozen);
             }
 
             Navigated?.Invoke(this, navigated);
@@ -266,7 +297,14 @@ namespace Telegram.Navigation
         /// </summary>
         public void Clear()
         {
+            DiscardFrozenContent();
             CompleteTransition();
+
+            if (_holdTimer != null)
+            {
+                _holdTimer.Tick -= OnHoldTimerTick;
+                _holdTimer = null;
+            }
 
             var content = _content;
             if (content != null)
@@ -325,6 +363,69 @@ namespace Telegram.Navigation
                     page.Frame = null;
                 }
             }
+        }
+
+        /// <summary>
+        /// Takes a still copy of the current page when navigating to <paramref name="sourcePageType"/>
+        /// would reuse it in place with a transition, so that the transition has a page to move out.
+        /// </summary>
+        /// <remarks>
+        /// The copy is taken at the commit that follows the call, so the page must not change before
+        /// a frame has rendered. Navigate after it, and only while <see cref="IsFrozen"/> holds: the
+        /// next navigation takes the copy, whichever it is.
+        /// </remarks>
+        public bool TryFreezeContent(Type sourcePageType, PageTransition transition, NavigationMode mode, out int token)
+        {
+            DiscardFrozenContent();
+            token = 0;
+
+            var content = _content;
+
+            // Not rendering, no frame would ever come to take the copy.
+            if (content == null || XamlRoot is not XamlRoot xamlRoot || xamlRoot.IsHostVisible is false)
+            {
+                return false;
+            }
+
+            if (_cache.TryGetValue(sourcePageType, out NavigationPage cached) is false || cached != content)
+            {
+                return false;
+            }
+
+            if (Resolve(transition, mode, content, content) is not (PageTransition.Forward or PageTransition.Backward))
+            {
+                return false;
+            }
+
+            // The navigation would end it anyway, and mid-transition the copy would catch the page
+            // still fading in.
+            CompleteTransition();
+
+            if (BootStrapper.Current.Compositor.TryCreateFrozenVisual(content, out SpriteVisual frozen) is false)
+            {
+                return false;
+            }
+
+            _frozen = frozen;
+            _frozenPage = content;
+
+            token = ++_frozenToken;
+            return true;
+        }
+
+        public bool IsFrozen(int token)
+        {
+            return _frozen != null && _frozenToken == token;
+        }
+
+        public void DiscardFrozenContent()
+        {
+            var frozen = _frozen;
+
+            _frozen = null;
+            _frozenPage = null;
+
+            DisposeSnapshot(frozen);
         }
 
         private NavigationPage Resolve(Type type)
@@ -461,24 +562,7 @@ namespace Telegram.Navigation
                 return;
             }
 
-            var compositor = _properties.Compositor;
-            if (_progress == null)
-            {
-                _progress = compositor.CreateScalarKeyFrameAnimation();
-                _progress.InsertKeyFrame(0, 0);
-                _progress.InsertKeyFrame(1, 1, compositor.CreateCubicBezierEasingFunction(new Vector2(0.33f, 1), new Vector2(0.68f, 1)));
-                _progress.Duration = Duration;
-
-                _fadeIn = compositor.CreateExpressionAnimation("P.Progress");
-                _fadeOut = compositor.CreateExpressionAnimation("1 - P.Progress");
-                _slideIn = compositor.CreateExpressionAnimation("Vector3(X * (1 - P.Progress), Y * (1 - P.Progress), 0)");
-                _slideOut = compositor.CreateExpressionAnimation("Vector3(X * P.Progress, Y * P.Progress, 0)");
-
-                _fadeIn.SetReferenceParameter("P", _properties);
-                _fadeOut.SetReferenceParameter("P", _properties);
-                _slideIn.SetReferenceParameter("P", _properties);
-                _slideOut.SetReferenceParameter("P", _properties);
-            }
+            var compositor = EnsureAnimations();
 
             // Sideways for a step, mirrored in RTL; up and down for a top-level destination.
             var vertical = transition is PageTransition.Entrance or PageTransition.Exit;
@@ -526,6 +610,167 @@ namespace Telegram.Navigation
             batch.End();
         }
 
+        private Compositor EnsureAnimations()
+        {
+            var compositor = _properties.Compositor;
+            if (_progress == null)
+            {
+                _progress = compositor.CreateScalarKeyFrameAnimation();
+                _progress.InsertKeyFrame(0, 0);
+                _progress.InsertKeyFrame(1, 1, compositor.CreateCubicBezierEasingFunction(new Vector2(0.33f, 1), new Vector2(0.68f, 1)));
+                _progress.Duration = Duration;
+
+                _fadeIn = compositor.CreateExpressionAnimation("P.Progress");
+                _fadeOut = compositor.CreateExpressionAnimation("1 - P.Progress");
+                _slideIn = compositor.CreateExpressionAnimation("Vector3(X * (1 - P.Progress), Y * (1 - P.Progress), 0)");
+                _slideOut = compositor.CreateExpressionAnimation("Vector3(X * P.Progress, Y * P.Progress, 0)");
+
+                _fadeIn.SetReferenceParameter("P", _properties);
+                _fadeOut.SetReferenceParameter("P", _properties);
+                _slideIn.SetReferenceParameter("P", _properties);
+                _slideOut.SetReferenceParameter("P", _properties);
+            }
+
+            return compositor;
+        }
+
+        /// <summary>
+        /// The transition of a page reused in place, with <paramref name="snapshot"/>, its copy from
+        /// before the navigation, as the page leaving. Nothing is released at the end: the page that
+        /// left is the one still showing.
+        /// </summary>
+        private void ShowInPlace(NavigationPage page, SpriteVisual snapshot, PageTransition transition)
+        {
+            if (transition is not (PageTransition.Forward or PageTransition.Backward))
+            {
+                DisposeSnapshot(snapshot);
+                return;
+            }
+
+            if (_snapshotHost == null)
+            {
+                _snapshotHost = new Border
+                {
+                    IsHitTestVisible = false
+                };
+            }
+
+            // Clear removes every child, this one included.
+            if (_snapshotHost.Parent != this)
+            {
+                Children.Add(_snapshotHost);
+            }
+
+            _properties ??= BootStrapper.Current.Compositor.CreatePropertySet();
+
+            var compositor = EnsureAnimations();
+            var x = FlowDirection == FlowDirection.RightToLeft ? -Distance : Distance;
+
+            _properties.InsertScalar("Progress", 0);
+
+            var incoming = Prepare(page);
+
+            _snapshot = snapshot;
+            _animated = true;
+            _version++;
+
+            ElementCompositionPreview.SetElementChildVisual(_snapshotHost, snapshot);
+
+            if (transition == PageTransition.Backward)
+            {
+                Canvas.SetZIndex(_snapshotHost, 1);
+                Canvas.SetZIndex(page, 0);
+
+                // A plain visual has no Translation: the copy sits at the origin, so Offset is the slide.
+                _slideOut.SetScalarParameter("X", x);
+                _slideOut.SetScalarParameter("Y", 0);
+                snapshot.StartAnimation("Offset", _slideOut);
+            }
+            else
+            {
+                Canvas.SetZIndex(_snapshotHost, 0);
+                Canvas.SetZIndex(page, 1);
+
+                _slideIn.SetScalarParameter("X", x);
+                _slideIn.SetScalarParameter("Y", 0);
+                incoming.StartAnimation("Translation", _slideIn);
+            }
+
+            incoming.StartAnimation("Opacity", _fadeIn);
+            snapshot.StartAnimation("Opacity", _fadeOut);
+
+            // At progress 0 the copy covers the page, which still shows the content it had.
+            if (page.DefersInPlaceTransition)
+            {
+                _held = true;
+
+                if (_holdTimer == null)
+                {
+                    _holdTimer = new DispatcherTimer
+                    {
+                        Interval = HoldLimit
+                    };
+                    _holdTimer.Tick += OnHoldTimerTick;
+                }
+
+                _holdTimer.Start();
+                return;
+            }
+
+            StartProgress(compositor);
+        }
+
+        private void StartProgress(Compositor compositor)
+        {
+            var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+            batch.Completed += new Completion(this, _version).OnCompleted;
+
+            _properties.StartAnimation("Progress", _progress);
+
+            batch.End();
+        }
+
+        internal void StartHeldTransition(NavigationPage page)
+        {
+            if (_held && page == _content)
+            {
+                _held = false;
+                _holdTimer.Stop();
+
+                StartProgress(_properties.Compositor);
+            }
+        }
+
+        private void OnHoldTimerTick(object sender, object e)
+        {
+            _holdTimer.Stop();
+
+            if (_held)
+            {
+                CompleteTransition();
+            }
+        }
+
+        private static void DisposeSnapshot(SpriteVisual snapshot)
+        {
+            if (snapshot == null)
+            {
+                return;
+            }
+
+            if (snapshot.Brush is CompositionSurfaceBrush brush)
+            {
+                if (brush.Surface is CompositionVisualSurface surface)
+                {
+                    surface.Dispose();
+                }
+
+                brush.Dispose();
+            }
+
+            snapshot.Dispose();
+        }
+
         private static Visual Prepare(NavigationPage page)
         {
             ElementCompositionPreview.SetIsTranslationEnabled(page, true);
@@ -549,6 +794,32 @@ namespace Telegram.Navigation
         /// </summary>
         private void CompleteTransition()
         {
+            var snapshot = _snapshot;
+            if (snapshot != null)
+            {
+                _snapshot = null;
+                _animated = false;
+                _version++;
+
+                if (_held)
+                {
+                    _held = false;
+                    _holdTimer.Stop();
+                }
+
+                _properties.StopAnimation("Progress");
+                _properties.InsertScalar("Progress", 1);
+
+                if (_content != null)
+                {
+                    Rest(_content);
+                }
+
+                Canvas.SetZIndex(_snapshotHost, 0);
+                ElementCompositionPreview.SetElementChildVisual(_snapshotHost, null);
+                DisposeSnapshot(snapshot);
+            }
+
             var leaving = _leaving;
             if (leaving == null)
             {

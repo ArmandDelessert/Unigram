@@ -205,6 +205,11 @@ namespace Telegram.Navigation.Services
         private NavigationStackItem _pendingEntry;
         private bool _pendingReplace;
 
+        // A back waiting a frame for its copy. Callers clear the forward stack right after GoBack,
+        // expecting the back to be done, so a clear in between has to reach the back too.
+        private int _deferredBackToken;
+        private bool _deferredBackClearsForward;
+
         private bool _blocked;
 
         public NavigationService(ISession session, WindowContext window, NavigationFrame frame, string id)
@@ -377,6 +382,11 @@ namespace Telegram.Navigation.Services
         public void ClearForwardStack()
         {
             _forwardStack.Clear();
+
+            if (Frame?.IsFrozen(_deferredBackToken) is true)
+            {
+                _deferredBackClearsForward = true;
+            }
         }
 
         public void ClearCache(bool removeCachedPagesInBackStack = false)
@@ -458,7 +468,41 @@ namespace Telegram.Navigation.Services
                 transition = Reverse(_current?.Transition ?? PageTransition.Default);
             }
 
+            // A page reused in place leaves as a still copy of itself, which is only taken at the next
+            // commit: the page may only change after a frame. Only for a way in that asked for motion,
+            // which is what an in-place entry got from the copy too.
+            if (transition != PageTransition.Default && Frame.TryFreezeContent(entry.SourcePageType, transition, NavigationMode.Back, out int token))
+            {
+                _deferredBackToken = token;
+                _deferredBackClearsForward = false;
+                GoBackAfterFreeze(entry, transition, token);
+                return;
+            }
+
             NavigateCore(entry, transition, NavigationMode.Back, false);
+        }
+
+        private async void GoBackAfterFreeze(NavigationStackItem entry, PageTransition transition, int token)
+        {
+            await VisualUtilities.WaitForCompositionRenderedAsync();
+
+            // A navigation in the meantime took the copy and wins. Without one, the history may still
+            // have moved under the entry.
+            if (Frame.IsFrozen(token) is false)
+            {
+                return;
+            }
+
+            var clearForward = _deferredBackClearsForward;
+            _deferredBackClearsForward = false;
+
+            if (_blocked || _backStack.Count == 0 || _backStack[^1] != entry)
+            {
+                Frame.DiscardFrozenContent();
+                return;
+            }
+
+            NavigateCore(entry, transition, NavigationMode.Back, clearForward);
         }
 
         public void GoForward()
