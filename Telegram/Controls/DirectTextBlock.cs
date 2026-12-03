@@ -62,7 +62,21 @@ namespace Telegram.Controls
             // invalidates the pass that is running, and the pass never converges.
             _host = new Border();
             Children.Add(_host);
+
+#if WINUI3
+            // Once, for the element's life: XAML holds the handler through a reference the
+            // collector walks, so the two go together and nothing has to clear it.
+            if (!RenderCallback.SetHandler(this, OnRender) && !_renderCallbackMissing)
+            {
+                _renderCallbackMissing = true;
+                Logger.Error("No render callback, not our Microsoft.ui.xaml.dll: no text is drawn");
+            }
+#endif
         }
+
+#if WINUI3
+        private static bool _renderCallbackMissing;
+#endif
 
         // The text is drawn into a visual on a child of its own rather than on this panel: an
         // element's child visual is drawn above everything under it, and the emoji have to sit
@@ -3302,7 +3316,22 @@ namespace Telegram.Controls
                 }
             }
 
+#if WINUI3
+            // Drawn from the render callback instead: once per frame however often the block is
+            // arranged in it, only while XAML draws it, and in step with the commit - a drawing
+            // surface updated on any other clock keeps every update it is given (#12540).
+            //
+            // The visual is attached here, because the callback runs inside the render walk, and
+            // attaching a child visual dirties the tree, which the walk does not allow.
+            if (finalSize.Width >= 1 && finalSize.Height >= 1)
+            {
+                EnsureVisual();
+            }
+
+            RenderCallback.Invalidate(this);
+#else
             Render(finalSize);
+#endif
 
             _host?.Arrange(new Rect(0, 0, finalSize.Width, finalSize.Height));
 
@@ -3451,6 +3480,17 @@ namespace Telegram.Controls
                 _root.Children.InsertAtBottom(_queryVisual);
             }
         }
+
+#if WINUI3
+        private void OnRender()
+        {
+            // A request still pending outlives Clear, and Layout would build a new one to draw nothing.
+            if (_layout != null)
+            {
+                Render(_arranged);
+            }
+        }
+#endif
 
         private void Render(Size size)
         {
