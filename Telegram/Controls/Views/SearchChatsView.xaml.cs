@@ -452,7 +452,7 @@ namespace Telegram.Controls.Views
 
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
-            if (e.ClickedItem is not SearchResult and not Message)
+            if (e.ClickedItem is not SearchResult and not Chat and not Message)
             {
                 return;
             }
