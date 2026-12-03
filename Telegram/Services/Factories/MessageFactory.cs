@@ -215,6 +215,25 @@ namespace Telegram.Services.Factories
         public static async Task<Object> CreateDocumentAsync(StorageMedia media, FormattedText caption, bool forceDocument)
         {
             var file = media.File;
+
+            // The edit lives only in the generation: the file itself is still the original, and so
+            // is the thumbnail the shell would give for it, so there is none.
+            if (media is StoragePhoto { IsEdited: true } photo)
+            {
+                var serialized = JsonSerializer.Serialize(photo.EditState, GenerationJsonContext.Default.ImageGeneration);
+                var rendered = await GenerationService.PrepareAsync(file, ConversionType.FullQuality, serialized);
+
+                return new InputMessageDocument(new InputDocument(rendered, null, true), caption);
+            }
+            else if (media is StorageVideo video && video.GetGeneration() is { Transcode: true } generation)
+            {
+                var serialized = JsonSerializer.Serialize(generation, GenerationJsonContext.Default.VideoGeneration);
+                var transcoded = await GenerationService.PrepareAsync(file, ConversionType.Transcode, serialized);
+                var preview = await GenerationService.PrepareVideoThumbnailAsync(video, generation, serialized);
+
+                return new InputMessageDocument(new InputDocument(transcoded, preview, true), caption);
+            }
+
             var generated = await GenerationService.PrepareAsync(file, media.IsScreenshot ? ConversionType.Screenshot : ConversionType.Copy);
 
             if (!forceDocument && media is StorageAudio audio)

@@ -45,6 +45,7 @@ namespace Telegram.Services
         Copy,
         Compress,
         HighQuality,
+        FullQuality,
         Screenshot,
         Opus,
         Transcode,
@@ -121,7 +122,7 @@ namespace Telegram.Services
         // transcode always comes out as MP4, even when what it holds is a photo.
         private static string GetGeneratedPath(string path, FileItem file, ConversionType conversion)
         {
-            if (conversion == ConversionType.Compress)
+            if (conversion is ConversionType.Compress or ConversionType.FullQuality)
             {
                 return Path.ChangeExtension(path, ".jpg");
             }
@@ -216,9 +217,9 @@ namespace Telegram.Services
                     {
                         await CopyAsync(update, args);
                     }
-                    else if (conversion == ConversionType.Compress || conversion == ConversionType.HighQuality)
+                    else if (conversion is ConversionType.Compress or ConversionType.HighQuality or ConversionType.FullQuality)
                     {
-                        await CompressAsync(update, conversion == ConversionType.HighQuality, args);
+                        await CompressAsync(update, conversion, args);
                     }
                     else if (conversion == ConversionType.Screenshot)
                     {
@@ -359,16 +360,20 @@ namespace Telegram.Services
             //StorageApplicationPermissions.FutureAccessList.Remove(args[0]);
         }
 
-        private async Task CompressAsync(UpdateFileGenerationStart update, bool highQuality, string[] args)
+        private async Task CompressAsync(UpdateFileGenerationStart update, ConversionType conversion, string[] args)
         {
             try
             {
                 var file = await GenerationSources.GetFileAsync(args[0]);
                 var temp = await FileItem.GetFileFromPathAsync(update.DestinationPath);
 
-                var maxSize = highQuality
-                    ? Constants.ImageHighQuality
-                    : Constants.ImageStandardQuality;
+                // Full quality is an edited photo sent as a file, which keeps its own size.
+                var maxSize = conversion switch
+                {
+                    ConversionType.HighQuality => Constants.ImageHighQuality,
+                    ConversionType.FullQuality => int.MaxValue,
+                    _ => Constants.ImageStandardQuality
+                };
 
                 if (args.Length > 3)
                 {
