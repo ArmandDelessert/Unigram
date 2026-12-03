@@ -3301,6 +3301,11 @@ namespace Telegram.Controls
             }
         }
 
+        // Rect keeps X and Width as floats, so a Right rebuilt from them can land one step off the
+        // edge it was given and never equal the neighbour's. Edges this close count as aligned, or
+        // the loop below never ends.
+        private const double AlignedEdgeEpsilon = 0.01;
+
         private static void AlignEdges(List<Rect> block, double tolerance)
         {
             bool changed;
@@ -3314,7 +3319,8 @@ namespace Telegram.Controls
                     var above = block[i - 1];
                     var below = block[i];
 
-                    if (above.Left != below.Left && Math.Abs(above.Left - below.Left) < tolerance)
+                    var leftGap = Math.Abs(above.Left - below.Left);
+                    if (leftGap > AlignedEdgeEpsilon && leftGap < tolerance)
                     {
                         var left = Math.Min(above.Left, below.Left);
 
@@ -3323,7 +3329,8 @@ namespace Telegram.Controls
                         changed = true;
                     }
 
-                    if (above.Right != below.Right && Math.Abs(above.Right - below.Right) < tolerance)
+                    var rightGap = Math.Abs(above.Right - below.Right);
+                    if (rightGap > AlignedEdgeEpsilon && rightGap < tolerance)
                     {
                         var right = Math.Max(above.Right, below.Right);
 
