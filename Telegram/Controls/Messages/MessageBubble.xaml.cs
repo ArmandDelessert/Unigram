@@ -3745,8 +3745,8 @@ namespace Telegram.Controls.Messages
 
         protected override Size MeasureOverride(Size availableSize)
         {
-            var availableWidth = Math.Min(availableSize.Width, Math.Min(double.IsNaN(Width) ? double.PositiveInfinity : Width, 420));
-            var availableHeight = Math.Min(availableSize.Height, Math.Min(double.IsNaN(Height) ? double.PositiveInfinity : Height, 420));
+            var availableWidth = Math.Min(availableSize.Width, Math.Min(double.IsNaN(Width) ? double.PositiveInfinity : Width, 432));
+            var availableHeight = Math.Min(availableSize.Height, Math.Min(double.IsNaN(Height) ? double.PositiveInfinity : Height, 432));
 
             var ttl = false;
             var caption = false;
@@ -3775,6 +3775,9 @@ namespace Telegram.Controls.Messages
                 ttl = animationMessage.IsSecret;
                 caption = animationMessage.Caption?.Text.Length > 0;
                 constraint = animationMessage.Animation;
+
+                availableWidth = Math.Min(availableWidth, 320);
+                availableHeight = Math.Min(availableHeight, 320);
             }
             else if (constraint is MessageInvoice invoiceMessage)
             {
