@@ -9,6 +9,7 @@
 #include <DispatcherQueue.h>
 #include <dwmapi.h>
 #include <functional>
+#include <shellscalingapi.h>
 #include <windows.graphics.interop.h>
 #include <windows.ui.composition.interop.h>
 
@@ -24,6 +25,7 @@
 
 #pragma comment(lib, "CoreMessaging.lib")
 #pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "shcore.lib")
 
 using namespace std::chrono_literals;
 using namespace winrt::Windows::Foundation::Numerics;
@@ -147,10 +149,17 @@ namespace winrt::Telegram::Native::implementation
             Windows::System::DispatcherQueueController queue{ nullptr };
             handle shown{ CreateEventW(nullptr, TRUE, FALSE, nullptr) };
 
+            HWND hwnd = nullptr;
+
             // From here on, the splash thread's only.
+            UINT dpi = 0;
+            HWINEVENTHOOK showHook = nullptr;
+            HWINEVENTHOOK moveHook = nullptr;
+
             Composition::Compositor compositor{ nullptr };
             Composition::Desktop::DesktopWindowTarget target{ nullptr };
             Composition::ContainerVisual root{ nullptr };
+            Composition::ContainerVisual logo{ nullptr };
             std::function<void()> animate;
 
             // Whichever of the two comes second deletes the splash: the commit can complete after
@@ -163,8 +172,67 @@ namespace winrt::Telegram::Native::implementation
         // would release them from the DLL's atexit table, after the threads they wait on are gone.
         Splash* s_current = nullptr;
 
-        void Build(Splash* splash, HWND hwnd, Windows::UI::Color background, float scale)
+        // The splash thread's only: the window event callback has no context of its own.
+        Splash* s_watched = nullptr;
+
+        // The monitor's rather than the window's, which would only differ if the window had not
+        // taken the scale of where it was placed yet.
+        UINT GetMonitorDpi(HWND hwnd)
         {
+            UINT dpi;
+            UINT unused;
+            if (SUCCEEDED(GetDpiForMonitor(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, &dpi, &unused)))
+            {
+                return dpi;
+            }
+
+            return GetDpiForWindow(hwnd);
+        }
+
+        void UpdateScale(Splash* splash)
+        {
+            auto dpi = GetMonitorDpi(splash->hwnd);
+            if (dpi == 0 || dpi == splash->dpi || splash->logo == nullptr)
+            {
+                return;
+            }
+
+            splash->dpi = dpi;
+
+            auto scale = dpi / 96.0f * LogoScale;
+            splash->logo.Scale({ scale, scale, 1 });
+        }
+
+        void CALLBACK OnWindowEvent(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG, DWORD, DWORD)
+        {
+            if (s_watched && hwnd == s_watched->hwnd && idObject == OBJID_WINDOW)
+            {
+                UpdateScale(s_watched);
+            }
+        }
+
+        // The window can still move to a monitor at another scale after this, its first show
+        // included. AppWindow.Changed would say so on the UI thread, which is the thread busy for
+        // as long as the splash is up, so the splash thread watches the window itself.
+        void Watch(Splash* splash)
+        {
+            DWORD process;
+            auto thread = GetWindowThreadProcessId(splash->hwnd, &process);
+
+            s_watched = splash;
+            splash->showHook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, OnWindowEvent, process, thread, WINEVENT_OUTOFCONTEXT);
+            splash->moveHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, OnWindowEvent, process, thread, WINEVENT_OUTOFCONTEXT);
+        }
+
+        void Build(Splash* splash, Windows::UI::Color background)
+        {
+            auto hwnd = splash->hwnd;
+
+            // Watched before the DPI is read, so that a move after the read still gets here.
+            Watch(splash);
+            splash->dpi = GetMonitorDpi(hwnd);
+
+            auto scale = splash->dpi / 96.0f * LogoScale;
             auto c = splash->compositor = Composition::Compositor();
 
             // Topmost, so that it draws over the child window WinUI's content is hosted in.
@@ -180,7 +248,7 @@ namespace winrt::Telegram::Native::implementation
             fill.Brush(c.CreateColorBrush(background));
             root.Children().InsertAtTop(fill);
 
-            auto logo = c.CreateContainerVisual();
+            auto logo = splash->logo = c.CreateContainerVisual();
             logo.Size({ 320, 320 });
             logo.AnchorPoint({ 0.5f, 0.5f });
             logo.RelativeOffsetAdjustment({ 0.5f, 0.5f, 0 });
@@ -286,11 +354,34 @@ namespace winrt::Telegram::Native::implementation
 
         void Close(Splash* splash)
         {
+            if (splash->showHook)
+            {
+                UnhookWinEvent(splash->showHook);
+                splash->showHook = nullptr;
+            }
+
+            if (splash->moveHook)
+            {
+                UnhookWinEvent(splash->moveHook);
+                splash->moveHook = nullptr;
+            }
+
+            if (s_watched == splash)
+            {
+                s_watched = nullptr;
+            }
+
             if (splash->compositor)
             {
-                splash->target.Root(nullptr);
-                splash->target = nullptr;
+                // Null when Build failed to create it.
+                if (splash->target)
+                {
+                    splash->target.Root(nullptr);
+                    splash->target = nullptr;
+                }
+
                 splash->root = nullptr;
+                splash->logo = nullptr;
                 splash->animate = nullptr;
                 splash->compositor.Close();
                 splash->compositor = nullptr;
@@ -354,10 +445,8 @@ namespace winrt::Telegram::Native::implementation
             return;
         }
 
-        auto hwnd = reinterpret_cast<HWND>(window);
-        auto scale = GetDpiForWindow(hwnd) / 96.0f * LogoScale;
-
         auto splash = new Splash();
+        splash->hwnd = reinterpret_cast<HWND>(window);
 
         try
         {
@@ -374,11 +463,11 @@ namespace winrt::Telegram::Native::implementation
 
         s_current = splash;
 
-        splash->queue.DispatcherQueue().TryEnqueue([splash, hwnd, background, scale]
+        splash->queue.DispatcherQueue().TryEnqueue([splash, background]
         {
             try
             {
-                Build(splash, hwnd, background, scale);
+                Build(splash, background);
                 WaitForCommit(splash);
             }
             catch (...)
