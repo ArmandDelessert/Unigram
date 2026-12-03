@@ -10,6 +10,17 @@ namespace
     // every turn of it.
     constexpr int c_maxContinues = 16;
     thread_local int t_continues = 0;
+
+    // The report is managed code that hands off to the thread pool, which raises once ExitProcess
+    // has ended its threads - and WER then files that instead of the exception that got here.
+    // Looked up every time: a static's first-use lock could be held by a thread already gone.
+    bool CanReport()
+    {
+        using PFN_RtlDllShutdownInProgress = BOOLEAN(NTAPI*)();
+        auto shutdownInProgress = reinterpret_cast<PFN_RtlDllShutdownInProgress>(GetProcAddress(GetModuleHandle(L"ntdll.dll"), "RtlDllShutdownInProgress"));
+
+        return NativeUtils::Callback && shutdownInProgress != nullptr && !shutdownInProgress();
+    }
 }
 
 LONG WINAPI Filter(EXCEPTION_POINTERS* exceptionInfo)
@@ -25,7 +36,7 @@ LONG WINAPI Filter(EXCEPTION_POINTERS* exceptionInfo)
         && t_continues < c_maxContinues)
     {
         // A process that goes on to suspend cleanly turns this into a survivable report.
-        if (t_continues++ == 0 && NativeUtils::Callback)
+        if (t_continues++ == 0 && CanReport())
         {
             NativeUtils::Callback(NativeUtils::GetBackTrace(winrt::hstring(), winrt::hstring(GetExceptionMessage(record) + L" (continued)"), record->ExceptionAddress));
         }
@@ -33,7 +44,7 @@ LONG WINAPI Filter(EXCEPTION_POINTERS* exceptionInfo)
         return EXCEPTION_CONTINUE_EXECUTION;
     }
 
-    if (NativeUtils::Callback)
+    if (CanReport())
     {
         // The backtrace is this thread's as it stands here, so it opens with the dispatcher that
         // reached the filter and the fault is somewhere below it. ExceptionAddress is the only
