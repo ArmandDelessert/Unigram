@@ -110,7 +110,8 @@ namespace Telegram.Services
 
             var installed = false;
 
-            // The request shows the Store's own consent and progress UI, so it needs a view. The updates
+            // The request shows the Store's own consent and progress UI, so it needs a view, which a
+            // desktop process has to name by its window handle or the request throws. The updates
             // are queried again in here rather than carried over from the check: a StoreContext and the
             // StorePackageUpdate objects it hands out belong to the thread that created them, and the
             // check can have run on any thread.
@@ -119,6 +120,8 @@ namespace Telegram.Services
                 try
                 {
                     var context = StoreContext.GetDefault();
+                    WindowContext.InitializeWithWindow(context, navigation.XamlRoot);
+
                     var updates = await context.GetAppAndOptionalStorePackageUpdatesAsync();
 
                     if (updates == null || updates.Count == 0)
