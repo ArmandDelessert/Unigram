@@ -1501,9 +1501,11 @@ namespace winrt::Telegram::Native::implementation
 
     // Straight from Win2D's .dll: unpackaged, nothing registers its classes for
     // RoGetActivationFactory. It sits in the installed folder in every flavour.
-    static winrt::com_ptr<ICanvasFactoryNative> const& GetCanvasFactory()
+    // Never released: Win2D loads after this DLL and so unloads before it at exit, and a release
+    // from our static destructors would reach Win2D's module object after it has gone.
+    static ICanvasFactoryNative* GetCanvasFactory()
     {
-        static winrt::com_ptr<ICanvasFactoryNative> const factory = []
+        static ICanvasFactoryNative* const factory = []
             {
                 HMODULE module = GetModuleHandle2(L"Microsoft.Graphics.Canvas.dll");
                 if (module == nullptr)
@@ -1528,7 +1530,7 @@ namespace winrt::Telegram::Native::implementation
                 winrt::com_ptr<::IInspectable> activation;
                 winrt::check_hresult(entry(static_cast<HSTRING>(winrt::get_abi(name)), activation.put_void()));
 
-                return activation.as<ICanvasFactoryNative>();
+                return activation.as<ICanvasFactoryNative>().detach();
             }();
 
         return factory;
