@@ -1272,6 +1272,7 @@
     <Compile Include="Controls\PencilCanvas.cs" />
     <Compile Include="Controls\PencilWeightSlider.cs" />
     <Compile Include="Controls\PhoneTextBox.cs" />
+    <Compile Include="Controls\CodeTextBox.cs" />
     <Compile Include="Controls\PlaybackHeader.xaml.cs">
       <DependentUpon>PlaybackHeader.xaml</DependentUpon>
     </Compile>

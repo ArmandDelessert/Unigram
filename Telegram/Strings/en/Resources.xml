@@ -34,6 +34,13 @@
     <string name="YourCode">Phone Verification</string>
     <string name="SentSmsCode">We’ve sent an SMS with an activation code to your phone **{0}**.</string>
     <string name="SentAppCode">We\'ve sent the code to the **Telegram** app on your other device.</string>
+    <string name="SentCallOnly">Calling your phone **{0}** to dictate the code.</string>
+    <string name="CallText">Telegram will call you in {0}:{1:00}</string>
+    <string name="SmsAvailableIn">You can request an SMS in {0}:{1:00}</string>
+    <string name="UpdateAppAlert">Sorry, your Telegram app is out of date and can\'t handle this request. Please update Telegram.</string>
+    <string name="SMSFeeTitle">One-time SMS Fee</string>
+    <string name="SMSFee1Text">Telecom providers in your country charge Telegram very high prices for SMS.</string>
+    <string name="SMSFee2Text">Telegram needs to send you an SMS with a verification code to confirm your phone number.</string>
 
 
     <string name="SentFragmentCode">Get the code for {0} in the Numbers section on Fragment.</string>
@@ -3273,6 +3280,10 @@
     <string name="RestoreEmailSent">We\'ve sent a recovery code to the email you provided:\n\n{0}</string>
     <string name="RestoreEmailSentInfo">Check your email and enter the 6-digit code we sent there to deactivate your cloud password.</string>
     <string name="RestoreEmailTrouble">Unable to access {0}?</string>
+    <string name="RestoreEmailTroubleText">If you can\'t restore access to your email, your remaining options are either to remember your password or to reset your account.</string>
+    <string name="ResetAccount">Reset account</string>
+    <string name="ResetAccountInfo">Since the account **{0}** is active and protected by a password, it will be deleted in 1 week. This delay is required for security purposes.\n\nYou can cancel this process anytime.</string>
+    <string name="ResetAccountStatus">You\'ll be able to reset your account in:</string>
     <string name="RestoreEmailTroubleNoEmail">Having trouble accessing your email?</string>
 
     <string name="RestoreEmailTroubleText2">If you don’t have access to your recovery email, your remaining options are either to remember your password or wait 7 days until your password is reset.</string>
@@ -3814,6 +3825,8 @@
     <string name="TosAgeTitle">Age Verification</string>
     <string name="PrivacyPolicyAndTerms">Privacy Policy and Terms of Service</string>
     <string name="TosAgeText">Click Agree to confirm that you are {0} or older.</string>
+    <string name="TosDecline">Unfortunately, this means you can\'t sign up for Telegram.\n\nUnlike other apps, Telegram does not use user data for ad targeting or other commercial purposes. Telegram only stores the information it needs to function as a feature-rich cloud service. You can adjust how your data is used (e.g., delete synced contacts) in Privacy &amp; Security settings.\n\nIf you are not comfortable with Telegram\'s modest needs, it won\'t be possible for us to provide you with this service.</string>
+    <string name="TermsOfServiceLogin">By signing up, you agree\nto the *Terms of Service*.</string>
     <string name="TosUpdateDecline">Unfortunately, there are no other options. Unlike other apps, Telegram does not use user data for ad targeting or other commercial purposes. Telegram only stores the information it needs to function as a feature-rich cloud service. You can adjust how your data is used in Privacy and Security settings.\n\nIf you are not comfortable with Telegram\'s modest needs, it won\'t be possible for us to provide you with this service.</string>
     <string name="TosDeclineDeleteAccount">Warning, this will irreversibly delete your Telegram account and all the data you store in the Telegram cloud.\n\nImportant: You can Cancel now and export your data first instead of losing it. (To do this, open the latest version of Telegram Desktop and go to Settings &gt; Advanced &gt; Export Telegram data.)</string>
     <!--permissions-->

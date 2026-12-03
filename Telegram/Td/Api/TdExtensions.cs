@@ -1373,6 +1373,29 @@ namespace Telegram.Td.Api
             return false;
         }
 
+        /// <summary>
+        /// TDLib waits out short flood waits itself and reports the ones it gives up on as
+        /// 429 "Too Many Requests: retry after N": FLOOD_WAIT_N never reaches the app.
+        /// </summary>
+        public static bool IsFloodWait(this Error error, out int retryAfter)
+        {
+            const string prefix = "Too Many Requests: retry after ";
+
+            retryAfter = 0;
+
+            if (error == null || error.Code != 429)
+            {
+                return false;
+            }
+
+            if (error.Message != null && error.Message.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                int.TryParse(error.Message.Substring(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out retryAfter);
+            }
+
+            return true;
+        }
+
         public static bool MessageEquals(this Error error, ErrorType type)
         {
             if (error == null || error.Message == null)

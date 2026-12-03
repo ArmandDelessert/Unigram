@@ -102,6 +102,105 @@
            BasedOn="{StaticResource DefaultTextBoxStyle}" />
     <Style TargetType="local:PhoneTextBox"
            BasedOn="{StaticResource DefaultTextBoxStyle}" />
+
+    <Style TargetType="local:CodeTextBox">
+        <Setter Property="Foreground"
+                Value="{ThemeResource TextControlForeground}" />
+        <Setter Property="Background"
+                Value="Transparent" />
+        <Setter Property="IsSpellCheckEnabled"
+                Value="False" />
+        <Setter Property="IsTextPredictionEnabled"
+                Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:CodeTextBox">
+                    <Grid Background="{TemplateBinding Background}">
+                        <StackPanel x:Name="CellsPanel"
+                                    Orientation="Horizontal"
+                                    Spacing="8"
+                                    HorizontalAlignment="Center"
+                                    IsHitTestVisible="False" />
+                        <ScrollViewer x:Name="ContentElement"
+                                      Opacity="0"
+                                      HorizontalScrollMode="Disabled"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollMode="Disabled"
+                                      VerticalScrollBarVisibility="Disabled"
+                                      IsTabStop="False"
+                                      ZoomMode="Disabled"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="local:CodeTextBoxCell">
+        <Setter Property="Width"
+                Value="40" />
+        <Setter Property="Height"
+                Value="48" />
+        <Setter Property="Background"
+                Value="{ThemeResource TextControlBackground}" />
+        <Setter Property="BorderBrush"
+                Value="{ThemeResource TextControlBorderBrush}" />
+        <Setter Property="BorderThickness"
+                Value="1" />
+        <Setter Property="CornerRadius"
+                Value="{ThemeResource ControlCornerRadius}" />
+        <Setter Property="Foreground"
+                Value="{ThemeResource TextControlForeground}" />
+        <Setter Property="FontSize"
+                Value="20" />
+        <Setter Property="FontWeight"
+                Value="SemiBold" />
+        <Setter Property="IsTabStop"
+                Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:CodeTextBoxCell">
+                    <Grid x:Name="RootGrid"
+                          Background="{TemplateBinding Background}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Focused">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Background"
+                                                Value="{ThemeResource TextControlBackgroundFocused}" />
+                                        <Setter Target="RootGrid.BorderBrush"
+                                                Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                                        <Setter Target="RootGrid.BorderThickness"
+                                                Value="2" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Error">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.BorderBrush"
+                                                Value="{ThemeResource SystemFillColorCriticalBrush}" />
+                                        <Setter Target="RootGrid.BorderThickness"
+                                                Value="2" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <TextBlock x:Name="ExitPresenter"
+                                   TextAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsTextScaleFactorEnabled="False" />
+                        <TextBlock x:Name="Presenter"
+                                   TextAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsTextScaleFactorEnabled="False" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style TargetType="local:ColorTextBox"
            BasedOn="{StaticResource DefaultTextBoxStyle}" />
     <Style TargetType="local:PrefixTextBox"

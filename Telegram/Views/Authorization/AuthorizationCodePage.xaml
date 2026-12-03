@@ -23,7 +23,7 @@
                     Grid.Row="1">
             <controls:AnimatedImage FrameSize="160,160"
                                     DecodeFrameType="Logical"
-                                    Source="{x:Bind ConvertAnimation(ViewModel.CodeInfo), FallbackValue='ms-appx:///Assets/Animations/AuthorizationStateWaitCode.tgs'}"
+                                    Source="{x:Bind ConvertAnimation(ViewModel.CodeInfo), Mode=OneWay, FallbackValue='ms-appx:///Assets/Animations/AuthorizationStateWaitCode.tgs'}"
                                     AutoPlay="True"
                                     LoopCount="1"
                                     IsCachingEnabled="False"
@@ -34,30 +34,37 @@
                        Text="{CustomResource YourCode}"
                        Style="{StaticResource TitleTextBlockStyle}"
                        TextAlignment="Center" />
-            <TextBlock common:TextBlockHelper.Markdown="{x:Bind ConvertType(ViewModel.CodeInfo), FallbackValue=''}"
+            <TextBlock common:TextBlockHelper.Markdown="{x:Bind ConvertType(ViewModel.CodeInfo), Mode=OneWay, FallbackValue=''}"
                        Style="{StaticResource BodyTextBlockStyle}"
                        TextAlignment="Center"
                        Padding="0,8,0,16" />
 
-            <TextBox x:Name="PrimaryInput"
-                     Text="{x:Bind ViewModel.Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                     Margin="0,12,0,4"
-                     InputScope="Digits"
-                     IsTextPredictionEnabled="False"
-                     PlaceholderText="{CustomResource Code}" />
+            <controls:CodeTextBox x:Name="PrimaryInput"
+                                  Text="{x:Bind ViewModel.Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  CodeLength="{x:Bind ViewModel.CodeLength, Mode=OneWay}"
+                                  AutomationProperties.Name="{CustomResource Code}"
+                                  InputScope="Digits"
+                                  Margin="0,12,0,4" />
 
             <muxc:ProgressBar IsIndeterminate="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                               Background="Transparent" />
 
             <Button x:Name="NextButton"
-                    Content="{x:Bind ConvertNext(ViewModel.CodeInfo, ViewModel.Code), FallbackValue=''}"
+                    Content="{x:Bind ConvertNext(ViewModel.CodeInfo, ViewModel.Code), Mode=OneWay, FallbackValue=''}"
                     Command="{x:Bind ViewModel.SendCommand}"
                     Style="{StaticResource AccentButtonStyle}"
                     HorizontalAlignment="Stretch"
                     Margin="0,4,0,8" />
 
+            <TextBlock Text="{x:Bind ViewModel.ResendText, Mode=OneWay}"
+                       Visibility="{x:Bind ViewModel.ResendText, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
+                       Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                       Style="{StaticResource BodyTextBlockStyle}"
+                       TextAlignment="Center"
+                       Margin="0,4" />
+
             <Button Command="{x:Bind ViewModel.ResendCommand}"
-                    Visibility="{x:Bind ViewModel.CodeInfo.NextType, Converter={StaticResource NullToVisibilityConverter}}"
+                    Visibility="{x:Bind ViewModel.CanResend, Mode=OneWay}"
                     Content="{CustomResource DidNotGetTheCode}"
                     Style="{StaticResource AccentTextButtonStyle}"
                     HorizontalAlignment="Center" />

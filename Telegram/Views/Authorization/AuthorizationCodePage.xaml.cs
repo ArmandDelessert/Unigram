@@ -49,6 +49,8 @@ namespace Telegram.Views.Authorization
             switch (e.PropertyName)
             {
                 case "SENT_CODE_INVALID":
+                    PrimaryInput.HasError = true;
+                    PrimaryInput.SelectAll();
                     VisualUtilities.ShakeView(PrimaryInput);
                     break;
             }
@@ -77,6 +79,7 @@ namespace Telegram.Views.Authorization
                 AuthenticationCodeTypeTelegramMessage => Strings.SentAppCode,
                 AuthenticationCodeTypeFragment => string.Format(Strings.SentFragmentCode, PhoneNumber.Format(codeInfo.PhoneNumber)),
                 AuthenticationCodeTypeSms => string.Format(Strings.SentSmsCode, PhoneNumber.Format(codeInfo.PhoneNumber)),
+                AuthenticationCodeTypeCall => string.Format(Strings.SentCallOnly, PhoneNumber.Format(codeInfo.PhoneNumber)),
                 _ => string.Empty
             };
         }

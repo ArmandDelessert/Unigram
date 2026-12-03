@@ -6,7 +6,6 @@
 //
 
 using System;
-using System.Text;
 using Telegram.Common;
 using Telegram.Entities;
 using Windows.UI.Xaml;
@@ -16,13 +15,10 @@ namespace Telegram.Controls
 {
     public partial class PhoneTextBox : TextBox
     {
-        private string _previousText = string.Empty;
-        private int _selectionStart;
+        private string _previousText = "+";
+        private int _selectionStart = 1;
 
-        private int _characterAction = -1;
-        private int _actionPosition;
-
-        private bool _ignoreOnPhoneChange;
+        private bool _formatting;
 
         private Country _country;
 
@@ -36,143 +32,70 @@ namespace Telegram.Controls
             TextChanged += OnTextChanged;
         }
 
-        private void Started()
+        private void OnTextChanging(TextBox sender, TextBoxTextChangingEventArgs args)
         {
-            var start = SelectionStart;
-            var after = Math.Max(0, Text.Length - _previousText.Length);
-            var count = Math.Max(0, _previousText.Length - Text.Length);
-
-            if (count == 0 && after == 1)
-            {
-                _characterAction = 1;
-            }
-            else if (count == 1 && after == 0)
-            {
-                if (_previousText[start] == ' ' && start > 0)
-                {
-                    _characterAction = 3;
-                    _actionPosition = start - 1;
-                }
-                else
-                {
-                    _characterAction = 2;
-                }
-            }
-            else
-            {
-                _characterAction = -1;
-            }
-        }
-
-        private string GetHint(string text)
-        {
-            var groups = PhoneNumber.Parse(text);
-            if (groups.Length < 1)
-            {
-                _country = null;
-                Country = null;
-
-                return null;
-            }
-
-            var builder = new StringBuilder();
-
-            for (int i = 0; i < groups.Length; i++)
-            {
-                for (int j = 0; j < groups[i]; j++)
-                {
-                    builder.Append('-');
-                }
-
-                if (i + 1 < groups.Length)
-                {
-                    builder.Append(' ');
-                }
-            }
-
-            if (Country.KeyedCountries.TryGetValue(text.Substring(0, groups[0]), out Country value))
-            {
-                _country = value;
-                Country = value;
-            }
-            else
-            {
-                _country = null;
-                Country = null;
-            }
-
-            return builder.ToString();
-        }
-
-        private void OnTextChanging(TextBox sender, TextBoxTextChangingEventArgs w)
-        {
-            Started();
-
-            if (_ignoreOnPhoneChange)
+            if (_formatting)
             {
                 return;
             }
 
-            int start = SelectionStart;
-            string phoneChars = "0123456789";
-            string str = Text;
-            if (_characterAction == 3)
-            {
-                str = str.Substring(0, _actionPosition) + str.Substring(_actionPosition + 1);
-                start--;
-            }
-            StringBuilder builder = new(str.Length);
-            for (int a = 0; a < str.Length; a++)
-            {
-                string ch = str.Substring(a, 1);
-                if (phoneChars.Contains(ch))
-                {
-                    builder.Append(ch);
-                }
-            }
-            _ignoreOnPhoneChange = true;
-            string hint = GetHint(builder.ToString());
-            if (hint != null)
-            {
-                for (int a = 0; a < builder.Length; a++)
-                {
-                    if (a < hint.Length)
-                    {
-                        if (hint[a] == ' ')
-                        {
-                            builder.Insert(a, ' ');
-                            a++;
-                            if (start == a && _characterAction != 2 && _characterAction != 3)
-                            {
-                                start++;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        builder.Insert(a, ' ');
-                        if (start == a + 1 && _characterAction != 2 && _characterAction != 3)
-                        {
-                            start++;
-                        }
-                        break;
-                    }
-                }
-            }
-            Text = $"+{builder}";
-            if (start + 1 >= 0)
-            {
-                _selectionStart = start + 1 <= Text.Length ? start + 1 : Text.Length;
-                SelectionStart = _selectionStart;
-            }
-            _ignoreOnPhoneChange = false;
+            var text = Text;
+            var caret = SelectionStart;
 
-            _previousText = Text;
+            var removedSeparator = text.Length == _previousText.Length - 1
+                && caret < _previousText.Length
+                && _previousText[caret] == ' '
+                && text == _previousText.Remove(caret, 1);
+
+            var formatted = PhoneNumber.FormatInput(text, caret, removedSeparator, out _selectionStart);
+            UpdateCountry(formatted);
+            SetFormattedText(formatted);
         }
 
         private void OnTextChanged(object sender, TextChangedEventArgs e)
         {
             SelectionStart = _selectionStart;
+        }
+
+        private void SetFormattedText(string formatted)
+        {
+            _formatting = true;
+
+            if (Text != formatted)
+            {
+                Text = formatted;
+            }
+
+            SelectionStart = _selectionStart;
+
+            _formatting = false;
+            _previousText = formatted;
+        }
+
+        private void UpdateCountry(string formatted)
+        {
+            var digits = formatted.Replace(" ", string.Empty).TrimStart('+');
+
+            var groups = PhoneNumber.Parse(digits);
+            if (groups.Length < 1)
+            {
+                _country = null;
+                Country = null;
+                return;
+            }
+
+            var code = digits.Substring(0, groups[0]);
+
+            // Several countries share a code (+1, +7): keep the one the user picked.
+            if (_country?.PhoneCode == code)
+            {
+                return;
+            }
+
+            Country.KeyedCountries.TryGetValue(code, out Country value);
+
+            _country = value;
+            Country = value;
         }
 
         #region Country
@@ -193,28 +116,28 @@ namespace Telegram.Controls
 
         private void OnCountryChanged(Country newValue, Country oldValue)
         {
-            if (newValue?.PhoneCode == oldValue?.PhoneCode)
-            {
-                return;
-            }
-
             if (newValue?.PhoneCode == _country?.PhoneCode)
             {
+                _country = newValue;
                 return;
             }
 
-            _ignoreOnPhoneChange = true;
-            _selectionStart = $"+{newValue?.PhoneCode}".Length;
+            if (newValue == null)
+            {
+                _country = null;
+                return;
+            }
 
-            Text = $"+{newValue?.PhoneCode}";
+            // Picking a country replaces the code and keeps the national number typed so far.
+            var digits = Text.Replace(" ", string.Empty).TrimStart('+');
+            var national = _country != null && digits.StartsWith(_country.PhoneCode, StringComparison.Ordinal)
+                ? digits.Substring(_country.PhoneCode.Length)
+                : string.Empty;
 
             _country = newValue;
 
-            _ignoreOnPhoneChange = false;
-            _previousText = string.Empty;
-
-            SelectionStart = Text.Length;
-            Started();
+            var text = newValue.PhoneCode + national;
+            SetFormattedText(PhoneNumber.FormatInput(text, text.Length, false, out _selectionStart));
         }
 
         #endregion

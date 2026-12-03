@@ -7,6 +7,7 @@
 
 using Telegram.Common;
 using Telegram.Controls;
+using Telegram.Td.Api;
 using Windows.UI.Xaml;
 
 namespace Telegram.Services
@@ -316,20 +317,19 @@ namespace Telegram.Services
             await dialog.ShowQueuedAsync(xamlRoot);
         }
 
-        private static string GetFloodWaitString(string error)
+        public static string GetFloodWaitText(int retryAfter)
         {
-            var time = error.ToInt32();
-            return string.Format(Strings.FloodWaitTime, Locale.FormatCallDuration(time));
+            return retryAfter > 0
+                ? string.Format(Strings.FloodWaitTime, Locale.FormatCallDuration(retryAfter))
+                : Strings.FloodWait;
         }
 
-        public static void ShowFloodWaitAlert(XamlRoot xamlRoot, string error)
+        public static void ShowFloodWaitAlert(XamlRoot xamlRoot, Error error)
         {
-            if (error == null || !error.StartsWith("FLOOD_WAIT"))
+            if (error.IsFloodWait(out int retryAfter))
             {
-                return;
+                ShowSimpleAlert(xamlRoot, GetFloodWaitText(retryAfter));
             }
-
-            ShowSimpleAlert(xamlRoot, GetFloodWaitString(error));
         }
 
         public static async void ShowAddUserAlert(XamlRoot xamlRoot, string error, bool channel)

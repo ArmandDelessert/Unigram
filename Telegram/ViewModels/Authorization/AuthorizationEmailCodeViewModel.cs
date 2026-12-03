@@ -27,9 +27,10 @@ namespace Telegram.ViewModels.Authorization
         {
             if (ClientService.AuthorizationState is AuthorizationStateWaitEmailCode waitEmailCode)
             {
-                CodeInfo = waitEmailCode.CodeInfo;
+                IsLoading = false;
 
-                RaisePropertyChanged(nameof(CodeInfo));
+                _submittedCode = null;
+                CodeInfo = waitEmailCode.CodeInfo;
             }
 
             return Task.CompletedTask;
@@ -63,22 +64,15 @@ namespace Telegram.ViewModels.Authorization
             set => Set(ref _codeInfo, value);
         }
 
-        private string _code;
+        private string _submittedCode;
+
+        private string _code = string.Empty;
         public string Code
         {
             get => _code;
             set
             {
-                Set(ref _code, value);
-
-                var length = 5;
-
-                if (_codeInfo != null)
-                {
-                    length = _codeInfo.Length;
-                }
-
-                if (_code.Length == length)
+                if (Set(ref _code, value ?? string.Empty) && _codeInfo?.Length > 0 && _code.Length == _codeInfo.Length && _code != _submittedCode)
                 {
                     SendExecute();
                 }
@@ -90,9 +84,8 @@ namespace Telegram.ViewModels.Authorization
         public RelayCommand SendCommand { get; }
         private async void SendExecute()
         {
-            if (_codeInfo == null)
+            if (_codeInfo == null || IsLoading)
             {
-                //...
                 return;
             }
 
@@ -103,6 +96,7 @@ namespace Telegram.ViewModels.Authorization
             }
 
             IsLoading = true;
+            _submittedCode = _code;
 
             var response = await ClientService.SendAsync(new CheckAuthenticationEmailCode(new EmailAddressAuthenticationCode(_code)));
             if (response is Error error)
@@ -114,9 +108,17 @@ namespace Telegram.ViewModels.Authorization
                 {
                     await ShowPopupAsync(Strings.CodeExpired, Strings.RestorePasswordNoEmailTitle, Strings.OK);
                 }
-                else if (error.MessageEquals(ErrorType.CODE_INVALID))
+                else if (error.Message.Contains("CODE_INVALID") || error.Message.Contains("CODE_EMPTY"))
                 {
-                    await ShowPopupAsync(Strings.InvalidCode, Strings.RestorePasswordNoEmailTitle, Strings.OK);
+                    RaisePropertyChanged("CODE_INVALID");
+                }
+                else if (error.IsFloodWait(out int retryAfter))
+                {
+                    await ShowPopupAsync(AlertsService.GetFloodWaitText(retryAfter), Strings.AppName, Strings.OK);
+                }
+                else if (error.Code != -1000)
+                {
+                    await ShowPopupAsync(error.Message, Strings.AppName, Strings.OK);
                 }
             }
         }

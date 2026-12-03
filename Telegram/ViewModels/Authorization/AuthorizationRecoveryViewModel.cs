@@ -12,6 +12,8 @@ using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Td.Api;
+using Telegram.Views.Authorization;
+using Telegram.Views.Settings.Password;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
 
@@ -31,6 +33,8 @@ namespace Telegram.ViewModels.Authorization
         {
             if (ClientService.AuthorizationState is AuthorizationStateWaitPassword waitPassword)
             {
+                IsLoading = false;
+
                 _parameters = waitPassword;
                 RecoveryEmailAddressPattern = waitPassword.RecoveryEmailAddressPattern;
             }
@@ -52,104 +56,94 @@ namespace Telegram.ViewModels.Authorization
             set => Set(ref _recoveryCode, value);
         }
 
-        private bool _isResettable;
-        public bool IsResettable
-        {
-            get => _isResettable;
-            set => Set(ref _isResettable, value);
-        }
-
         public RelayCommand SendCommand { get; }
         private async void SendExecute()
         {
-            if (string.IsNullOrEmpty(_recoveryCode))
+            var code = _recoveryCode?.Trim();
+            if (string.IsNullOrEmpty(code))
             {
                 RaisePropertyChanged("RECOVERY_CODE_INVALID");
                 return;
             }
 
-            var response = await ClientService.SendAsync(new RecoverAuthenticationPassword(_recoveryCode, string.Empty, string.Empty));
-            if (response is Error error)
+            if (_parameters?.HasPassportData == true)
             {
-                Logger.Error(error.Message);
-
-                if (error.MessageEquals(ErrorType.CODE_INVALID))
+                var confirm = await ShowPopupAsync(Strings.TurnPasswordOffPassport, Strings.AppName, Strings.Continue, Strings.Cancel);
+                if (confirm != ModalPopupResult.Primary)
                 {
-                    RecoveryCode = string.Empty;
-                    RaisePropertyChanged("RECOVERY_CODE_INVALID");
-                }
-                else if (error.CodeEquals(ErrorCode.FLOOD))
-                {
-                    AlertsService.ShowFloodWaitAlert(XamlRoot, error.Message);
-                    //await new MessageDialog($"{Resources.FloodWaitString}\r\n\r\n({result.Error.Message})", Resources.Error).ShowAsync();
+                    return;
                 }
             }
-        }
 
-        public async void Forgot()
-        {
-            if (_parameters == null)
+            IsLoading = true;
+
+            // The code is checked before asking for a new password, so a mistyped code does not
+            // send the user through two popups first.
+            var response = await ClientService.SendAsync(new CheckAuthenticationPasswordRecoveryCode(code));
+            if (response is Error error)
             {
-                // TODO: ...
+                IsLoading = false;
+                await HandleErrorAsync(error);
                 return;
             }
 
-            if (_parameters.HasRecoveryEmailAddress)
-            {
-                IsLoading = true;
+            IsLoading = false;
 
-                var response = await ClientService.SendAsync(new RequestAuthenticationPasswordRecovery());
-                if (response is Error error)
-                {
-                    IsLoading = false;
-                    await ShowPopupAsync(error.Message, Strings.AppName, Strings.OK);
-                }
-            }
-            else
+            var password = new SettingsPasswordCreatePopup();
+            if (ModalPopupResult.Primary != await ShowPopupAsync(password))
             {
-                await ShowPopupAsync(Strings.RestorePasswordNoEmailText, Strings.RestorePasswordNoEmailTitle, Strings.OK);
-                IsResettable = true;
+                return;
+            }
+
+            var hint = new SettingsPasswordHintPopup(null, null, password.Password);
+            if (ModalPopupResult.Primary != await ShowPopupAsync(hint))
+            {
+                return;
+            }
+
+            IsLoading = true;
+
+            response = await ClientService.SendAsync(new RecoverAuthenticationPassword(code, password.Password, hint.Hint ?? string.Empty));
+            if (response is Error recoverError)
+            {
+                IsLoading = false;
+                await HandleErrorAsync(recoverError);
             }
         }
 
-        public async void Reset()
+        private async Task HandleErrorAsync(Error error)
         {
-            var confirm = await ShowPopupAsync(Strings.ResetMyAccountWarningText, Strings.ResetMyAccountWarning, Strings.ResetMyAccountWarningReset, Strings.Cancel);
+            Logger.Error(error.Message);
+
+            if (error.MessageEquals(ErrorType.CODE_INVALID) || error.MessageEquals(ErrorType.CODE_EMPTY) || error.Message == "Invalid recovery code")
+            {
+                RecoveryCode = string.Empty;
+                RaisePropertyChanged("RECOVERY_CODE_INVALID");
+            }
+            else if (error.MessageEquals(ErrorType.PASSWORD_RECOVERY_EXPIRED) || error.MessageEquals(ErrorType.PASSWORD_RECOVERY_NA))
+            {
+                NavigationService.Navigate(typeof(AuthorizationPasswordPage));
+            }
+            else if (error.IsFloodWait(out int retryAfter))
+            {
+                await ShowPopupAsync(AlertsService.GetFloodWaitText(retryAfter), Strings.AppName, Strings.OK);
+            }
+            else if (error.Code != -1000)
+            {
+                await ShowPopupAsync(error.Message, Strings.AppName, Strings.OK);
+            }
+        }
+
+        public async void Trouble()
+        {
+            var confirm = await ShowPopupAsync(Strings.RestoreEmailTroubleText, Strings.RestorePasswordNoEmailTitle, Strings.OK, Strings.ResetAccount);
             if (confirm == ModalPopupResult.Primary)
             {
-                IsLoading = true;
-
-                var response = await ClientService.SendAsync(new DeleteAccount("Forgot password", string.Empty));
-                if (response is Ok)
-                {
-                    //var logout = await LegacyService.LogOutAsync();
-
-                    //var state = new SignUpPage.NavigationParameters
-                    //{
-                    //    PhoneNumber = _parameters.PhoneNumber,
-                    //    PhoneCode = _parameters.PhoneCode,
-                    //    Result = _parameters.Result,
-                    //};
-
-                    //NavigationService.Navigate(typeof(SignUpPage), state);
-                }
-                else if (response is Error error)
-                {
-                    IsLoading = false;
-
-                    if (error.Message.Contains("2FA_RECENT_CONFIRM"))
-                    {
-                        await ShowPopupAsync(Strings.ResetAccountCancelledAlert, Strings.AppName, Strings.OK);
-                    }
-                    else if (error.Message.StartsWith("2FA_CONFIRM_WAIT_"))
-                    {
-                        // TODO: show info
-                    }
-                    else
-                    {
-                        await ShowPopupAsync(error.Message, Strings.AppName, Strings.OK);
-                    }
-                }
+                NavigationService.Navigate(typeof(AuthorizationPasswordPage), true);
+            }
+            else if (confirm == ModalPopupResult.Secondary)
+            {
+                AuthorizationPasswordViewModel.ResetAccount(this);
             }
         }
     }

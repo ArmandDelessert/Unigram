@@ -65,6 +65,18 @@ namespace Telegram.ViewModels.Authorization
                 {
                     await ShowPopupAsync(Strings.EmailNotAllowed, Strings.RestorePasswordNoEmailTitle, Strings.OK);
                 }
+                else if (error.Message == "EMAIL_HASH_EXPIRED")
+                {
+                    await ShowPopupAsync(Strings.CodeExpired, Strings.RestorePasswordNoEmailTitle, Strings.OK);
+                }
+                else if (error.IsFloodWait(out int retryAfter))
+                {
+                    await ShowPopupAsync(AlertsService.GetFloodWaitText(retryAfter), Strings.AppName, Strings.OK);
+                }
+                else if (error.Code != -1000)
+                {
+                    await ShowPopupAsync(error.Message, Strings.AppName, Strings.OK);
+                }
             }
         }
     }

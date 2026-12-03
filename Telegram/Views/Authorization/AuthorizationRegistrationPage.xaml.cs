@@ -10,6 +10,7 @@ using Telegram.Controls;
 using Telegram.Navigation.Services;
 using Telegram.ViewModels.Authorization;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Navigation;
 
@@ -22,6 +23,34 @@ namespace Telegram.Views.Authorization
         public AuthorizationRegistrationPage()
         {
             InitializeComponent();
+            InitializeTermsLabel();
+        }
+
+        // The string marks the link with a pair of asterisks.
+        private void InitializeTermsLabel()
+        {
+            var text = Strings.TermsOfServiceLogin;
+            var start = text.IndexOf('*');
+            var end = text.LastIndexOf('*');
+
+            if (start < 0 || end <= start)
+            {
+                TermsLabel.Text = text.Replace("*", string.Empty);
+                return;
+            }
+
+            var link = new Hyperlink();
+            link.Inlines.Add(new Run { Text = text.Substring(start + 1, end - start - 1) });
+            link.Click += Terms_Click;
+
+            TermsLabel.Inlines.Add(new Run { Text = text.Substring(0, start) });
+            TermsLabel.Inlines.Add(link);
+            TermsLabel.Inlines.Add(new Run { Text = text.Substring(end + 1) });
+        }
+
+        private void Terms_Click(Hyperlink sender, HyperlinkClickEventArgs args)
+        {
+            ViewModel.ShowTerms();
         }
 
         protected override void OnNavigatedTo(NavigatedEventArgs e)
@@ -49,6 +78,9 @@ namespace Telegram.Views.Authorization
             {
                 case "FIRSTNAME_INVALID":
                     VisualUtilities.ShakeView(PrimaryInput);
+                    break;
+                case "LASTNAME_INVALID":
+                    VisualUtilities.ShakeView(SecondaryInput);
                     break;
             }
         }

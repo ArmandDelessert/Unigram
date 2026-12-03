@@ -38,6 +38,12 @@ namespace Telegram.Services
 
         Task<Object> SetAuthenticationPhoneNumberAsync(SetAuthenticationPhoneNumber function);
         void RequestQrCodeAuthentication(Vector<long> otherUserIds);
+
+        /// <summary>
+        /// The number the current sign-in sent a code to, or null. TDLib forgets it after the
+        /// code step, and the steps after it still name it.
+        /// </summary>
+        string AuthorizationPhoneNumber { get; }
     }
 
     // TODO: Name collides with Td.Api.Session.
@@ -185,6 +191,11 @@ namespace Telegram.Services
 
         private bool _loggingOut;
         private bool _continueOnLogOut;
+
+        private AuthorizationState _authorizationState;
+
+        private string _authorizationPhoneNumber;
+        public string AuthorizationPhoneNumber => _authorizationPhoneNumber;
         private Function _continueOnLogOutAction;
         private TaskCompletionSource<Object> _continueResult;
 
@@ -234,6 +245,23 @@ namespace Telegram.Services
 
         public void Handle(UpdateAuthorizationState update)
         {
+            var previous = _authorizationState;
+            _authorizationState = update.AuthorizationState;
+
+            if (update.AuthorizationState is AuthorizationStateWaitCode waitCode)
+            {
+                _authorizationPhoneNumber = waitCode.CodeInfo.PhoneNumber;
+            }
+            else if (update.AuthorizationState is AuthorizationStateWaitPhoneNumber or AuthorizationStateWaitOtherDeviceConfirmation)
+            {
+                _authorizationPhoneNumber = null;
+            }
+
+            if (update.AuthorizationState is AuthorizationStateReady && IsSignIn(previous) && TryDropDuplicate())
+            {
+                return;
+            }
+
             if (update.AuthorizationState is AuthorizationStateLoggingOut && !_continueOnLogOut)
             {
                 _loggingOut = true;
@@ -297,6 +325,42 @@ namespace Telegram.Services
                     }
                 });
             }
+        }
+
+        private static bool IsSignIn(AuthorizationState previous)
+        {
+            return previous is AuthorizationStateWaitPhoneNumber
+                or AuthorizationStateWaitOtherDeviceConfirmation
+                or AuthorizationStateWaitPremiumPurchase
+                or AuthorizationStateWaitCode
+                or AuthorizationStateWaitEmailAddress
+                or AuthorizationStateWaitEmailCode
+                or AuthorizationStateWaitPassword
+                or AuthorizationStateWaitRegistration;
+        }
+
+        // Signing in to an account that is already here, on the same environment, leaves the new
+        // session for the existing one. The phone step checks the number first, but a QR code, a
+        // passkey or a number formatted another way reach this point.
+        private bool TryDropDuplicate()
+        {
+            var userId = ClientService.Options.MyId;
+            if (userId == 0)
+            {
+                return false;
+            }
+
+            foreach (var session in _lifetimeService.Items)
+            {
+                if (session != this && session.UserId == userId && session.Settings.UseTestDC == Settings.UseTestDC)
+                {
+                    _lifetimeService.PreviousItem = session;
+                    ClientService.Send(new LogOut());
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         #endregion

@@ -69,9 +69,9 @@ namespace Telegram.Views.Settings.Password
                 {
                     Logger.Error(error.Message);
 
-                    if (error.CodeEquals(ErrorCode.FLOOD))
+                    if (error.IsFloodWait(out _))
                     {
-                        AlertsService.ShowFloodWaitAlert(XamlRoot, error.Message);
+                        AlertsService.ShowFloodWaitAlert(XamlRoot, error);
                     }
                     else
                     {

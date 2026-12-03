@@ -49,6 +49,7 @@ namespace Telegram.ViewModels.Authorization
 
             var authState = ClientService.AuthorizationState;
             var waitState = authState is AuthorizationStateWaitPhoneNumber
+                or AuthorizationStateWaitPremiumPurchase
                 or AuthorizationStateWaitCode
                 or AuthorizationStateWaitPassword
                 or AuthorizationStateWaitEmailAddress
@@ -77,24 +78,14 @@ namespace Telegram.ViewModels.Authorization
 
                             if (mode == QrCodeMode.Primary)
                             {
-                                var userIds = new MutableVector<long>();
-
-                                foreach (var session in _lifetimeService.Items)
-                                {
-                                    if (Settings.UseTestDC == session.Settings.UseTestDC && session.UserId != 0)
-                                    {
-                                        userIds.Add(session.UserId);
-                                    }
-                                }
-
                                 // If auth state is not WaitPhoneNumber we force a log out to avoid AUTH_TOKEN_ALREADY_ACCEPTED
                                 if (authState is not AuthorizationStateWaitPhoneNumber)
                                 {
-                                    Session.RequestQrCodeAuthentication(userIds);
+                                    Session.RequestQrCodeAuthentication(GetOtherUserIds());
                                 }
                                 else
                                 {
-                                    ClientService.Send(new RequestQrCodeAuthentication(userIds));
+                                    ClientService.Send(new RequestQrCodeAuthentication(GetOtherUserIds()));
                                 }
                             }
 
@@ -104,6 +95,11 @@ namespace Telegram.ViewModels.Authorization
 
                     BeginOnUIThread(() => Delegate?.UpdateQrCodeMode(QrCodeMode.Disabled));
                 });
+
+                if (authState is AuthorizationStateWaitCode waitCode && string.IsNullOrEmpty(_phoneNumber?.Trim('+')))
+                {
+                    PhoneNumber = Common.PhoneNumber.Format(waitCode.CodeInfo.PhoneNumber);
+                }
             }
             else if (authState is AuthorizationStateWaitOtherDeviceConfirmation waitOtherDeviceConfirmation)
             {
@@ -118,7 +114,51 @@ namespace Telegram.ViewModels.Authorization
                 }
             }
 
+            if (authState is AuthorizationStateWaitPremiumPurchase premiumPurchase)
+            {
+                IsLoading = false;
+                ShowPremiumPurchaseRequired(premiumPurchase);
+            }
+
             return Task.CompletedTask;
+        }
+
+        // The server asks for a store subscription before it sends the code. There is no store
+        // product to buy here, so explain the fee and stay on this step: another number or the
+        // QR code still work from here.
+        private async void ShowPremiumPurchaseRequired(AuthorizationStateWaitPremiumPurchase premiumPurchase)
+        {
+            var message = Strings.SMSFee1Text + "\n\n" + Strings.SMSFee2Text;
+            var support = string.IsNullOrEmpty(premiumPurchase.SupportEmailAddress)
+                ? string.Empty
+                : Strings.ContactSupport;
+
+            var confirm = await ShowPopupAsync(message, Strings.SMSFeeTitle, Strings.OK, support);
+            if (confirm == ModalPopupResult.Secondary)
+            {
+                var uri = "mailto:" + premiumPurchase.SupportEmailAddress;
+                if (premiumPurchase.SupportEmailSubject.Length > 0)
+                {
+                    uri += "?subject=" + Uri.EscapeDataString(premiumPurchase.SupportEmailSubject);
+                }
+
+                MessageHelper.OpenUrl(null, null, uri);
+            }
+        }
+
+        private MutableVector<long> GetOtherUserIds()
+        {
+            var userIds = new MutableVector<long>();
+
+            foreach (var session in _lifetimeService.Items)
+            {
+                if (Settings.UseTestDC == session.Settings.UseTestDC && session.UserId != 0)
+                {
+                    userIds.Add(session.UserId);
+                }
+            }
+
+            return userIds;
         }
 
         protected override void OnNavigatedFrom(NavigationState suspensionState, bool suspending)
@@ -172,7 +212,7 @@ namespace Telegram.ViewModels.Authorization
                 }
             }
 
-            if (country != null && SelectedCountry == null && string.IsNullOrEmpty(PhoneNumber))
+            if (country != null && SelectedCountry == null && string.IsNullOrEmpty(PhoneNumber?.Trim('+')))
             {
                 BeginOnUIThread(() =>
                 {
@@ -220,9 +260,9 @@ namespace Telegram.ViewModels.Authorization
 
         public void Switch()
         {
-            if (ClientService.AuthorizationState is AuthorizationStateWaitPhoneNumber)
+            if (ClientService.AuthorizationState is AuthorizationStateWaitPhoneNumber or AuthorizationStateWaitPremiumPurchase)
             {
-                ClientService.Send(new RequestQrCodeAuthentication(null));
+                ClientService.Send(new RequestQrCodeAuthentication(GetOtherUserIds()));
             }
         }
 
@@ -230,7 +270,7 @@ namespace Telegram.ViewModels.Authorization
         private async void SendExecute()
         {
             var phoneNumber = _phoneNumber?.Trim('+').Replace(" ", string.Empty);
-            if (string.IsNullOrEmpty(_phoneNumber))
+            if (string.IsNullOrEmpty(phoneNumber))
             {
                 RaisePropertyChanged("PHONE_NUMBER_INVALID");
                 return;
@@ -238,19 +278,19 @@ namespace Telegram.ViewModels.Authorization
 
             foreach (var session in _lifetimeService.Items)
             {
-                // We don't want to check other accounts if current one is test
-                if (Settings.UseTestDC || session.Settings.UseTestDC)
+                // The same number on the other environment is a different account
+                if (Settings.UseTestDC != session.Settings.UseTestDC)
                 {
                     continue;
                 }
 
                 var user = session.ClientService.GetUser(session.UserId);
-                if (user == null)
+                if (user == null || string.IsNullOrEmpty(user.PhoneNumber))
                 {
                     continue;
                 }
 
-                if (user.PhoneNumber.Contains(phoneNumber) || phoneNumber.Contains(user.PhoneNumber))
+                if (user.PhoneNumber == phoneNumber)
                 {
                     var confirm = await ShowPopupAsync(Strings.AccountAlreadyLoggedIn, Strings.AppName, Strings.AccountSwitch, Strings.OK);
                     if (confirm == ModalPopupResult.Primary)
@@ -299,17 +339,9 @@ namespace Telegram.ViewModels.Authorization
                     //needShowInvalidAlert(req.phone_number, true);
                     await ShowPopupAsync(Strings.BannedPhoneNumber, Strings.AppName, Strings.OK);
                 }
-                else if (error.MessageEquals(ErrorType.PHONE_CODE_EMPTY) || error.MessageEquals(ErrorType.PHONE_CODE_INVALID))
+                else if (error.IsFloodWait(out int retryAfter))
                 {
-                    await ShowPopupAsync(Strings.InvalidCode, Strings.AppName, Strings.OK);
-                }
-                else if (error.MessageEquals(ErrorType.PHONE_CODE_EXPIRED))
-                {
-                    await ShowPopupAsync(Strings.CodeExpired, Strings.AppName, Strings.OK);
-                }
-                else if (error.Message.StartsWith("FLOOD_WAIT"))
-                {
-                    await ShowPopupAsync(Strings.FloodWait, Strings.AppName, Strings.OK);
+                    await ShowPopupAsync(AlertsService.GetFloodWaitText(retryAfter), Strings.AppName, Strings.OK);
                 }
                 else if (error.Code != -1000)
                 {

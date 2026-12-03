@@ -63,6 +63,13 @@
                     Style="{StaticResource AccentButtonStyle}"
                     HorizontalAlignment="Stretch"
                     Margin="0,4,0,8" />
+
+            <TextBlock x:Name="TermsLabel"
+                       Visibility="{x:Bind ViewModel.TermsOfService, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
+                       Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       TextAlignment="Center"
+                       Margin="0,8,0,0" />
         </StackPanel>
 
         <controls:VersionLabel VerticalAlignment="Bottom"

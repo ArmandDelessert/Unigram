@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
 using System.Threading.Tasks;
 using Telegram.Common;
 using Telegram.Controls;
@@ -12,6 +13,8 @@ using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Td.Api;
+using Telegram.Views.Authorization;
+using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
 
@@ -20,6 +23,12 @@ namespace Telegram.ViewModels.Authorization
     public partial class AuthorizationCodeViewModel : ViewModelBase
     {
         private bool _confirmedGoBack;
+
+        private DispatcherTimer _timer;
+        private int _remaining;
+        private bool _calling;
+
+        private string _submittedCode;
 
         public AuthorizationCodeViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator)
             : base(clientService, settingsService, aggregator)
@@ -30,14 +39,28 @@ namespace Telegram.ViewModels.Authorization
 
         protected override Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
         {
+            // TDLib reports WaitCode again after a successful resend, with the new type, length
+            // and timeout, and the router refreshes this page with it.
             if (ClientService.AuthorizationState is AuthorizationStateWaitCode waitCode)
             {
-                _codeInfo = waitCode.CodeInfo;
+                IsLoading = false;
 
-                RaisePropertyChanged(nameof(CodeInfo));
+                _submittedCode = null;
+                _code = string.Empty;
+                RaisePropertyChanged(nameof(Code));
+
+                CodeInfo = waitCode.CodeInfo;
+                CodeLength = GetLength(waitCode.CodeInfo.Type);
+
+                StartCountdown(waitCode.CodeInfo);
             }
 
             return Task.CompletedTask;
+        }
+
+        protected override void OnNavigatedFrom(NavigationState suspensionState, bool suspending)
+        {
+            _timer?.Stop();
         }
 
         public override async void NavigatingFrom(NavigatingEventArgs args)
@@ -52,10 +75,35 @@ namespace Telegram.ViewModels.Authorization
                 var confirm = await ShowPopupAsync(message, title, Strings.Edit, Strings.Close);
                 if (confirm == ModalPopupResult.Primary)
                 {
-                    _confirmedGoBack = true;
-                    NavigationService.GoBack();
+                    ReturnToPhoneNumber();
                 }
             }
+        }
+
+        private void ReturnToPhoneNumber()
+        {
+            _confirmedGoBack = true;
+
+            if (NavigationService.CanGoBack)
+            {
+                NavigationService.GoBack();
+            }
+            else
+            {
+                NavigationService.Navigate(typeof(AuthorizationPage));
+            }
+        }
+
+        private static int GetLength(AuthenticationCodeType type)
+        {
+            return type switch
+            {
+                AuthenticationCodeTypeTelegramMessage telegramMessage => telegramMessage.Length,
+                AuthenticationCodeTypeSms sms => sms.Length,
+                AuthenticationCodeTypeFragment fragment => fragment.Length,
+                AuthenticationCodeTypeCall call => call.Length,
+                _ => 0
+            };
         }
 
         private AuthenticationCodeInfo _codeInfo;
@@ -65,23 +113,20 @@ namespace Telegram.ViewModels.Authorization
             set => Set(ref _codeInfo, value);
         }
 
-        private string _code;
+        private int _codeLength;
+        public int CodeLength
+        {
+            get => _codeLength;
+            set => Set(ref _codeLength, value);
+        }
+
+        private string _code = string.Empty;
         public string Code
         {
             get => _code;
             set
             {
-                Set(ref _code, value);
-
-                var length = _codeInfo?.Type switch
-                {
-                    AuthenticationCodeTypeTelegramMessage telegramType => telegramType.Length,
-                    AuthenticationCodeTypeFragment fragmentType => fragmentType.Length,
-                    AuthenticationCodeTypeSms smsType => smsType.Length,
-                    _ => 5,
-                };
-
-                if (_code.Length == length)
+                if (Set(ref _code, value ?? string.Empty) && _codeLength > 0 && _code.Length == _codeLength && _code != _submittedCode)
                 {
                     SendExecute();
                 }
@@ -90,12 +135,112 @@ namespace Telegram.ViewModels.Authorization
 
         public string PhoneNumber => _codeInfo?.PhoneNumber;
 
+        #region Resend
+
+        private string _resendText;
+        public string ResendText
+        {
+            get => _resendText;
+            set => Set(ref _resendText, value);
+        }
+
+        private bool _canResend;
+        public bool CanResend
+        {
+            get => _canResend;
+            set => Set(ref _canResend, value);
+        }
+
+        private void StartCountdown(AuthenticationCodeInfo codeInfo)
+        {
+            _timer?.Stop();
+            _calling = false;
+
+            // A code sent to the app can be resent straight away; a call or another SMS only
+            // once the server's timeout has passed, and the call is then requested unasked.
+            _remaining = codeInfo.NextType == null || (codeInfo.Type is AuthenticationCodeTypeTelegramMessage && codeInfo.NextType is not AuthenticationCodeTypeCall)
+                ? 0
+                : codeInfo.Timeout;
+
+            if (_remaining > 0)
+            {
+                if (_timer == null)
+                {
+                    _timer = new DispatcherTimer
+                    {
+                        Interval = TimeSpan.FromSeconds(1)
+                    };
+                    _timer.Tick += OnTick;
+                }
+
+                _timer.Start();
+            }
+
+            UpdateResend();
+        }
+
+        private void OnTick(object sender, object e)
+        {
+            _remaining--;
+
+            if (_remaining <= 0)
+            {
+                _timer.Stop();
+
+                if (_codeInfo?.NextType is AuthenticationCodeTypeCall)
+                {
+                    _calling = true;
+                    UpdateResend();
+
+                    ResendExecute();
+                    return;
+                }
+            }
+
+            UpdateResend();
+        }
+
+        private void UpdateResend()
+        {
+            var nextType = _codeInfo?.NextType;
+            if (nextType == null)
+            {
+                ResendText = null;
+                CanResend = false;
+            }
+            else if (_calling)
+            {
+                ResendText = Strings.Calling;
+                CanResend = false;
+            }
+            else if (_remaining > 0)
+            {
+                var format = nextType switch
+                {
+                    AuthenticationCodeTypeCall => Strings.CallText,
+                    AuthenticationCodeTypeSms or AuthenticationCodeTypeSmsWord or AuthenticationCodeTypeSmsPhrase => Strings.SmsAvailableIn,
+                    _ => null
+                };
+
+                ResendText = format == null
+                    ? null
+                    : string.Format(format, _remaining / 60, _remaining % 60);
+                CanResend = false;
+            }
+            else
+            {
+                ResendText = null;
+                CanResend = true;
+            }
+        }
+
+        #endregion
+
         public RelayCommand SendCommand { get; }
         private async void SendExecute()
         {
-            if (_codeInfo == null)
+            if (_codeInfo == null || IsLoading)
             {
-                //...
                 return;
             }
 
@@ -114,6 +259,7 @@ namespace Telegram.ViewModels.Authorization
             }
 
             IsLoading = true;
+            _submittedCode = _code;
 
             var response = await ClientService.SendAsync(new CheckAuthenticationCode(_code));
             if (response is Error error)
@@ -121,38 +267,32 @@ namespace Telegram.ViewModels.Authorization
                 IsLoading = false;
                 Logger.Error(error.Message);
 
-                if (error.MessageEquals(ErrorType.PHONE_NUMBER_INVALID))
+                if (error.MessageEquals(ErrorType.PHONE_CODE_EMPTY) || error.MessageEquals(ErrorType.PHONE_CODE_INVALID))
                 {
-                    await ShowPopupAsync(error.Message, Strings.InvalidPhoneNumber, Strings.OK);
-                }
-                else if (error.MessageEquals(ErrorType.PHONE_CODE_EMPTY) || error.MessageEquals(ErrorType.PHONE_CODE_INVALID))
-                {
-                    await ShowPopupAsync(error.Message, Strings.InvalidCode, Strings.OK);
+                    RaisePropertyChanged("SENT_CODE_INVALID");
                 }
                 else if (error.MessageEquals(ErrorType.PHONE_CODE_EXPIRED))
                 {
-                    NavigationService.GoBack();
-                    //NavigationService.Frame.ForwardStack.Clear();
-
-                    await ShowPopupAsync(error.Message, Strings.CodeExpired, Strings.OK);
+                    ReturnToPhoneNumber();
+                    await ShowPopupAsync(Strings.CodeExpired, Strings.AppName, Strings.OK);
                 }
-                else if (error.MessageEquals(ErrorType.FIRSTNAME_INVALID))
+                else if (error.MessageEquals(ErrorType.PHONE_NUMBER_INVALID))
                 {
-                    NavigationService.GoBack();
-                    NavigationService.ClearForwardStack();
-
-                    await ShowPopupAsync(error.Message, Strings.InvalidFirstName, Strings.OK);
+                    ReturnToPhoneNumber();
+                    await ShowPopupAsync(Strings.InvalidPhoneNumber, Strings.AppName, Strings.OK);
                 }
-                else if (error.MessageEquals(ErrorType.LASTNAME_INVALID))
+                else if (error.MessageEquals(ErrorType.PHONE_NUMBER_BANNED))
                 {
-                    NavigationService.GoBack();
-                    //NavigationService.Frame.ForwardStack.Clear();
-
-                    await ShowPopupAsync(error.Message, Strings.InvalidLastName, Strings.OK);
+                    ReturnToPhoneNumber();
+                    await ShowPopupAsync(Strings.BannedPhoneNumber, Strings.AppName, Strings.OK);
                 }
-                else if (error.Message.StartsWith("FLOOD_WAIT"))
+                else if (error.IsFloodWait(out int retryAfter))
                 {
-                    await ShowPopupAsync(Strings.FloodWait, Strings.AppName, Strings.OK);
+                    await ShowPopupAsync(AlertsService.GetFloodWaitText(retryAfter), Strings.AppName, Strings.OK);
+                }
+                else if (error.Message == "Application update is needed to log in")
+                {
+                    await ShowPopupAsync(Strings.UpdateAppAlert, Strings.AppName, Strings.OK);
                 }
                 else if (error.Code != -1000)
                 {
@@ -164,25 +304,30 @@ namespace Telegram.ViewModels.Authorization
         public RelayCommand ResendCommand { get; }
         private async void ResendExecute()
         {
-            if (_codeInfo == null)
-            {
-                //...
-                return;
-            }
-
-            if (_codeInfo.NextType == null)
+            if (_codeInfo?.NextType == null)
             {
                 return;
             }
 
             IsLoading = true;
 
-            var function = new ResendAuthenticationCode(new ResendCodeReasonUserRequest());
-
-            var response = await ClientService.SendAsync(function);
+            var response = await ClientService.SendAsync(new ResendAuthenticationCode(new ResendCodeReasonUserRequest()));
             if (response is Error error)
             {
+                IsLoading = false;
+                Logger.Error(error.Message);
 
+                _calling = false;
+                UpdateResend();
+
+                if (error.IsFloodWait(out int retryAfter))
+                {
+                    await ShowPopupAsync(AlertsService.GetFloodWaitText(retryAfter), Strings.AppName, Strings.OK);
+                }
+                else if (error.Message != "SEND_CODE_UNAVAILABLE" && error.Code != -1000)
+                {
+                    await ShowPopupAsync(error.Message, Strings.AppName, Strings.OK);
+                }
             }
         }
     }

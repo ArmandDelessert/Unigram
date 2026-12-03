@@ -50,6 +50,54 @@ namespace Telegram.Common
             return result.ToString();
         }
 
+        /// <summary>
+        /// Formats what the user typed as "+digits" in groups, and moves the caret so that it
+        /// stays after the same number of digits it followed in <paramref name="text"/>.
+        /// </summary>
+        /// <param name="deleteDigitBeforeCaret">
+        /// The edit removed a group separator: the digit before it goes too, otherwise the
+        /// separator would come straight back and backspace would appear to do nothing.
+        /// </param>
+        public static string FormatInput(string text, int caret, bool deleteDigitBeforeCaret, out int newCaret)
+        {
+            var digits = new StringBuilder(text.Length);
+            var digitsBeforeCaret = 0;
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] is >= '0' and <= '9')
+                {
+                    digits.Append(text[i]);
+
+                    if (i < caret)
+                    {
+                        digitsBeforeCaret++;
+                    }
+                }
+            }
+
+            if (deleteDigitBeforeCaret && digitsBeforeCaret > 0)
+            {
+                digits.Remove(digitsBeforeCaret - 1, 1);
+                digitsBeforeCaret--;
+            }
+
+            var formatted = Format(digits.ToString());
+
+            newCaret = 1;
+
+            for (int i = 1; i < formatted.Length && digitsBeforeCaret > 0; i++)
+            {
+                if (formatted[i] != ' ')
+                {
+                    digitsBeforeCaret--;
+                    newCaret = i + 1;
+                }
+            }
+
+            return formatted;
+        }
+
         public static int[] Parse(string number)
         {
             var len = number.Length;

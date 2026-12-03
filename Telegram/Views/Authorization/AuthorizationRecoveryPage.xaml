@@ -33,7 +33,7 @@
             <TextBlock x:Name="TitleLabel"
                        Text="{CustomResource LoginPassword}"
                        Style="{StaticResource TitleTextBlockStyle}" />
-            <TextBlock Text="{CustomResource RestoreEmailSentInfo}"
+            <TextBlock Text="{x:Bind ConvertSent(ViewModel.RecoveryEmailAddressPattern), Mode=OneWay}"
                        Style="{StaticResource BodyTextBlockStyle}"
                        Padding="0,8,0,16"
                        Grid.Row="1" />
@@ -57,22 +57,10 @@
                     Margin="0,4,0,8"
                     Grid.Row="5" />
 
-            <Button Click="{x:Bind ViewModel.Forgot}"
+            <Button Click="{x:Bind ViewModel.Trouble}"
                     Content="{x:Bind ConvertForgot(ViewModel.RecoveryEmailAddressPattern), Mode=OneWay}"
                     Style="{StaticResource AccentTextButtonStyle}"
                     Grid.Row="6" />
-
-            <StackPanel Visibility="{x:Bind (Visibility)ViewModel.IsResettable, Mode=OneWay}"
-                        Margin="0,24,0,0"
-                        Grid.Row="7">
-                <Button Click="{x:Bind ViewModel.Reset}"
-                        Content="{CustomResource ResetMyAccount}"
-                        Style="{StaticResource DangerTextButtonStyle}" />
-                <TextBlock Text="{CustomResource ResetMyAccountText}"
-                           Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
-                           Style="{StaticResource CaptionTextBlockStyle}"
-                           Grid.Row="8" />
-            </StackPanel>
         </Grid>
 
         <controls:VersionLabel VerticalAlignment="Bottom"

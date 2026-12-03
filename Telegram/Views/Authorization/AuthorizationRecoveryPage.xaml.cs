@@ -74,9 +74,9 @@ namespace Telegram.Views.Authorization
             return string.Format(Strings.RestoreEmailTrouble, pattern);
         }
 
-        private string ConvertTrouble(string pattern)
+        private string ConvertSent(string pattern)
         {
-            return string.Format("");
+            return string.Format(Strings.RestoreEmailSent, pattern) + "\n\n" + Strings.RestoreEmailSentInfo;
         }
 
         #endregion

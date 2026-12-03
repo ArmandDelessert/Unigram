@@ -189,7 +189,7 @@ namespace Telegram.Navigation.Services
             typeof(AuthorizationEmailAddressPage),
             typeof(AuthorizationEmailCodePage),
             typeof(AuthorizationPasswordPage),
-            //typeof(AuthorizationRecoveryPage),
+            typeof(AuthorizationRecoveryPage),
             typeof(AuthorizationRegistrationPage)
         };
 

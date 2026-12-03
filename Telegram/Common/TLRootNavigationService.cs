@@ -5,6 +5,8 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
+using System.Threading.Tasks;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
@@ -39,6 +41,7 @@ namespace Telegram.Common
                     break;
                 case AuthorizationStateWaitPhoneNumber:
                 case AuthorizationStateWaitOtherDeviceConfirmation:
+                case AuthorizationStateWaitPremiumPurchase:
                     if (Frame.Content is AuthorizationPage page && page.DataContext is AuthorizationViewModel viewModel)
                     {
                         await viewModel.NavigatedToAsync(null, NavigationMode.Refresh, null);
@@ -55,28 +58,39 @@ namespace Telegram.Common
                     }
                     break;
                 case AuthorizationStateWaitCode:
-                    Navigate(typeof(AuthorizationCodePage));
+                    await NavigateOrRefreshAsync(typeof(AuthorizationCodePage));
                     break;
                 case AuthorizationStateWaitEmailAddress:
-                    Navigate(typeof(AuthorizationEmailAddressPage));
+                    await NavigateOrRefreshAsync(typeof(AuthorizationEmailAddressPage));
                     break;
                 case AuthorizationStateWaitEmailCode:
-                    Navigate(typeof(AuthorizationEmailCodePage));
+                    await NavigateOrRefreshAsync(typeof(AuthorizationEmailCodePage));
                     break;
                 case AuthorizationStateWaitRegistration:
-                    Navigate(typeof(AuthorizationRegistrationPage));
+                    await NavigateOrRefreshAsync(typeof(AuthorizationRegistrationPage));
                     break;
                 case AuthorizationStateWaitPassword waitPassword:
-                    if (!string.IsNullOrEmpty(waitPassword.RecoveryEmailAddressPattern))
-                    {
-                        await ShowPopupAsync(string.Format(Strings.RestoreEmailSent, waitPassword.RecoveryEmailAddressPattern), Strings.AppName, Strings.OK);
-                    }
-
-                    Navigate(string.IsNullOrEmpty(waitPassword.RecoveryEmailAddressPattern)
+                    // TDLib keeps the recovery pattern once recovery was requested, across restarts
+                    // too, so the recovery step comes back until the password is entered.
+                    await NavigateOrRefreshAsync(string.IsNullOrEmpty(waitPassword.RecoveryEmailAddressPattern)
                         ? typeof(AuthorizationPasswordPage)
                         : typeof(AuthorizationRecoveryPage));
                     break;
             }
+        }
+
+        // TDLib reports a state again when it changes inside the same step (a resent code, a
+        // requested recovery), and Navigate skips the page already shown.
+        private Task NavigateOrRefreshAsync(Type sourcePageType)
+        {
+            var page = Frame.Content;
+            if (page != null && page.GetType() == sourcePageType && page.DataContext is ViewModelBase viewModel)
+            {
+                return viewModel.NavigatedToAsync(null, NavigationMode.Refresh, null);
+            }
+
+            Navigate(sourcePageType);
+            return Task.CompletedTask;
         }
     }
 }
