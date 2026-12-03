@@ -11,6 +11,7 @@ using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Td.Api;
 using Telegram.ViewModels.Settings;
+using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Views.Settings
