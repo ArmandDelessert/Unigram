@@ -35,18 +35,18 @@ namespace Telegram.Converters
         {
             if (total < 1024L)
             {
-                return string.Format("{0}", bytesCount);
+                return bytesCount.ToString();
             }
             if (total < 1048576L)
             {
-                return string.Format("{0} ", (bytesCount / 1024.0).ToString("0.0", CultureInfo.InvariantCulture));
+                return (bytesCount / 1024.0).ToString("0.0", CultureInfo.InvariantCulture);
             }
             if (total >= 1073741824L && allowGb)
             {
-                return string.Format("{0}", (bytesCount / 1024.0 / 1024.0 / 1024.0).ToString("0.0", CultureInfo.InvariantCulture));
+                return (bytesCount / 1024.0 / 1024.0 / 1024.0).ToString("0.0", CultureInfo.InvariantCulture);
             }
 
-            return string.Format("{0}", (bytesCount / 1024.0 / 1024.0).ToString("0.0", CultureInfo.InvariantCulture));
+            return (bytesCount / 1024.0 / 1024.0).ToString("0.0", CultureInfo.InvariantCulture);
         }
 
         public object Convert(object value, Type targetType, object parameter, string language)
