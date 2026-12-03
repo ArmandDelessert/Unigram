@@ -74,6 +74,9 @@ namespace Telegram.Composition
 
         private readonly Vector2 _size;
         private readonly Layer[] _layers;
+        private readonly PathKeyFrameAnimation[] _animations;
+
+        private readonly Compositor _compositor;
 
         private readonly ContainerVisual _visual;
         private readonly CompositionColorGradientStop _startStop;
@@ -105,6 +108,7 @@ namespace Telegram.Composition
         {
             var compositor = BootStrapper.Current.Compositor;
 
+            _compositor = compositor;
             _size = size;
 
             _startStop = compositor.CreateColorGradientStop(0, default);
@@ -132,6 +136,8 @@ namespace Telegram.Composition
             _layers = layered
                 ? new[] { new Layer(compositor, size, gradient, 1, 0.32f, 2.1f, 0.8f), new Layer(compositor, size, gradient, 0.68f, 1, 0, 1) }
                 : new[] { new Layer(compositor, size, gradient, 1, 1, 0, 1) };
+
+            _animations = new PathKeyFrameAnimation[_layers.Length];
 
             foreach (var layer in _layers)
             {
@@ -253,10 +259,11 @@ namespace Telegram.Composition
 
                 if (animated)
                 {
-                    layer.RestAnimation.InsertKeyFrame(0, layer.Current, _linearEasing);
-                    layer.RestAnimation.InsertKeyFrame(1, path, _restEasing);
-                    layer.RestAnimation.Duration = TimeSpan.FromSeconds(RestTransitionDuration);
-                    layer.Geometry.StartAnimation("Path", layer.RestAnimation);
+                    var animation = _compositor.CreatePathKeyFrameAnimation();
+                    animation.InsertKeyFrame(0, layer.Current, _linearEasing);
+                    animation.InsertKeyFrame(1, path, _restEasing);
+                    animation.Duration = TimeSpan.FromSeconds(RestTransitionDuration);
+                    layer.Geometry.StartAnimation("Path", animation);
                 }
                 else
                 {
@@ -272,9 +279,12 @@ namespace Telegram.Composition
         {
             var level = Volatile.Read(ref _level);
 
-            foreach (var layer in _layers)
+            // A new animation every tick: replacing a key frame of a reused one with a different
+            // path leaks the replaced path in the compositor, a 16 KB section per ~32 paths.
+            for (int i = 0; i < _layers.Length; i++)
             {
-                layer.Animation.InsertKeyFrame(0, layer.Current, _linearEasing);
+                _animations[i] = _compositor.CreatePathKeyFrameAnimation();
+                _animations[i].InsertKeyFrame(0, _layers[i].Current, _linearEasing);
             }
 
             for (int sample = 1; sample <= SamplesPerTick; sample++)
@@ -286,18 +296,20 @@ namespace Telegram.Composition
 
                 var progress = (float)sample / SamplesPerTick;
 
-                foreach (var layer in _layers)
+                for (int i = 0; i < _layers.Length; i++)
                 {
+                    var layer = _layers[i];
                     var path = CreatePath(SampleHeights(layer), layer.Amplitude);
-                    layer.Animation.InsertKeyFrame(progress, path, _linearEasing);
+                    _animations[i].InsertKeyFrame(progress, path, _linearEasing);
                     layer.Current = path;
                 }
             }
 
-            foreach (var layer in _layers)
+            for (int i = 0; i < _layers.Length; i++)
             {
-                layer.Animation.Duration = TimeSpan.FromSeconds(TickInterval);
-                layer.Geometry.StartAnimation("Path", layer.Animation);
+                _animations[i].Duration = TimeSpan.FromSeconds(TickInterval);
+                _layers[i].Geometry.StartAnimation("Path", _animations[i]);
+                _animations[i] = null;
             }
         }
 
@@ -443,10 +455,6 @@ namespace Telegram.Composition
         {
             public readonly ShapeVisual Visual;
             public readonly CompositionPathGeometry Geometry;
-            public readonly PathKeyFrameAnimation Animation;
-
-            // Its own animation, because the tick's has a frame halfway that cannot be removed.
-            public readonly PathKeyFrameAnimation RestAnimation;
 
             public readonly float Amplitude;
             public readonly float PhaseOffset;
@@ -466,8 +474,6 @@ namespace Telegram.Composition
                 Speed = speed;
 
                 Geometry = compositor.CreatePathGeometry();
-                Animation = compositor.CreatePathKeyFrameAnimation();
-                RestAnimation = compositor.CreatePathKeyFrameAnimation();
 
                 var shape = compositor.CreateSpriteShape(Geometry);
                 shape.FillBrush = brush;

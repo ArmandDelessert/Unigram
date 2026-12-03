@@ -185,9 +185,6 @@ namespace Telegram.Composition
         // second and the array never outlives the CreateSmoothCurve call that copies it.
         protected Vector2[] _points;
 
-        // One template, instantiated by every StartAnimation. Re-inserting a key frame at a
-        // progress that already holds one replaces it, and leaves the running instance alone.
-        private PathKeyFrameAnimation _pathAnimation;
         private readonly CompositionBatchCompletedHandler _batchCompleted;
 
         private CompositionScopedBatch _batch;
@@ -224,7 +221,6 @@ namespace Telegram.Composition
             // A shape over an ellipse geometry never morphs, and has no path animation at all.
             if (_shapeLayer != null)
             {
-                _pathAnimation = shape.Compositor.CreatePathKeyFrameAnimation();
                 _batchCompleted = OnBatchCompleted;
             }
         }
@@ -242,9 +238,8 @@ namespace Telegram.Composition
         }
 
         // A key frame animation rejects a path whose segment count differs from a frame it already
-        // holds, and a frame can never be removed, so a new count needs a new animation too. Call it
-        // only while generating a path that resets the morph, or the two key frames end up split
-        // across the old animation and the new one.
+        // holds. Call it only while generating a path that resets the morph, or the morph's two key
+        // frames differ in count.
         protected void ResizePoints(int count)
         {
             if (_points.Length == count)
@@ -253,11 +248,6 @@ namespace Telegram.Composition
             }
 
             _points = new Vector2[count];
-
-            if (_shapeLayer != null)
-            {
-                _pathAnimation = _shapeLayer.Compositor.CreatePathKeyFrameAnimation();
-            }
         }
 
         protected float NextRandom()
@@ -301,19 +291,22 @@ namespace Telegram.Composition
                 _shapeLayer.Path = _morphTarget;
             }
 
-            _pathAnimation.InsertKeyFrame(0, _morphTarget);
+            // A new animation every morph: replacing a key frame of a reused one with a different
+            // path leaks the replaced path in the compositor.
+            var animation = _shapeLayer.Compositor.CreatePathKeyFrameAnimation();
+            animation.InsertKeyFrame(0, _morphTarget);
             _morphTarget = CreateNextPath();
 
             if (MorphEasing != null)
             {
-                _pathAnimation.InsertKeyFrame(1, _morphTarget, MorphEasing);
+                animation.InsertKeyFrame(1, _morphTarget, MorphEasing);
             }
             else
             {
-                _pathAnimation.InsertKeyFrame(1, _morphTarget);
+                animation.InsertKeyFrame(1, _morphTarget);
             }
 
-            _pathAnimation.Duration = TimeSpan.FromSeconds(1 / (_minSpeed + (_maxSpeed - _minSpeed) * _speedLevel));
+            animation.Duration = TimeSpan.FromSeconds(1 / (_minSpeed + (_maxSpeed - _minSpeed) * _speedLevel));
 
             // Composition reports completion per batch and not per animation, so the morph chains
             // itself from one. The handler is a field rather than a lambda both because it has to
@@ -321,7 +314,7 @@ namespace Telegram.Composition
             _batch = _shapeLayer.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             _batch.Completed += _batchCompleted;
 
-            _shapeLayer.StartAnimation("Path", _pathAnimation);
+            _shapeLayer.StartAnimation("Path", animation);
             _batch.End();
 
             OnPathAnimated();
