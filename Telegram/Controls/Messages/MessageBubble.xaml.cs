@@ -1281,7 +1281,7 @@ namespace Telegram.Controls.Messages
 
                 if (message.SenderBoostCount > 0 && !outgoing)
                 {
-                    if (title.Length > 0)
+                    if (title?.Length > 0)
                     {
                         title += " ";
                     }
