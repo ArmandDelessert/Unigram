@@ -11,6 +11,7 @@ using Telegram.Services;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls
@@ -44,6 +45,8 @@ namespace Telegram.Controls
 
             TextBlockHelper.SetFormattedText(Title, hint.Title);
             TextBlockHelper.SetFormattedText(Subtitle, hint.Subtitle);
+
+            AutomationProperties.SetName(this, hint.Title.Text + ", " + hint.Subtitle.Text);
 
             Hide.Visibility = hint.CanHide
                 ? Visibility.Visible
