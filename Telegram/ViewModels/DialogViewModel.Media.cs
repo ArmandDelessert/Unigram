@@ -327,7 +327,7 @@ namespace Telegram.ViewModels
                 return;
             }
 
-            var confirmed = await EditBeforeSendingAsync(storage);
+            var confirmed = await EditBeforeSendingAsync(storage, drawing: true);
             if (!confirmed || message.ChatId != _chat?.Id)
             {
                 return;

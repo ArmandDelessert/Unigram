@@ -269,9 +269,9 @@ namespace Telegram.ViewModels
         /// <summary>
         /// Opens the editor on its own, ahead of the send popup: closing it drops the send too.
         /// </summary>
-        protected async Task<bool> EditBeforeSendingAsync(StorageMedia storage)
+        protected async Task<bool> EditBeforeSendingAsync(StorageMedia storage, bool drawing = false)
         {
-            var popup = new EditMediaPopup(XamlRoot, ClientService, storage);
+            var popup = new EditMediaPopup(XamlRoot, ClientService, storage, drawing: drawing);
 
             var confirm = await popup.ShowAsync();
             return confirm == ModalPopupResult.Primary;

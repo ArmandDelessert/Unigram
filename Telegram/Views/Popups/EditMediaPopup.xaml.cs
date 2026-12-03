@@ -32,6 +32,7 @@ namespace Telegram.Views.Popups
         public StorageMedia ResultMedia { get; private set; }
 
         private readonly ImageCropperMask _mask;
+        private readonly bool _drawing;
         private readonly IClientService _clientService;
 
         private readonly StorageMedia _media;
@@ -50,7 +51,7 @@ namespace Telegram.Views.Popups
         // The decode can finish after the editor closed and its tools let go of the surface.
         private bool _unloaded;
 
-        public EditMediaPopup(XamlRoot xamlRoot, IClientService clientService, StorageMedia media, ImageCropperMask mask = ImageCropperMask.Rectangle)
+        public EditMediaPopup(XamlRoot xamlRoot, IClientService clientService, StorageMedia media, ImageCropperMask mask = ImageCropperMask.Rectangle, bool drawing = false)
             : base(xamlRoot)
         {
             InitializeComponent();
@@ -63,13 +64,14 @@ namespace Telegram.Views.Popups
 
             CropToolbar.Attach(Surface.Cropper);
 
-            // Media for a chat opens on the crop.
-            PaintTabs.Attach(Surface, clientService, true);
+            // Media for a chat opens on the crop, unless it was opened to be drawn on.
+            PaintTabs.Attach(Surface, clientService, !drawing);
 
             Surface.Cropper.SetMask(mask);
             Surface.Cropper.SetProportions(mask == ImageCropperMask.Ellipse ? BitmapProportions.Square : media.EditState.Proportions);
 
             _mask = mask;
+            _drawing = drawing;
             _media = media;
 
             // A round crop is square and upright.
@@ -268,14 +270,18 @@ namespace Telegram.Views.Popups
 
         private async void OnLoaded(object sender, RoutedEventArgs e)
         {
-            if (_mask == ImageCropperMask.Ellipse)
+            // The decode first, as it runs off the UI thread, then the tools while it does: before
+            // the media is in, so the crop's tools never show first.
+            var loading = _mask == ImageCropperMask.Ellipse
+                ? Surface.Cropper.SetSourceAsync(_media.File, proportions: BitmapProportions.Square)
+                : Surface.Cropper.SetSourceAsync(_media.File, _media.EditState.Rotation, _media.EditState.Flip, _media.EditState.Proportions, _media.EditState.Rectangle, _media.EditState.Angle);
+
+            if (_drawing)
             {
-                await Surface.Cropper.SetSourceAsync(_media.File, proportions: BitmapProportions.Square);
+                ShowDrawTools();
             }
-            else
-            {
-                await Surface.Cropper.SetSourceAsync(_media.File, _media.EditState.Rotation, _media.EditState.Flip, _media.EditState.Proportions, _media.EditState.Rectangle, _media.EditState.Angle);
-            }
+
+            await loading;
 
             if (_unloaded)
             {
@@ -509,6 +515,17 @@ namespace Telegram.Views.Popups
         {
             UndoButton.IsEnabled = Surface.CanUndo;
             RedoButton.IsEnabled = Surface.CanRedo;
+        }
+
+        private void ShowDrawTools()
+        {
+            Surface.Cropper.IsCropEnabled = false;
+            CropToolbar.Visibility = Visibility.Collapsed;
+
+            FindName(nameof(PaintToolbar));
+
+            PaintToolbar.Attach(Surface, PaintTabs);
+            PaintToolbar.Resume(0);
         }
 
         // The crop is the first tab, so its row comes from the left and leaves that way.
