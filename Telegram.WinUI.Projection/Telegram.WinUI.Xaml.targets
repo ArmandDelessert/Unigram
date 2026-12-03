@@ -1,7 +1,7 @@
 <Project>
 
   <!--
-    The WinUI 2.6.5 XAML compiler predates CsWinRT 3. These adapt it, after the workarounds in CsWinRT's
+    The WinUI package's XAML compiler predates CsWinRT 3. These adapt it, after the workarounds in CsWinRT's
     src/Tests/ObjectLifetimeTests/ObjectLifetimeTests.Lifted.csproj (staging/3.0), which are labelled
     temporary until a WinUI package addresses them.
 

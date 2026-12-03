@@ -385,7 +385,7 @@
       The two halves of the Windows App SDK this app is, rather than the Microsoft.WindowsAppSDK
       metapackage that pulls all ten. WinUI brings Base, Foundation and InteractiveExperiences with
       it; Runtime is the framework package reference and the MSIX tooling. The versions are the
-      ones the 2.6.5 metapackage pins, so this is the same servicing set, minus the four leaves
+      ones the 2.7.0 metapackage pins, so this is the same servicing set, minus the four leaves
       nothing here calls: AI, ML, Widgets and Search.
 
       ML is the one that pays for itself. It ships app-local rather than in the framework package -

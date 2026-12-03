@@ -30,7 +30,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <TelegramWinAppSDKVersion>2.6.5</TelegramWinAppSDKVersion>
+    <TelegramWinAppSDKVersion>2.7.0</TelegramWinAppSDKVersion>
     <TelegramWebView2Version>1.0.4129.50</TelegramWebView2Version>
     <TelegramWin2DVersion>1.4.0</TelegramWin2DVersion>
 
