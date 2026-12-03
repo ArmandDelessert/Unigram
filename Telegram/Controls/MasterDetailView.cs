@@ -1189,8 +1189,9 @@ namespace Telegram.Controls
         public static float BackGestureMaxPosition => BackGestureDisplayEdge;
 
         // How far the chip travels by the time the gesture commits, and how much further the rubber
-        // band carries it: kAffordanceActivationOffset and kAffordanceExtraOffset.
-        private const float BackIndicatorTravel = 146;
+        // band carries it: kAffordanceActivationOffset and kAffordanceExtraOffset. The first carries
+        // the shadow's blur on top, since the chip starts that much further out.
+        private const float BackIndicatorTravel = 146 + BackIndicatorShadowBlur;
         private const float BackIndicatorExtraTravel = 72;
 
         // The affordance, to Chrome's measurements: a radius-20 circle carrying a 20px arrow over a
@@ -1205,8 +1206,10 @@ namespace Telegram.Controls
         private const float BackIndicatorArrowSize = 30;
 
         // At rest the centre sits one background radius outside the edge, so nothing of it shows
-        // until the pan carries it in: Chrome's GetPaintedLayerOrigin.
-        private const float BackIndicatorOrigin = -(BackIndicatorBurstRadius + BackIndicatorBackgroundRadius);
+        // until the pan carries it in: Chrome's GetPaintedLayerOrigin. The shadow's blur reaches
+        // past the circle, and the chip is visible from the first touch of any touchpad pan, so it
+        // rests that much further out or the shadow shows along the edge while a page scrolls.
+        private const float BackIndicatorOrigin = -(BackIndicatorBurstRadius + BackIndicatorBackgroundRadius + BackIndicatorShadowBlur);
 
         // kBgShadowOffsetY, kBgShadowBlurRadius and the alpha of kBgShadowColor. Chrome draws it with
         // the circle rather than under the ripple, so it falls between the two.
