@@ -697,6 +697,17 @@ namespace Telegram.Controls.Messages.Content
             StopTimeoutTimer();
             AddOption?.Recycle();
 
+            if (Options != null)
+            {
+                foreach (var child in Options.Children)
+                {
+                    if (child is PollOptionContent option)
+                    {
+                        option.Recycle();
+                    }
+                }
+            }
+
             if (Media?.Child is IContent media)
             {
                 media.Recycle();

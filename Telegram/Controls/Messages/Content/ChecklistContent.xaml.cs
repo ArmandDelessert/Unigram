@@ -173,6 +173,9 @@ namespace Telegram.Controls.Messages.Content
         public void Recycle()
         {
             _message = null;
+            _prevValue = null;
+            _cache.Clear();
+            Tasks?.Children.Clear();
         }
 
         public bool IsValid(MessageContent content, bool primary)

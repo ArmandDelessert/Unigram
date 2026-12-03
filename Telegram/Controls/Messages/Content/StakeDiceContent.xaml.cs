@@ -126,6 +126,11 @@ namespace Telegram.Controls.Messages.Content
         public void Recycle()
         {
             _message = null;
+
+            if (_templateApplied)
+            {
+                Player.Source = null;
+            }
         }
 
         public bool IsValid(MessageContent content, bool primary)

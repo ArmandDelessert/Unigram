@@ -116,6 +116,11 @@ namespace Telegram.Controls.Messages.Content
         private int _optionId;
         private bool _chosen;
 
+        public void Recycle()
+        {
+            _message = null;
+        }
+
         public void UpdatePollOption(MessageViewModel message, Poll poll, PollOption option, bool canVote, bool showResults, int maximum)
         {
             _message = message;
