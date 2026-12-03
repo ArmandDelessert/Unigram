@@ -102,7 +102,7 @@ namespace Telegram.Controls
 
             _label = ContentPresenter1;
 
-            if (_progress != 0)
+            if (_progress is > 0 and < 1)
             {
                 ProgressBar = GetTemplateChild(nameof(ProgressBar)) as ProgressBarRing;
                 ProgressBar.Value = _progress;
@@ -307,8 +307,13 @@ namespace Telegram.Controls
                 }
                 else if (_templateApplied)
                 {
-                    ProgressBar ??= GetTemplateChild(nameof(ProgressBar)) as ProgressBarRing;
-                    ProgressBar.Value = value;
+                    // An unloaded ring has nothing to draw at 0 or 1 (it shrinks out), and every
+                    // idle or completed file sets one of them, so it waits for real progress.
+                    if (ProgressBar != null || value is > 0 and < 1)
+                    {
+                        ProgressBar ??= GetTemplateChild(nameof(ProgressBar)) as ProgressBarRing;
+                        ProgressBar.Value = value;
+                    }
 
                     if (IsConnected && AutomationPeer.ListenerExists(AutomationEvents.PropertyChanged))
                     {
@@ -581,8 +586,11 @@ namespace Telegram.Controls
                 {
                     OnGlyphChanged(Icons.Cancel, Icons.ArrowDownload, true, Strings.AccActionCancelDownload, false);
 
-                    ProgressBar ??= GetTemplateChild(nameof(ProgressBar)) as ProgressBarRing;
-                    ProgressBar.Value = _enqueuedProgress;
+                    if (ProgressBar != null || _enqueuedProgress is > 0 and < 1)
+                    {
+                        ProgressBar ??= GetTemplateChild(nameof(ProgressBar)) as ProgressBarRing;
+                        ProgressBar.Value = _enqueuedProgress;
+                    }
                 }
 
                 _shouldEnqueueProgress = false;
