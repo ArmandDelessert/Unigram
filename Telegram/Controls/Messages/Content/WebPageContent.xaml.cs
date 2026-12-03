@@ -104,7 +104,6 @@ namespace Telegram.Controls.Messages.Content
                     }
 
                     builder.Append(linkPreview.Description.Text);
-                    ContentLabel.Visibility = Visibility.Visible;
                 }
             }
 

@@ -67,6 +67,7 @@ namespace Telegram.Controls.Messages.Content
             }
             else
             {
+                Footer.Visibility = Visibility.Visible;
                 Footer.UpdateMessage(message);
             }
         }
