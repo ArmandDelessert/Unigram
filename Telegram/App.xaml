@@ -579,6 +579,7 @@
                 <!--<ResourceDictionary Source="ms-appx:///Themes/ScrollBar_themeresources_v1.xaml" />-->
                 <ResourceDictionary Source="ms-appx:///Themes/BadgeButton_themeresources.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/TextBox_themeresources.xaml" />
+                <ResourceDictionary Source="ms-appx:///Themes/ScrollViewer_themeresources.xaml" />
                 <themes:Messages />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
