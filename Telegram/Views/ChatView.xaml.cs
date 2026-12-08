@@ -617,6 +617,7 @@ namespace Telegram.Views
             ClearTrackedContainers();
 
             ButtonStickers.Collapse();
+            PinnedMessage.Deactivate();
 
             _loader.Disconnect();
             Messages.Suspend(true);
