@@ -75,34 +75,6 @@ namespace Telegram.Controls
             }
         }
 
-        public void AnimateEntrance()
-        {
-            try
-            {
-                ConnectedAnimationServiceEx.TryStart("Photo", HeaderPhoto, new BasicConnectedAnimationConfiguration());
-                ConnectedAnimationServiceEx.TryStart("Title", TitleRoot, new BasicConnectedAnimationConfiguration());
-                ConnectedAnimationServiceEx.TryStart("Subtitle", SubtitleRoot, new BasicConnectedAnimationConfiguration());
-            }
-            catch
-            {
-                //
-            }
-        }
-
-        public void PrepareExit()
-        {
-            try
-            {
-                ConnectedAnimationServiceEx.PrepareToAnimate("Photo", HeaderPhoto);
-                ConnectedAnimationServiceEx.PrepareToAnimate("Title", TitleRoot);
-                ConnectedAnimationServiceEx.PrepareToAnimate("Subtitle", SubtitleRoot);
-            }
-            catch
-            {
-                //
-            }
-        }
-
         public CompositionPropertySet Properties { get; }
 
         public double OccludedHeight => ViewModel.IsSavedMessages ? 0 : HeaderRoot.ActualHeight - 48;

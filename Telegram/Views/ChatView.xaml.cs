@@ -992,34 +992,6 @@ namespace Telegram.Views
             }
         }
 
-        public void AnimateEntrance()
-        {
-            try
-            {
-                ConnectedAnimationServiceEx.TryStart("Photo", PhotoRoot, new BasicConnectedAnimationConfiguration());
-                ConnectedAnimationServiceEx.TryStart("Title", TitleRoot, new BasicConnectedAnimationConfiguration());
-                ConnectedAnimationServiceEx.TryStart("Subtitle", Subtitle, new BasicConnectedAnimationConfiguration());
-            }
-            catch
-            {
-                //
-            }
-        }
-
-        public void PrepareExit()
-        {
-            try
-            {
-                ConnectedAnimationServiceEx.PrepareToAnimate("Photo", PhotoRoot);
-                ConnectedAnimationServiceEx.PrepareToAnimate("Title", TitleRoot);
-                ConnectedAnimationServiceEx.PrepareToAnimate("Subtitle", Subtitle);
-            }
-            catch
-            {
-                //
-            }
-        }
-
         public double HeaderHeight
         {
             get => SavedMessagesTabHeader.Height;

@@ -254,13 +254,6 @@ namespace Telegram.Services.Settings
             set => AddOrUpdateValue(ref _albumPreloadDebug, "AlbumPreloadDebug", value);
         }
 
-        private bool? _connectedAnimationsDebug;
-        public bool ConnectedAnimationsDebug
-        {
-            get => _connectedAnimationsDebug ??= GetValueOrDefault("ConnectedAnimationsDebug", false);
-            set => AddOrUpdateValue(ref _connectedAnimationsDebug, "ConnectedAnimationsDebug", value);
-        }
-
         public bool IsLastErrorDiskFull { get; set; }
     }
 }
