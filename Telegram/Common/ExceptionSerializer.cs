@@ -479,9 +479,9 @@ namespace Telegram.Common
 
         private static string[] _builtinBinaries = new[]
         {
-            "avcodec-61",
-            "avformat-61",
-            "avutil-59",
+            "avcodec-62",
+            "avformat-62",
+            "avutil-60",
             "clrcompression",
             "dav1d",
             "jpeg62",
@@ -493,8 +493,8 @@ namespace Telegram.Common
             "Microsoft.Web.WebView2.Core",
             "ogg",
             "opus",
-            "swresample-5",
-            "swscale-8",
+            "swresample-6",
+            "swscale-9",
             "tdjson",
             "Telegram",
             "Telegram.Native.Calls",
