@@ -947,7 +947,7 @@ namespace Telegram.Controls
                 // A control that makes its own use of Enter keeps it.
                 var focused = FocusManagerEx.TryGetFocusedElement(XamlRoot);
                 if (DefaultButton == ModalPopupButton.Primary
-                    || focused is null or (not TextBox and not RichEditBox and not RichEditorView and not Button and not MenuFlyoutItem))
+                    || focused is null or (not TextBox and not RichEditorView and not Button and not MenuFlyoutItem))
                 {
                     InvokeButton(ModalPopupButton.Primary);
                     args.Handled = true;

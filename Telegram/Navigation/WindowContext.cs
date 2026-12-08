@@ -12,6 +12,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Telegram.Common;
 using Telegram.Controls;
+using Telegram.Controls.RichEditor;
 using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Services.Calls;
@@ -824,7 +825,7 @@ namespace Telegram.Navigation
 
         private void OnContentCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
         {
-            if (args.OriginalSource is TextBox or RichEditBox)
+            if (args.OriginalSource is TextBox or RichEditorView)
             {
                 return;
             }
@@ -947,9 +948,9 @@ namespace Telegram.Navigation
                 _content.Loaded += OnLoaded;
                 _content.Unloaded += OnUnloaded;
 
-                // Deliberately +=, not AddHandler(handledEventsToo): a focused TextBox or
-                // RichEditBox marks the character handled, so it never reaches here - which is
-                // what the type-to-search sites used to approximate with a FocusManager check.
+                // Deliberately +=, not AddHandler(handledEventsToo): a focused TextBox marks the
+                // character handled, so it never reaches here. The message editor takes its text
+                // from the input service and can leave the event unhandled, so it is dropped by type.
                 _content.CharacterReceived += OnContentCharacterReceived;
 
                 _content.Resources.MergedDictionaries.Add(Incoming.CreateDictionary());

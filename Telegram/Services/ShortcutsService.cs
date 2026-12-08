@@ -261,7 +261,7 @@ namespace Telegram.Services
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.Up), ShortcutOwner.MessageEditor },
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.Down), ShortcutOwner.MessageEditor },
 
-            // RichEditBox and every other text surface in the app.
+            // Every text surface in the app.
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.X), ShortcutOwner.TextEditing },
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.C), ShortcutOwner.TextEditing },
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.V), ShortcutOwner.TextEditing },

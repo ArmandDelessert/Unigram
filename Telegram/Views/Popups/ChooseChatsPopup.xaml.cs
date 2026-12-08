@@ -2190,7 +2190,7 @@ namespace Telegram.Views.Popups
             }
 
             var focused = FocusManagerEx.TryGetFocusedElement(XamlRoot);
-            if (focused is TextBox or RichEditBox or RichEditorView or Button or MenuFlyoutItem)
+            if (focused is TextBox or RichEditorView or Button or MenuFlyoutItem)
             {
                 return;
             }
@@ -2204,7 +2204,7 @@ namespace Telegram.Views.Popups
 
         private void OnCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
         {
-            if (args.OriginalSource is TextBox or RichEditBox or RichEditorView or Button or MenuFlyoutItem)
+            if (args.OriginalSource is TextBox or RichEditorView or Button or MenuFlyoutItem)
             {
                 return;
             }

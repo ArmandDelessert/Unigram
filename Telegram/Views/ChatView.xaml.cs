@@ -1745,7 +1745,7 @@ namespace Telegram.Views
                 }
 
                 var element = FocusManagerEx.TryGetFocusedElement(XamlRoot);
-                if (element is not TextBox and not RichEditBox and not RichEditorView)
+                if (element is not TextBox and not RichEditorView)
                 {
                     TrySetFocusState(FocusState.Programmatic, true);
                 }
@@ -1838,9 +1838,10 @@ namespace Telegram.Views
             }
 
             // The focus check and the popup allow-list are both gone: the event is raised from
-            // the window root, so a focused TextBox or RichEditBox has already handled it, and a
-            // popup only swallows it when it took focus. That is what the allow-list encoded by
-            // hand - a ToolTip or a TeachingTip takes no focus, so typing over one still lands here.
+            // the window root, so a focused TextBox has already handled it, WindowContext drops
+            // what the message editor leaves unhandled, and a popup only swallows it when it took
+            // focus. That is what the allow-list encoded by hand - a ToolTip or a TeachingTip takes
+            // no focus, so typing over one still lands here.
             // The composer itself is asked as well: the native editor takes its text from the
             // input service, and some characters still reach here unhandled after it has.
             if (TextField.InputFocusState != FocusState.Unfocused)
@@ -1887,7 +1888,7 @@ namespace Telegram.Views
                     // Pressing a widget leaves the focus where it was, often in the composer: its selection wins unless
                     // the focused box has one of its own.
                     var focused = FocusManagerEx.TryGetFocusedElement(XamlRoot);
-                    if (focused is not (RichEditBox { Document.Selection.Length: not 0 } or TextBox { SelectionLength: > 0 }) && WidgetContent.TryCopySelection(XamlRoot))
+                    if (focused is not (RichEditorView { Engine.IsSelectionEmpty: false } or TextBox { SelectionLength: > 0 }) && WidgetContent.TryCopySelection(XamlRoot))
                     {
                         args.Handled = true;
                     }
@@ -2001,7 +2002,7 @@ namespace Telegram.Views
                     return;
                 }
 
-                if (args.Key == VirtualKey.Up && (focused is TextBox or RichEditBox or RichEditorView or ReactionButton))
+                if (args.Key == VirtualKey.Up && (focused is TextBox or RichEditorView or ReactionButton))
                 {
                     return;
                 }
@@ -2044,7 +2045,7 @@ namespace Telegram.Views
                     return;
                 }
 
-                if (args.Key == VirtualKey.Down && (focused is TextBox or RichEditBox or RichEditorView or ReactionButton))
+                if (args.Key == VirtualKey.Down && (focused is TextBox or RichEditorView or ReactionButton))
                 {
                     return;
                 }

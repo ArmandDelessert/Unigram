@@ -12,6 +12,7 @@ using Telegram.Common;
 using Telegram.Controls.Drawers;
 using Telegram.Controls.Media;
 using Telegram.Controls.Messages;
+using Telegram.Controls.RichEditor;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
@@ -1078,7 +1079,7 @@ namespace Telegram.Controls.Stories
             if (args.Key is VirtualKey.Space /*&& args.Modifiers == VirtualKeyModifiers.None*/)
             {
                 var focused = FocusManager.GetFocusedElement(XamlRoot);
-                if (focused is not RichEditBox)
+                if (focused is not RichEditorView)
                 {
                     ActiveCard.Toggle();
                     args.Handled = true;
@@ -1120,7 +1121,7 @@ namespace Telegram.Controls.Stories
             //    ScrollingHost.Zoom(keyCode is 187 || args.VirtualKey is VirtualKey.Add);
             //    args.Handled = true;
             //}
-            else if (args.Key is VirtualKey.Up or VirtualKey.Down && args.Modifiers == VirtualKeyModifiers.None && FocusManager.GetFocusedElement(XamlRoot) is not RichEditBox)
+            else if (args.Key is VirtualKey.Up or VirtualKey.Down && args.Modifiers == VirtualKeyModifiers.None && FocusManager.GetFocusedElement(XamlRoot) is not RichEditorView)
             {
                 ActiveCard?.ChangeVolume(args.Key is VirtualKey.Up ? 0.1 : -0.1);
                 args.Handled = true;

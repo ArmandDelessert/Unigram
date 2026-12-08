@@ -1697,8 +1697,9 @@ namespace Telegram.Views
             }
 
             // Neither a focus check nor a popup check: the event is raised from the window
-            // root, so a focused TextBox or RichEditBox has already marked it handled, and a
-            // popup that took focus never bubbles here at all.
+            // root, so a focused TextBox has already marked it handled, WindowContext drops what
+            // the message editor leaves unhandled, and a popup that took focus never bubbles here
+            // at all.
             Search_Click(null, null);
             SearchField.Focus(FocusState.Keyboard);
             SearchField.Text = character.ToString();
