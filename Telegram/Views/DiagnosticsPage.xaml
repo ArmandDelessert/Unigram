@@ -88,6 +88,11 @@
                               Content="Disable Package Manager"
                               Style="{StaticResource SettingsCheckBoxStyle}" />
 
+                    <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.LayoutCycleTracing, Mode=TwoWay}"
+                              Visibility="{x:Bind ViewModel.CanTraceLayoutCycles}"
+                              Content="Trace Layout Cycles"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
                     <CheckBox IsChecked="{x:Bind ViewModel.PreferIpv6, Mode=TwoWay}"
                               Content="{CustomResource ConnectWithIPv6}"
                               Style="{StaticResource SettingsCheckBoxStyle}" />

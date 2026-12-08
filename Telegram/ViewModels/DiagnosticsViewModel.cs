@@ -222,6 +222,12 @@ namespace Telegram.ViewModels
 
         public bool IsDatabaseDisabled => AppSettings.Diagnostics.DisableDatabase;
 
+#if WINUI3
+        public bool CanTraceLayoutCycles => true;
+#else
+        public bool CanTraceLayoutCycles => false;
+#endif
+
         public bool UseTestDC
         {
             get => Settings.UseTestDC;

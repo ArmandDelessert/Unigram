@@ -87,6 +87,13 @@ namespace Telegram
 
             SetApplicationTheme(NightModeService.Current.GetCalculatedApplicationTheme());
             InitializeComponent();
+
+#if WINUI3
+            // Records only during the passes before XAML gives up on a layout cycle, so it costs
+            // nothing otherwise: each element's measure and arrange, to OutputDebugString, ETW and
+            // the stowed exceptions the crash report carries.
+            DebugSettings.LayoutCycleTracingLevel = AppSettings.Diagnostics.LayoutCycleTracing ? LayoutCycleTracingLevel.High : LayoutCycleTracingLevel.None;
+#endif
         }
 
         protected override void OnWindowActivated(WindowContext window, bool active)

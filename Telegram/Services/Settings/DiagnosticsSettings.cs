@@ -7,6 +7,9 @@
 
 using Telegram.Common;
 using Telegram.Composition;
+#if WINUI3
+using Windows.UI.Xaml;
+#endif
 
 namespace Telegram.Services.Settings
 {
@@ -245,6 +248,20 @@ namespace Telegram.Services.Settings
         {
             get => _albumPreloadDebug ??= GetValueOrDefault("AlbumPreloadDebug", false);
             set => AddOrUpdateValue(ref _albumPreloadDebug, "AlbumPreloadDebug", value);
+        }
+
+        // WinUI only: UWP's DebugSettings has no layout cycle tracing.
+        private bool? _layoutCycleTracing;
+        public bool LayoutCycleTracing
+        {
+            get => _layoutCycleTracing ??= GetValueOrDefault("LayoutCycleTracing", false);
+            set
+            {
+                AddOrUpdateValue(ref _layoutCycleTracing, "LayoutCycleTracing", value);
+#if WINUI3
+                Application.Current.DebugSettings.LayoutCycleTracingLevel = value ? LayoutCycleTracingLevel.High : LayoutCycleTracingLevel.None;
+#endif
+            }
         }
 
         public bool IsLastErrorDiskFull { get; set; }
