@@ -124,9 +124,8 @@ namespace Telegram.Views.Calls
             MessagesHost.ItemsSource = _messages;
             var emojiDrawer = EmojiDrawerViewModel.Create(_call.ClientService.Session);
             EmojiPanel.DataContext = emojiDrawer;
-            MessageField.CustomEmoji = CustomEmoji;
             MessageField.DataContext = emojiDrawer;
-            MessageField.ViewModel = emojiDrawer;
+            MessageField.ClientService = emojiDrawer.ClientService;
             MessageField.MaxLength = (int)_call.ClientService.Options.GroupCallMessageTextLengthMax;
             MessageReactions.Initialize(_call.ClientService);
 

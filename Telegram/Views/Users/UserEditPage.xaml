@@ -4,8 +4,8 @@
                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                   xmlns:controls="using:Telegram.Controls"
+                  xmlns:richeditor="using:Telegram.Controls.RichEditor"
                   xmlns:drawers="using:Telegram.Controls.Drawers"
-                  xmlns:messages="using:Telegram.Controls.Messages"
                   xmlns:local="using:Telegram.Views"
                   mc:Ignorable="d"
                   Title="{x:Bind ViewModel.Title, Mode=OneWay}">
@@ -157,20 +157,14 @@
                                 </controls:MenuFlyoutContent>
                             </MenuFlyout>
                         </FlyoutBase.AttachedFlyout>
-                        <controls:FormattedTextInputHost x:Name="NoteField"
-                                                         Kind="Caption"
-                                                         Tier="Popups"
-                                                         ContentChanged="NoteField_ContentChanged"
-                                                         PlaceholderText="{CustomResource AddNotes}"
-                                                         FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                         Padding="58,11,6,12"
-                                                         Height="44"
-                                                         MaxLength="12"
-                                                         AcceptsReturn="False" />
-
-                        <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                    IsHitTestVisible="False"
-                                                    Margin="58,10,0,0" />
+                        <richeditor:MessageTextBox x:Name="NoteField"
+                                                   ContentChanged="NoteField_ContentChanged"
+                                                   PlaceholderText="{CustomResource AddNotes}"
+                                                   FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                   Padding="58,11,6,12"
+                                                   Height="44"
+                                                   MaxLength="12"
+                                                   AcceptsReturn="False" />
 
                         <controls:GlyphButton x:Name="EmojiButton"
                                               Click="Emoji_Click"

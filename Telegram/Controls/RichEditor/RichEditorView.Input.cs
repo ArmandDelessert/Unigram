@@ -1120,7 +1120,7 @@ namespace Telegram.Controls.RichEditor
             {
                 e.Handled = ProcessSuggestionKey(e.Key, ctrl, shift, alt) || HandleKey(e.Key, ctrl, shift, alt);
             }
-            catch (Exception ex) when (FallBackFromNative(ex))
+            catch (Exception ex) when (NoteException(ex))
             {
                 // Never reached: the filter only takes note.
             }

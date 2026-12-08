@@ -4369,7 +4369,7 @@ namespace Telegram.Td.Api
                 or ChatMemberStatusRestricted { Permissions.CanAddLinkPreviews: true };
         }
 
-        // Currently used only by ChatTextBox, if used somewhere TODO should be fixed
+        // Currently used only by ComposerController, if used somewhere TODO should be fixed
         public static bool CanSendOtherMessages(this Chat chat, IClientService clientService)
         {
             var status = clientService.GetChatMemberStatus(chat, out bool channel);

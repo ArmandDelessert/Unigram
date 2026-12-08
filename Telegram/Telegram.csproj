@@ -1010,7 +1010,6 @@
     <Compile Include="Controls\AnimatedIconToggleButton.cs" />
     <Compile Include="Controls\AnimatedTextBlock.cs" />
     <Compile Include="Controls\BackButton.cs" />
-    <Compile Include="Controls\CaptionTextBox.cs" />
     <Compile Include="Controls\Cells\CallCell.xaml.cs">
       <DependentUpon>CallCell.xaml</DependentUpon>
     </Compile>
@@ -1099,7 +1098,7 @@
     <Compile Include="Controls\Chats\ChatSendButton.cs" />
     <Compile Include="Controls\Chats\ChatStartButton.cs" />
     <Compile Include="Controls\Chats\ChatStickerButton.cs" />
-    <Compile Include="Controls\Chats\ChatTextBox.cs" />
+    <Compile Include="Controls\Chats\AutocompleteCollection.cs" />
     <Compile Include="Controls\Chats\CaptionController.cs" />
     <Compile Include="Controls\Chats\ComposerController.cs" />
     <Compile Include="Controls\Chats\ComposerRewriteTransition.cs" />
@@ -1136,12 +1135,7 @@
     <Compile Include="Controls\DirectTextBlock.Automation.cs" />
     <Compile Include="Controls\FormattedTextBlock.cs" />
     <Compile Include="Controls\FormattedTextBlock.Selectable.cs" />
-    <Compile Include="Controls\FormattedTextBox.cs" />
     <Compile Include="Controls\IFormattedTextInput.cs" />
-    <Compile Include="Controls\FormattedTextInputHost.cs" />
-    <Compile Include="Controls\FormattedTextFlyout.xaml.cs">
-      <DependentUpon>FormattedTextFlyout.xaml</DependentUpon>
-    </Compile>
     <Compile Include="Controls\CarouselViewer.cs" />
     <Compile Include="Controls\Gallery\GalleryAlbumStrip.cs" />
     <Compile Include="Controls\Gallery\GalleryBottomPanel.cs" />
@@ -1192,7 +1186,6 @@
     <Compile Include="Controls\Messages\Content\VoiceNoteContent.xaml.cs">
       <DependentUpon>VoiceNoteContent.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Controls\Messages\CustomEmojiCanvas.cs" />
     <Compile Include="Controls\Messages\EmojiMenuFlyout.xaml.cs">
       <DependentUpon>EmojiMenuFlyout.xaml</DependentUpon>
     </Compile>
@@ -3555,10 +3548,6 @@
     <Page Include="Controls\Chats\ChatTextFlyout.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
-    </Page>
-    <Page Include="Controls\FormattedTextFlyout.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\Gallery\GallerySponsoredContent.xaml">
       <Generator>MSBuild:Compile</Generator>

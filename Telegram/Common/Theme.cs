@@ -119,7 +119,7 @@ namespace Telegram.Common
             // faces don't cover - an emoji inside a code span - still renders.
             _monospaceFontFamily = new FontFamily("Cascadia Mono, Consolas" + comma + XamlAutoFontFamily);
 
-            // Text input only (TextBox, RichEditBox, ChatTextBox), and there the emoji font can't
+            // Text input only (TextBox and RichEditBox), and there the emoji font can't
             // come first: the editor resolves the font once per run and it breaks runs at every
             // space, so resolving each one against a packaged font file costs about a millisecond
             // per word - seconds to paste a long text. Leading with the text font costs the emojis

@@ -1143,7 +1143,6 @@ namespace Telegram.Views.Popups
             PrimaryButtonText = Strings.Send;
             SecondaryButtonText = Strings.Close;
 
-            CaptionInput.CustomEmoji = CustomEmoji;
         }
 
         [Obsolete]

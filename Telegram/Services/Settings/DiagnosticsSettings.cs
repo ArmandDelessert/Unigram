@@ -7,7 +7,6 @@
 
 using Telegram.Common;
 using Telegram.Composition;
-using NativeTextInputMode = Telegram.Controls.NativeTextInputMode;
 
 namespace Telegram.Services.Settings
 {
@@ -31,13 +30,6 @@ namespace Telegram.Services.Settings
         {
             get => (CallIndicatorStyle)(_callIndicator ??= GetValueOrDefault("CallIndicator", (int)CallIndicatorStyle.LayeredLens));
             set => AddOrUpdateValue(ref _callIndicator, "CallIndicator", (int)value);
-        }
-
-        private int? _nativeTextInput;
-        public NativeTextInputMode NativeTextInput
-        {
-            get => (NativeTextInputMode)(_nativeTextInput ??= GetValueOrDefault("NativeTextInput", (int)NativeTextInputMode.All));
-            set => AddOrUpdateValue(ref _nativeTextInput, "NativeTextInput", (int)value);
         }
 
         // Ctrl+Alt+Shift+M in a native editor offers to measure what typing costs in it.

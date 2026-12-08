@@ -32,30 +32,9 @@
     <UserControl.Resources>
         <x:Double x:Key="MenuFlyoutMaxWidth">360</x:Double>
 
-        <!--  The composer as it was, for when the native editor is switched off.  -->
-        <Style x:Key="ComposerLegacyTextBoxStyle"
-               TargetType="chats:ChatTextBox"
-               BasedOn="{StaticResource DefaultChatTextBoxStyle}">
-            <Setter Property="FontFamily"
-                    Value="{ThemeResource EmojiTextThemeFontFamily}" />
-            <Setter Property="Background"
-                    Value="Transparent" />
-            <Setter Property="BorderThickness"
-                    Value="0" />
-            <Setter Property="TextWrapping"
-                    Value="Wrap" />
-            <Setter Property="InputScope"
-                    Value="Chat" />
-            <Setter Property="VerticalContentAlignment"
-                    Value="Bottom" />
-            <Setter Property="PreventKeyboardDisplayOnProgrammaticFocus"
-                    Value="True" />
-        </Style>
-
-        <!--  The composer on the native editor: no frame and no states, the text where the old
-              composer put it (past the attach button, centred on the bar), and the inline bot's
-              hint over it. Here rather than with the editor's styles: those are default styles,
-              which a page cannot look up by key.  -->
+        <!--  The composer: no frame and no states, the text past the attach button and centred
+              on the bar, and the inline bot's hint over it. Here rather than with the editor's
+              styles: those are default styles, which a page cannot look up by key.  -->
         <Style x:Key="MessageTextBoxComposerStyle"
                TargetType="richeditor:MessageTextBox">
             <Setter Property="IsTabStop"
@@ -1355,17 +1334,13 @@
                                   Grid.Column="1"
                                   Grid.ColumnSpan="2"
                                   Grid.Row="1">
-                                <controls:FormattedTextInputHost x:Name="TextField"
-                                                                 Kind="Composer"
-                                                                 Tier="All"
-                                                                 LegacyStyle="{StaticResource ComposerLegacyTextBoxStyle}"
-                                                                 NativeStyle="{StaticResource MessageTextBoxComposerStyle}"
-                                                                 InputScope="Chat"
-                                                                 PreventKeyboardDisplayOnProgrammaticFocus="True"
-                                                                 AcceptsReturn="False"
-                                                                 VerticalAlignment="Bottom"
-                                                                 MinHeight="{StaticResource TelegramToolBarHeight}"
-                                                                 MaxHeight="192" />
+                                <richeditor:MessageTextBox x:Name="TextField"
+                                                           Style="{StaticResource MessageTextBoxComposerStyle}"
+                                                           TextInputScope="Chat"
+                                                           PreventKeyboardDisplayOnProgrammaticFocus="True"
+                                                           VerticalAlignment="Bottom"
+                                                           MinHeight="{StaticResource TelegramToolBarHeight}"
+                                                           MaxHeight="192" />
                                 <contents:InstantContent x:Name="DraftField"
                                                          Margin="38,13,0,10"
                                                          MaxHeight="192" />

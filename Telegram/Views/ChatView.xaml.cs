@@ -180,7 +180,7 @@ namespace Telegram.Views
                 Transition = TextFieldTransition
             };
 
-            ((IFormattedTextInput)TextField).ContentChanged += TextField_ContentChanged;
+            TextField.ContentChanged += TextField_ContentChanged;
 
             // Handled ones too: either box marks a tap as its own.
             TextField.AddHandler(TappedEvent, _textFieldTapped = new TappedEventHandler(TextField_Tapped), true);
@@ -1673,7 +1673,7 @@ namespace Telegram.Views
             ButtonAttach = null;
             if (_composer != null)
             {
-                ((IFormattedTextInput)TextField).ContentChanged -= TextField_ContentChanged;
+                TextField.ContentChanged -= TextField_ContentChanged;
                 TextField.RemoveHandler(TappedEvent, _textFieldTapped);
 
                 _composer.Detach();
@@ -4446,11 +4446,11 @@ namespace Telegram.Views
                     mention = $"\"tg-user://{user.Id}\"";
                     mentionUserId = user.Id;
 
-                    if (FormattedTextBox.IsSafe(user.FirstName))
+                    if (MessageTextBox.IsSafe(user.FirstName))
                     {
                         mentionName = user.FirstName;
                     }
-                    else if (FormattedTextBox.IsSafe(user.LastName))
+                    else if (MessageTextBox.IsSafe(user.LastName))
                     {
                         mentionName = user.LastName;
                     }
@@ -6198,14 +6198,11 @@ namespace Telegram.Views
 
         #region UI delegate
 
-        // The native box draws custom emoji with the chat's client, and finds them for its chat.
+        // The box draws custom emoji with the chat's client, and finds them for its chat.
         private void UpdateComposerChat()
         {
-            if (TextField.Input is MessageTextBox native)
-            {
-                native.ClientService = ViewModel.ClientService;
-                native.ChatId = ViewModel.Chat?.Id ?? 0;
-            }
+            TextField.ClientService = ViewModel.ClientService;
+            TextField.ChatId = ViewModel.Chat?.Id ?? 0;
         }
 
         public void UpdateChat(Chat chat)

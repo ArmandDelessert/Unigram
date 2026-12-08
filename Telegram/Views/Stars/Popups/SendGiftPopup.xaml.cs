@@ -70,7 +70,6 @@ namespace Telegram.Views.Stars.Popups
             var emoji = EmojiDrawerViewModel.Create(clientService.Session);
             EmojiPanel.DataContext = emoji;
             CaptionInput.DataContext = emoji;
-            CaptionInput.CustomEmoji = CustomEmoji;
             CaptionInput.MaxLength = (int)clientService.Options.GiftTextLengthMax;
             CaptionInput.PlaceholderText = Strings.Gift2Message;
             CaptionInput.AllowedEntities = FormattedTextEntity.Bold
@@ -246,7 +245,6 @@ namespace Telegram.Views.Stars.Popups
             var emoji = EmojiDrawerViewModel.Create(clientService.Session);
             EmojiPanel.DataContext = emoji;
             CaptionInput.DataContext = emoji;
-            CaptionInput.CustomEmoji = CustomEmoji;
             CaptionInput.MaxLength = (int)clientService.Options.GiftTextLengthMax;
             CaptionInput.PlaceholderText = Strings.Gift2MessageOptional;
             CaptionInput.AllowedEntities = FormattedTextEntity.Bold

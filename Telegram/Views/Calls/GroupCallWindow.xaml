@@ -5,6 +5,7 @@
                         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                         xmlns:common="using:Telegram.Common"
                         xmlns:controls="using:Telegram.Controls"
+                        xmlns:richeditor="using:Telegram.Controls.RichEditor"
                         xmlns:calls="using:Telegram.Controls.Calls"
                         xmlns:cells="using:Telegram.Controls.Cells"
                         xmlns:chats="using:Telegram.Controls.Chats"
@@ -544,22 +545,17 @@
                             <Path x:Name="MessagePill"
                                   Fill="{ThemeResource MenuFlyoutPresenterInAppBackground}" />
                         </Canvas>
-                        <controls:FormattedTextInputHost x:Name="MessageField"
-                                                         Tier="Secondary"
-                                                         ContentChanged="MessageField_ContentChanged"
-                                                         Submitted="MessageField_Submitted"
-                                                         GotFocus="MessageField_GotFocus"
-                                                         LostFocus="MessageField_LostFocus"
-                                                         PlaceholderText="{CustomResource VoipMessage}"
-                                                         LegacyStyle="{StaticResource DefaultChatTextBoxStyle}"
-                                                         NativeStyle="{StaticResource DefaultChatMessageTextBoxStyle}"
-                                                         Background="Transparent"
-                                                         BorderThickness="0"
-                                                         MinHeight="0"
-                                                         Padding="16,0,0,0" />
-                        <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                    IsHitTestVisible="False"
-                                                    Margin="14,11,0,0" />
+                        <richeditor:MessageTextBox x:Name="MessageField"
+                                                   ContentChanged="MessageField_ContentChanged"
+                                                   Submitted="MessageField_Submitted"
+                                                   GotFocus="MessageField_GotFocus"
+                                                   LostFocus="MessageField_LostFocus"
+                                                   PlaceholderText="{CustomResource VoipMessage}"
+                                                   Style="{StaticResource DefaultChatMessageTextBoxStyle}"
+                                                   Background="Transparent"
+                                                   BorderThickness="0"
+                                                   MinHeight="0"
+                                                   Padding="16,0,0,0" />
 
                         <controls:GlyphButton x:Name="EmojiButton"
                                               Click="Emoji_Click"

@@ -1817,7 +1817,6 @@
     <Midl Include="FreeformGradientSurface.idl" />
     <Midl Include="GarbageCollectionMonitor.idl" />
     <Midl Include="RichMathSurface.idl" />
-    <Midl Include="TextHost.idl" />
     <Midl Include="DirectTextLayout.idl" />
   </ItemGroup>
   <ItemGroup>

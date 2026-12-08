@@ -339,8 +339,8 @@ namespace Telegram.Views.Popups
             SendHighQuality = AppSettings.SendLargePhotos;
 
             EmojiPanel.DataContext = EmojiDrawerViewModel.Create(viewModel.Session);
-            CaptionInput.CustomEmoji = CustomEmoji;
-            CaptionInput.ViewModel = viewModel;
+            CaptionInput.ClientService = viewModel.ClientService;
+            CaptionInput.ChatId = viewModel.Chat?.Id ?? 0;
 
             if (viewModel.ClientService.TryGetUserFull(viewModel.Chat, out UserFullInfo userFull))
             {
