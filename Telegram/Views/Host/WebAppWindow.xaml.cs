@@ -1679,18 +1679,6 @@ namespace Telegram.Views.Host
             visualShow.CenterPoint = new Vector3(visualShow.Size / 2, 0);
             visualHide.CenterPoint = new Vector3(visualHide.Size / 2, 0);
 
-            var batch = BootStrapper.Current.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
-            batch.Completed += (s, args) =>
-            {
-                button.Visibility = (button == MainButton ? _mainProgressCollapsed : _secondaryProgressCollapsed)
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-
-                progress.Visibility = (button == MainButton ? _mainProgressCollapsed : _secondaryProgressCollapsed)
-                    ? Visibility.Collapsed
-                    : Visibility.Visible;
-            };
-
             var hide1 = BootStrapper.Current.Compositor.CreateVector3KeyFrameAnimation();
             hide1.InsertKeyFrame(0, new Vector3(1));
             hide1.InsertKeyFrame(1, new Vector3(0));
@@ -1728,6 +1716,15 @@ namespace Telegram.Views.Host
 
         private void ShowHideButtons(bool main1, bool secondary1, SecondaryButtonPosition position)
         {
+            // Before the batch: one that is never ended never completes, and its handler holds the window.
+            if (_mainButtonCollapsed != main1 && _secondaryButtonCollapsed != secondary1)
+            {
+                if (_secondaryButtonPosition == position || _secondaryButtonCollapsed || _mainButtonCollapsed)
+                {
+                    return;
+                }
+            }
+
             var batch = BootStrapper.Current.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             batch.Completed += (s, args) =>
             {
@@ -1743,12 +1740,6 @@ namespace Telegram.Views.Host
             if (_mainButtonCollapsed != main1 && _secondaryButtonCollapsed != secondary1)
             {
                 // Both buttons were already visible, position may have changed
-
-                if (_secondaryButtonPosition == position || _secondaryButtonCollapsed || _mainButtonCollapsed)
-                {
-                    return;
-                }
-
                 _secondaryButtonPosition = position;
 
                 var panel = ElementComposition.GetElementVisual(BottomBarPanel);
