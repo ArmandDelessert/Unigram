@@ -49,13 +49,6 @@ namespace Telegram.Services.Settings
             set => AddOrUpdateValue(ref _analyzerTextLayout, "AnalyzerTextLayout", value);
         }
 
-        private bool? _legacyScrollBars;
-        public bool LegacyScrollBars
-        {
-            get => _legacyScrollBars ??= GetValueOrDefault("LegacyScrollBars", false);
-            set => AddOrUpdateValue(ref _legacyScrollBars, "LegacyScrollBars", value);
-        }
-
         private bool? _disableDatabase;
         public bool DisableDatabase
         {

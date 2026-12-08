@@ -52,10 +52,6 @@
                               Content="Analyzer Text Layout in Editors (restart)"
                               Style="{StaticResource SettingsCheckBoxStyle}" />
 
-                    <CheckBox IsChecked="{x:Bind ViewModel.LegacyScrollBars, Mode=TwoWay}"
-                              Content="Legacy ScrollBar Style"
-                              Style="{StaticResource SettingsCheckBoxStyle}" />
-
                     <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.ShowMemoryUsage, Mode=TwoWay}"
                               Content="Show Memory Usage"
                               Style="{StaticResource SettingsCheckBoxStyle}" />

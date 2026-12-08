@@ -208,17 +208,6 @@ namespace Telegram.ViewModels
             return new DiagnosticsOption { Name = name, Value = value is bool boolean ? boolean ? "true" : "false" : value };
         }
 
-        public bool LegacyScrollBars
-        {
-            get => AppSettings.Diagnostics.LegacyScrollBars;
-            set
-            {
-                AppSettings.Diagnostics.LegacyScrollBars = value;
-                RaisePropertyChanged();
-                Window.Theme.UpdateScrolls();
-            }
-        }
-
         public bool PreferIpv6
         {
             get => ClientService.Options.PreferIpv6;

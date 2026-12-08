@@ -65,7 +65,6 @@ namespace Telegram.Common
                 this.Add("ThreadStackLayout", new StackLayout());
 
                 UpdateEmojiSet();
-                UpdateScrolls();
             }
             catch (Exception ex)
             {
@@ -145,29 +144,6 @@ namespace Telegram.Common
         [ThreadStatic]
         private static FontFamily _monospaceFontFamily;
         public static FontFamily MonospaceFontFamily => _monospaceFontFamily;
-
-        private bool _legacyScrollBars;
-        private ResourceDictionary _scrollBars;
-
-        public void UpdateScrolls()
-        {
-            if (_legacyScrollBars != AppSettings.Diagnostics.LegacyScrollBars || _scrollBars == null)
-            {
-                if (_scrollBars != null)
-                {
-                    MergedDictionaries.Remove(_scrollBars);
-                }
-
-                _scrollBars = new ResourceDictionary
-                {
-                    Source = new Uri("ms-appx:///Themes/ScrollBar_themeresources" + (AppSettings.Diagnostics.LegacyScrollBars ? "_v1" : string.Empty) + ".xaml")
-                };
-
-                MergedDictionaries.Add(_scrollBars);
-
-                _legacyScrollBars = AppSettings.Diagnostics.LegacyScrollBars;
-            }
-        }
 
         private static ThemeAccent _accentDark;
         private static ThemeAccent _accentLight;
