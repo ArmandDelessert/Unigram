@@ -160,13 +160,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:CodeTextBoxCell">
-                    <Grid x:Name="RootGrid"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
+                                <VisualStateGroup.Transitions>
+                                    <VisualTransition To="Error"
+                                                      GeneratedDuration="0:0:0.15" />
+                                    <VisualTransition From="Error"
+                                                      GeneratedDuration="0:0:0.2" />
+                                </VisualStateGroup.Transitions>
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="Focused">
                                     <VisualState.Setters>
@@ -179,23 +181,37 @@
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Error">
-                                    <VisualState.Setters>
-                                        <Setter Target="RootGrid.BorderBrush"
-                                                Value="{ThemeResource SystemFillColorCriticalBrush}" />
-                                        <Setter Target="RootGrid.BorderThickness"
-                                                Value="2" />
-                                    </VisualState.Setters>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="ErrorBorder"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1"
+                                                         Duration="0" />
+                                    </Storyboard>
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <TextBlock x:Name="ExitPresenter"
-                                   TextAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   IsTextScaleFactorEnabled="False" />
-                        <TextBlock x:Name="Presenter"
-                                   TextAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   IsTextScaleFactorEnabled="False" />
+                        <Grid x:Name="RootGrid"
+                              Background="{TemplateBinding Background}"
+                              BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}"
+                              CornerRadius="{TemplateBinding CornerRadius}">
+                            <TextBlock x:Name="ExitPresenter"
+                                       TextAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsTextScaleFactorEnabled="False" />
+                            <TextBlock x:Name="Presenter"
+                                       TextAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsTextScaleFactorEnabled="False" />
+                        </Grid>
+                        <!-- Beside RootGrid, not its border: the red fades over whichever border the
+                             next state sets, and RootGrid's clip for the digits would cut it. -->
+                        <Border x:Name="ErrorBorder"
+                                BorderBrush="{ThemeResource SystemFillColorCriticalBrush}"
+                                BorderThickness="2"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

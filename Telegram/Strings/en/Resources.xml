@@ -3698,6 +3698,7 @@
     <string name="FloodWait">Too many attempts, please try again later.</string>
     <string name="FloodWaitTime">Too many attempts, please try again in {0}</string>
     <string name="InvalidCode">Invalid code, please try again.</string>
+    <string name="WrongCode">Wrong code, please try again.</string>
     <string name="PhoneNumberFlood">Sorry, you have deleted and re-created your account too many times recently. Please wait for a few days before signing up again.</string>
     <string name="InvalidFirstName">This first name is not allowed, please try another.</string>
     <string name="InvalidLastName">Sorry, this last name can\'t be used</string>
