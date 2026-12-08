@@ -1664,20 +1664,35 @@ namespace Telegram.Views.Host
         private bool _mainProgressCollapsed = true;
         private bool _secondaryProgressCollapsed = true;
 
-        private void ShowHideProgress(bool show, UIElement button, UIElement progress, ref bool collapsed)
+        private void ShowHideProgress(bool show, UIElement button, Microsoft.UI.Xaml.Controls.ProgressRing progress, ref bool collapsed)
         {
-            if (collapsed == show)
+            if (collapsed != show)
             {
                 return;
             }
 
-            collapsed = show;
+            collapsed = !show;
+
+            if (show)
+            {
+                progress.IsActive = true;
+            }
 
             var visualShow = ElementComposition.GetElementVisual(show ? progress : button);
             var visualHide = ElementComposition.GetElementVisual(show ? button : progress);
 
             visualShow.CenterPoint = new Vector3(visualShow.Size / 2, 0);
             visualHide.CenterPoint = new Vector3(visualHide.Size / 2, 0);
+
+            var batch = BootStrapper.Current.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+            batch.Completed += (s, args) =>
+            {
+                // At opacity 0 the ring still spins. A later call may have shown it again.
+                if (button == MainButton ? _mainProgressCollapsed : _secondaryProgressCollapsed)
+                {
+                    progress.IsActive = false;
+                }
+            };
 
             var hide1 = BootStrapper.Current.Compositor.CreateVector3KeyFrameAnimation();
             hide1.InsertKeyFrame(0, new Vector3(1));
@@ -1700,6 +1715,8 @@ namespace Telegram.Views.Host
 
             visualShow.StartAnimation("Scale", show1);
             visualShow.StartAnimation("Opacity", show2);
+
+            batch.End();
         }
 
         private bool _mainButtonCollapsed = true;
