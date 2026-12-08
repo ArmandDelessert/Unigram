@@ -11507,6 +11507,15 @@
     <string name="GiftResaleFilterFromFragment">From Fragment</string>
     <string name="GiftResaleStarsOnly">Show listings for Stars only</string>
     <string name="Gift2ResaleFiltersSearch">Search…</string>
+    <string name="Gift2ResaleFiltersModelEmpty">No models found.</string>
+    <string name="Gift2ResaleFiltersBackdropEmpty">No backdrops found.</string>
+    <string name="Gift2ResaleFiltersSymbolEmpty">No symbols found.</string>
+    <string name="Gift2ResaleFiltersClear">Clear Filters</string>
+    <string name="Gift2ResaleFiltersEmptyTitle">No gifts found</string>
+    <string name="Gift2ResaleFiltersEmptySubtitle">Currently, there are no gifts that match this filter.</string>
+    <string name="Gift2ResaleFiltersEmptyClear">Clear Filters</string>
+    <string name="Gift2BalanceStars">Stars</string>
+    <string name="Gift2BalanceGrams">Grams</string>
     <string name="ResellGiftBuy_one">Buy for &#11088;&#65039;{0}</string>
     <string name="ResellGiftBuy_other">Buy for &#11088;&#65039;{0}</string>
     <string name="Gift2BuyPriceText_one">Do you want to buy **{1}** for **{0} Star** and gift it to **{2}**?</string>

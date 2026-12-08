@@ -2798,6 +2798,7 @@
     <Content Include="Assets\Animations\Cocoon.webp" />
     <Content Include="Assets\Animations\GiftCraftingFailed.tgs" />
     <Content Include="Assets\Animations\GiftCrafting.tgs" />
+    <Content Include="Assets\Animations\NoResults.tgs" />
     <Content Include="Assets\Animations\DisableSharing.tgs" />
     <Content Include="..\Libraries\MicroTeX\res\fonts\base\cmex10.ttf">
       <Link>res\fonts\base\cmex10.ttf</Link>

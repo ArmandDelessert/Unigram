@@ -2548,13 +2548,16 @@ namespace Telegram.Views.Stars.Popups
                 return;
             }
 
-            var chat = await _clientService.GetChatFromMessageSenderAsync(_sendGiftTo);
-
             var text = string.Empty.AsFormattedText();
             var isPrivate = false;
 
+            // No chat means buying for oneself: the confirmation, the toast and the navigation all read it so.
+            Chat chat = null;
+
             if (_sendGiftTo != null && !_sendGiftTo.IsUser(_clientService.Options.MyId))
             {
+                chat = await _clientService.GetChatFromMessageSenderAsync(_sendGiftTo);
+
                 var popup = new GiftMessagePopup(_clientService, upgraded.Gift, _sendGiftTo);
 
                 var confirm = await _navigationService.ShowPopupAsync(popup);

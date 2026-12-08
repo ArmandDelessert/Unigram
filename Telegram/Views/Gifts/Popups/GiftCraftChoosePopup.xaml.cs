@@ -139,8 +139,13 @@ namespace Telegram.Views.Gifts.Popups
             ShowHideSkeleton();
         }
 
-        public void UpdateItems(GiftsForResale gifts, bool updateFilters)
+        public void UpdateItems(ResoldGiftsCollection sender, GiftsForResale gifts, bool updateFilters)
         {
+            if (sender != _gifts)
+            {
+                return;
+            }
+
             if (updateFilters)
             {
                 if (gifts.Models.Count > 0)
