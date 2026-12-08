@@ -22,6 +22,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Border x:Name="ClipperBackground"
+                x:FieldModifier="internal"
                 Background="{ThemeResource PageSubHeaderBackgroundBrush2}"
                 BorderBrush="{ThemeResource NavigationViewContentGridBorderBrush}"
                 BorderThickness="0,0,0,1"
@@ -41,6 +42,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid x:Name="HeaderBackground"
+                  x:FieldModifier="internal"
                   BackgroundSizing="OuterBorderEdge"
                   Style="{StaticResource HeaderRootStyle}"
                   BorderThickness="0,0,0,1"
@@ -54,6 +56,7 @@
                   Margin="12,16,12,8">
 
                 <Border x:Name="HeaderGlow"
+                        x:FieldModifier="internal"
                         VerticalAlignment="Top"
                         Width="1000"
                         Height="320"
@@ -69,6 +72,7 @@
                                               RenderTransformOrigin="0.5,0.5" />
 
                 <controls:ProfileGiftsCover x:Name="GiftsCover"
+                                            x:FieldModifier="internal"
                                             TitleRoot="{x:Bind TitleRoot}"
                                             SizeChanged="GiftsCover_SizeChanged"
                                             VerticalAlignment="Top"
@@ -78,6 +82,7 @@
                                             Height="208" />
 
                 <Grid x:Name="HeaderPhoto"
+                      x:FieldModifier="internal"
                       Width="140"
                       Height="140"
                       VerticalAlignment="Bottom"
@@ -147,6 +152,7 @@
             </Grid>
 
             <Grid x:Name="TitleRoot"
+                  x:FieldModifier="internal"
                   VerticalAlignment="Bottom"
                   HorizontalAlignment="Center"
                   SizeChanged="TitleRoot_SizeChanged"
@@ -162,6 +168,7 @@
                                           Margin="0,0,4,4" />
 
                 <TextBlock x:Name="Title"
+                           x:FieldModifier="internal"
                            TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"
                            TextAlignment="Center"
@@ -180,6 +187,7 @@
                 </HyperlinkButton>
             </Grid>
             <Grid x:Name="SubtitleRoot"
+                  x:FieldModifier="internal"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Top"
                   Margin="0,0,0,8"
@@ -201,6 +209,7 @@
                     </HyperlinkButton>
 
                     <TextBlock x:Name="Subtitle"
+                               x:FieldModifier="internal"
                                Style="{StaticResource BodyTextBlockStyle}"
                                Foreground="{ThemeResource PageHeaderDisabledBrush}"
                                TextAlignment="Center"
@@ -239,6 +248,7 @@
             </Grid>
 
             <controls:ProfileButtonsGrid x:Name="Buttons"
+                                         x:FieldModifier="internal"
                                          ColumnSpacing="8"
                                          Margin="16,16,16,0"
                                          MaxWidth="1000"
@@ -327,6 +337,7 @@
             </controls:ProfileButtonsGrid>
 
             <Grid x:Name="FooterRoot"
+                  x:FieldModifier="internal"
                   Margin="-8,8,-8,-8"
                   HorizontalAlignment="Center"
                   Visibility="Collapsed"
@@ -393,6 +404,7 @@
         </Grid>
 
         <StackPanel x:Name="ControlsRoot"
+                    x:FieldModifier="internal"
                     Canvas.ZIndex="-1"
                     Grid.Row="1">
             <controls:HeaderedControl x:Name="UnofficialRoot"

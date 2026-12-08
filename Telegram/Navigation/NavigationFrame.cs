@@ -89,6 +89,54 @@ namespace Telegram.Navigation
         public CompositionPropertySet Properties { get; }
     }
 
+    /// <summary>
+    /// A transition that moves parts of one page into the other instead of moving the pages. The
+    /// page that creates it, through <see cref="NavigationPage.CreateConnectedTransition"/>, drives everything that
+    /// moves from the frame's Progress; the frame only stacks the pages and plays the progress.
+    /// </summary>
+    public abstract class ConnectedTransition
+    {
+        private NavigationFrame _frame;
+
+        /// <summary>
+        /// How long Progress takes to go from 0 to 1.
+        /// </summary>
+        public abstract TimeSpan Duration { get; }
+
+        internal void Begin(NavigationFrame frame, CompositionPropertySet properties)
+        {
+            _frame = frame;
+            OnBegin(properties);
+        }
+
+        internal void Complete()
+        {
+            _frame = null;
+            OnCompleted();
+        }
+
+        /// <summary>
+        /// Both pages are in the tree and stacked, with Progress at 0, but the one entering may not
+        /// be laid out yet. The frame holds the progress until <see cref="Start"/>, and past its hold
+        /// limit ends the transition without motion.
+        /// </summary>
+        protected abstract void OnBegin(CompositionPropertySet properties);
+
+        /// <summary>
+        /// Plays the progress. Does nothing once the transition has ended.
+        /// </summary>
+        protected void Start()
+        {
+            _frame?.StartConnectedTransition(this);
+        }
+
+        /// <summary>
+        /// The transition is over, played out or cut short, and Progress is at 1: whatever the transition
+        /// changed goes back.
+        /// </summary>
+        protected abstract void OnCompleted();
+    }
+
     public sealed class NavigationPageReleasedEventArgs : EventArgs
     {
         public NavigationPageReleasedEventArgs(NavigationPage page, bool navigation)
@@ -139,6 +187,7 @@ namespace Telegram.Navigation
         private int _frozenToken;
         private SpriteVisual _snapshot;
         private Border _snapshotHost;
+        private ConnectedTransition _connected;
         private bool _held;
         private DispatcherTimer _holdTimer;
 
@@ -576,8 +625,29 @@ namespace Telegram.Navigation
 
             _animated = true;
 
+            var backward = transition is PageTransition.Backward or PageTransition.Exit;
+
+            // Asked of the page that would move: the one entering forward, the one leaving back.
+            var connected = backward
+                ? previous.RaiseCreateConnectedTransition(page, false)
+                : page.RaiseCreateConnectedTransition(previous, true);
+
+            if (connected != null)
+            {
+                Canvas.SetZIndex(previous, backward ? 1 : 0);
+                Canvas.SetZIndex(page, backward ? 0 : 1);
+
+                _connected = connected;
+
+                TransitionStarting?.Invoke(this, new PageTransitionContext(previous, page, transition, _properties));
+
+                Hold();
+                connected.Begin(this, _properties);
+                return;
+            }
+
             // The page moving is the one on top: the incoming one forward, the outgoing one back.
-            if (transition is PageTransition.Backward or PageTransition.Exit)
+            if (backward)
             {
                 Canvas.SetZIndex(previous, 1);
                 Canvas.SetZIndex(page, 0);
@@ -702,22 +772,27 @@ namespace Telegram.Navigation
             // At progress 0 the copy covers the page, which still shows the content it had.
             if (page.DefersInPlaceTransition)
             {
-                _held = true;
-
-                if (_holdTimer == null)
-                {
-                    _holdTimer = new DispatcherTimer
-                    {
-                        Interval = HoldLimit
-                    };
-                    _holdTimer.Tick += OnHoldTimerTick;
-                }
-
-                _holdTimer.Start();
+                Hold();
                 return;
             }
 
             StartProgress(compositor);
+        }
+
+        private void Hold()
+        {
+            _held = true;
+
+            if (_holdTimer == null)
+            {
+                _holdTimer = new DispatcherTimer
+                {
+                    Interval = HoldLimit
+                };
+                _holdTimer.Tick += OnHoldTimerTick;
+            }
+
+            _holdTimer.Start();
         }
 
         private void StartProgress(Compositor compositor)
@@ -725,6 +800,8 @@ namespace Telegram.Navigation
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             batch.Completed += new Completion(this, _version).OnCompleted;
 
+            // Shared by every transition: the duration is read when the animation starts.
+            _progress.Duration = _connected?.Duration ?? Duration;
             _properties.StartAnimation("Progress", _progress);
 
             batch.End();
@@ -732,7 +809,19 @@ namespace Telegram.Navigation
 
         internal void StartHeldTransition(NavigationPage page)
         {
-            if (_held && page == _content)
+            // A chat page calls it whenever it shows a chat, during a connected transition's hold too, which only that transition ends.
+            if (_held && _connected == null && page == _content)
+            {
+                _held = false;
+                _holdTimer.Stop();
+
+                StartProgress(_properties.Compositor);
+            }
+        }
+
+        internal void StartConnectedTransition(ConnectedTransition transition)
+        {
+            if (_held && _connected == transition)
             {
                 _held = false;
                 _holdTimer.Stop();
@@ -827,16 +916,26 @@ namespace Telegram.Navigation
             }
 
             var animated = _animated;
+            var connected = _connected;
 
             _leaving = null;
+            _connected = null;
             _releasePending = false;
             _animated = false;
             _version++;
+
+            if (_held)
+            {
+                _held = false;
+                _holdTimer.Stop();
+            }
 
             if (animated)
             {
                 _properties.StopAnimation("Progress");
                 _properties.InsertScalar("Progress", 1);
+
+                connected?.Complete();
 
                 if (_content != null)
                 {

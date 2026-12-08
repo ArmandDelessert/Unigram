@@ -13,7 +13,11 @@
                   ExtendsUnderBanner="True"
                   NavigationMode="Root">
 
-    <Grid Background="{ThemeResource SettingsPageBackground}">
+    <Grid>
+        <!--  Its own element rather than the grid's background, so the transition from a chat can fade it alone.  -->
+        <Border x:Name="PageBackground"
+                Background="{ThemeResource SettingsPageBackground}" />
+
         <chats:ChatBackgroundControl x:Name="BackgroundRoot" />
 
         <ScrollViewer x:Name="ScrollingHost"

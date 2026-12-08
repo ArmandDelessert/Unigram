@@ -509,6 +509,7 @@
             <RowDefinition />
         </Grid.RowDefinitions>
         <Grid x:Name="Header"
+              x:FieldModifier="internal"
               Height="{StaticResource NavigationViewTopPaneHeight}"
               Margin="8,8,8,0"
               Grid.ColumnSpan="2"
@@ -517,6 +518,7 @@
                        RadiusX="24"
                        RadiusY="24" />
             <Border x:Name="HeaderCard"
+                    x:FieldModifier="internal"
                     BackgroundSizing="OuterBorderEdge"
                     Background="{ThemeResource PageSubHeaderBackgroundBrush2}"
                     BorderBrush="{ThemeResource NavigationViewContentGridBorderBrush}"
@@ -532,6 +534,7 @@
                     <ColumnDefinition Width="36" />
                 </Grid.ColumnDefinitions>
                 <controls:BackButton x:Name="BackButton"
+                                     x:FieldModifier="internal"
                                      RenderTransformOrigin="0.5,0.5"
                                      Width="48"
                                      Height="48"
@@ -545,6 +548,7 @@
                 </controls:BackButton>
 
                 <Grid x:Name="PhotoRoot"
+                      x:FieldModifier="internal"
                       Width="36"
                       Height="36"
                       Grid.Column="1">
@@ -635,6 +639,7 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid x:Name="TitleRoot"
+                          x:FieldModifier="internal"
                           HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -647,6 +652,7 @@
                                                   Margin="0,-2,4,-2" />
 
                         <TextBlock x:Name="Title"
+                                   x:FieldModifier="internal"
                                    Foreground="{ThemeResource PageHeaderForegroundBrush}"
                                    Style="{StaticResource BaseTextBlockStyle}"
                                    FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
@@ -664,6 +670,7 @@
                     <Grid Visibility="{x:Bind ViewModel.LastSeen, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
                           Grid.Row="1">
                         <TextBlock x:Name="Subtitle"
+                                   x:FieldModifier="internal"
                                    Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
                                    Foreground="{ThemeResource PageHeaderDisabledBrush}"
                                    Style="{StaticResource CaptionTextBlockStyle}"
@@ -754,6 +761,7 @@
         </Grid>
 
         <Grid x:Name="RootGrid"
+              x:FieldModifier="internal"
               Grid.Column="1"
               Grid.ColumnSpan="2"
               Grid.Row="1"

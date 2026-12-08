@@ -2376,6 +2376,9 @@
     <Compile Include="Views\Premium\Popups\UniqueStickersPopup.xaml.cs">
       <DependentUpon>UniqueStickersPopup.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\ProfilePage.Transition.cs">
+      <DependentUpon>ProfilePage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\ProfilePage.xaml.cs">
       <DependentUpon>ProfilePage.xaml</DependentUpon>
     </Compile>

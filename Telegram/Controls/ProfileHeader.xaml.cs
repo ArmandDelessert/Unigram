@@ -278,6 +278,18 @@ namespace Telegram.Controls
             headerGlow.StartAnimation("Opacity", opacityOut);
         }
 
+        /// <summary>
+        /// Puts the background's opacity back where the scroll position has it, after something
+        /// else animated it.
+        /// </summary>
+        public void ResumeBackground()
+        {
+            var opacity = _backgroundCollapsed ? 1 : 0;
+
+            ElementComposition.GetElementVisual(HeaderBackground).Opacity = opacity;
+            ElementComposition.GetElementVisual(HeaderGlow).Opacity = opacity;
+        }
+
         private SolidColorBrush _titleForeground;
         private SolidColorBrush _ratingStroke;
 
