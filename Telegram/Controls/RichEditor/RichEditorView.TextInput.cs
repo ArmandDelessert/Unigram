@@ -609,7 +609,7 @@ namespace Telegram.Controls.RichEditor
         /// </summary>
         private bool NoteException(Exception ex)
         {
-            Logger.Error(ex);
+            Logger.Exception(ex);
             return false;
         }
 
