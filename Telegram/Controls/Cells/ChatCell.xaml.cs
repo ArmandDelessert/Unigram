@@ -1705,7 +1705,7 @@ namespace Telegram.Controls.Cells
                 return draft.Content switch
                 {
                     DraftMessageContentText draftText => draftText.Text,
-                    DraftMessageContentRichMessage draftRichMessage => draftRichMessage.Message.ToFormattedText(),
+                    DraftMessageContentRichMessage draftRichMessage => PageBlockHelper.GetPreviewText(draftRichMessage.Message, false),
                     _ => string.Empty.AsFormattedText()
                 };
             }
@@ -1938,7 +1938,18 @@ namespace Telegram.Controls.Cells
                 case MessageText text:
                     return text.Text;
                 case MessageRichMessage richMessage:
-                    return richMessage.Message.ToFormattedText();
+                    if (!forceEmoji)
+                    {
+                        // The media's own word stays in the text, so the thumbnail adds no prefix.
+                        thumbnail = PageBlockHelper.GetPreviewMedia(richMessage.Message) switch
+                        {
+                            PageBlockVideo { Video.Minithumbnail: not null } x => new MinithumbnailId(x.Video.VideoValue.Id, x.Video.Minithumbnail, false),
+                            PageBlockPhoto { Photo: { Minithumbnail: not null, Sizes.Count: > 0 } } x => new MinithumbnailId(x.Photo.Sizes[^1].Photo.Id, x.Photo.Minithumbnail, false),
+                            _ => null
+                        };
+                    }
+
+                    return PageBlockHelper.GetPreviewText(richMessage.Message, forceEmoji);
                 case MessageDice dice:
                     return dice.Emoji.AsFormattedText();
                 case MessageStakeDice dice:

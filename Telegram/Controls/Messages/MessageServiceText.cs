@@ -1957,7 +1957,7 @@ namespace Telegram.Controls.Messages
                 }
                 else if (reply.Content is MessageRichMessage richMessage)
                 {
-                    var mess = richMessage.Message.ToFormattedText().Replace("\n", " ");
+                    var mess = PageBlockHelper.GetPreviewText(richMessage.Message, true, 21);
                     if (mess.Text.Length > 20)
                     {
                         mess = TdExtensions.Concat(mess.Substring(0, 20), "...".AsFormattedText());

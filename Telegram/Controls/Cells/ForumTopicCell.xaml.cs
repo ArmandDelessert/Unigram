@@ -949,7 +949,7 @@ namespace Telegram.Controls.Cells
             return draft.Content switch
             {
                 DraftMessageContentText draftText => draftText.Text,
-                DraftMessageContentRichMessage draftRichMessage => draftRichMessage.Message.ToFormattedText(),
+                DraftMessageContentRichMessage draftRichMessage => PageBlockHelper.GetPreviewText(draftRichMessage.Message, false),
                 _ => string.Empty.AsFormattedText()
             };
         }
