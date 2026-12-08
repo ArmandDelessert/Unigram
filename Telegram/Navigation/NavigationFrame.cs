@@ -99,7 +99,7 @@ namespace Telegram.Navigation
         private NavigationFrame _frame;
 
         /// <summary>
-        /// How long Progress takes to go from 0 to 1.
+        /// How long Progress takes to go from 0 to 1. It runs linearly: the transition eases its parts.
         /// </summary>
         public abstract TimeSpan Duration { get; }
 
@@ -197,6 +197,7 @@ namespace Telegram.Navigation
 
         private CompositionPropertySet _properties;
         private ScalarKeyFrameAnimation _progress;
+        private ScalarKeyFrameAnimation _connectedProgress;
         private ExpressionAnimation _fadeIn;
         private ExpressionAnimation _fadeOut;
         private ExpressionAnimation _slideIn;
@@ -800,9 +801,24 @@ namespace Telegram.Navigation
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             batch.Completed += new Completion(this, _version).OnCompleted;
 
-            // Shared by every transition: the duration is read when the animation starts.
-            _progress.Duration = _connected?.Duration ?? Duration;
-            _properties.StartAnimation("Progress", _progress);
+            if (_connected != null)
+            {
+                // Linear in time: a connected transition eases each of its parts itself, in the
+                // direction it runs, which an eased progress played backwards would not.
+                if (_connectedProgress == null)
+                {
+                    _connectedProgress = compositor.CreateScalarKeyFrameAnimation();
+                    _connectedProgress.InsertKeyFrame(0, 0);
+                    _connectedProgress.InsertKeyFrame(1, 1, compositor.CreateLinearEasingFunction());
+                }
+
+                _connectedProgress.Duration = _connected.Duration;
+                _properties.StartAnimation("Progress", _connectedProgress);
+            }
+            else
+            {
+                _properties.StartAnimation("Progress", _progress);
+            }
 
             batch.End();
         }

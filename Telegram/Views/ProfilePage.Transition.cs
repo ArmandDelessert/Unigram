@@ -83,23 +83,39 @@ namespace Telegram.Views
         /// <summary>
         /// The chat header's card grows into the profile. The profile is clipped to the card and its
         /// backgrounds fade in over it, while the photo, title, status and back button move between
-        /// their places in the two headers. Back runs the same expressions over the reversed
-        /// progress, so it starts fast too.
+        /// their places in the two headers.
         /// </summary>
         /// <remarks>
-        /// Every value is an expression over M, how far the profile is in: the UI thread does no work
-        /// per frame. The profile's scroll expressions are replaced for the duration and started again
-        /// at the end; it only runs scrolled to the top, where they all rest.
+        /// Every value is an expression over the frame's progress, which runs linearly here: each part
+        /// eases over its own window of the time, forwards in both directions, so going back starts
+        /// fast too and nothing starts or stops at full speed. The UI thread does no work per frame.
+        /// The profile's scroll expressions are replaced for the duration and started again at the
+        /// end; it only runs scrolled to the top, where they all rest.
         /// </remarks>
         private sealed class HeaderTransition : ConnectedTransition
         {
-            private static readonly TimeSpan TransitionDuration = TimeSpan.FromMilliseconds(320);
+            private static readonly TimeSpan TransitionDuration = TimeSpan.FromMilliseconds(300);
 
-            private const string Ramp = "Clamp((m.M - A) / (B - A), 0, 1)";
+            // How far into its window, from T to T + W, a part is.
+            private const string Time = "Clamp((P.Progress - T) / W, 0, 1)";
+
+            // A critically damped spring, divided by where it is at the window's end so that it
+            // lands there: it leaves at rest, is fastest a seventh of the way in and settles over the rest.
+            private const string Spring = "((1 - (1 + 7 * " + Time + ") * Pow(2.7182818, -7 * " + Time + ")) / 0.9927049)";
+
+            private const string Smooth = "(Square(" + Time + ") * (3 - 2 * " + Time + "))";
+
+            // How far toward the profile a part is: going back, F is 1 and it runs from 1 to 0.
+            private const string Moved = "(F + (1 - 2 * F) * " + Spring + ")";
+            private const string Faded = "(F + (1 - 2 * F) * " + Smooth + ")";
 
             // Where the profile's backgrounds are faint enough for the chat's colours to read.
             private const float CrossFadeStart = 0.15f;
             private const float CrossFadeEnd = 0.45f;
+
+            // The profile's own parts come in once the header has made room for them, and going back
+            // they all go first, so that what lands is the chat's header alone.
+            private const float LeaveEnd = 0.3f;
 
             private readonly ProfilePage _profile;
             private readonly ChatView _chat;
@@ -111,9 +127,9 @@ namespace Telegram.Views
             private readonly List<Visual> _scaled = new();
 
             private CompositionPropertySet _properties;
-            private CompositionPropertySet _m;
 
             private ExpressionAnimation _fade;
+            private ExpressionAnimation _chatFade;
             private ExpressionAnimation _rise;
             private ExpressionAnimation _shift;
             private ExpressionAnimation _scale;
@@ -230,22 +246,16 @@ namespace Telegram.Views
                 var compositor = _page.Compositor;
                 var header = _profile.ProfileHeader;
 
-                _m = compositor.CreatePropertySet();
-                _m.InsertScalar("M", _entering ? 0 : 1);
+                _fade = compositor.CreateExpressionAnimation(Faded);
+                _chatFade = compositor.CreateExpressionAnimation("1 - " + Faded);
+                _rise = compositor.CreateExpressionAnimation("D * (1 - " + Moved + ")");
+                _shift = compositor.CreateExpressionAnimation("Vector3(V.X, V.Y, 0) * (1 - " + Moved + ")");
+                _scale = compositor.CreateExpressionAnimation("Vector3(1 - K * (1 - " + Moved + "), 1 - K * (1 - " + Moved + "), 1)");
+                _follow = compositor.CreateExpressionAnimation("Vector3(V.X, V.Y, 0) * " + Moved);
+                _grow = compositor.CreateExpressionAnimation("Vector3(1 + K * " + Moved + ", 1 + K * " + Moved + ", 1)");
 
-                var m = compositor.CreateExpressionAnimation(_entering ? "P.Progress" : "1 - P.Progress");
-                m.SetReferenceParameter("P", _properties);
-                _m.StartAnimation("M", m);
-
-                // One ramp from A to B over M; a reversed pair, B before A, runs it backwards.
-                _fade = compositor.CreateExpressionAnimation(Ramp);
-                _rise = compositor.CreateExpressionAnimation("D * (1 - " + Ramp + ")");
-                _shift = compositor.CreateExpressionAnimation("Vector3(V.X, V.Y, 0) * (1 - " + Ramp + ")");
-                _scale = compositor.CreateExpressionAnimation("Vector3(1 - K * (1 - " + Ramp + "), 1 - K * (1 - " + Ramp + "), 1)");
-                _follow = compositor.CreateExpressionAnimation("Vector3(V.X, V.Y, 0) * " + Ramp);
-                _grow = compositor.CreateExpressionAnimation("Vector3(1 + K * " + Ramp + ", 1 + K * " + Ramp + ", 1)");
-
-                // The card's shape, grown into the page's.
+                // The card's shape, grown into the page's. It and everything shared move over the
+                // whole time, as one.
                 var card = layout.Card;
                 var page = _profile.ActualSize;
                 var radius = (float)_chat.HeaderCard.CornerRadius.TopLeft;
@@ -253,18 +263,18 @@ namespace Telegram.Views
                 _geometry = compositor.CreateRoundedRectangleGeometry();
                 _clip = compositor.CreateGeometricClip(_geometry);
 
-                var offset = compositor.CreateExpressionAnimation("V * (1 - " + Ramp + ")");
+                var offset = compositor.CreateExpressionAnimation("V * (1 - " + Moved + ")");
                 offset.SetVector2Parameter("V", new Vector2((float)card.X, (float)card.Y));
-                Run(_geometry, "Offset", offset, 0, 0.8f);
+                Run(_geometry, "Offset", offset, 0, 1);
 
-                var size = compositor.CreateExpressionAnimation("S - V * (1 - " + Ramp + ")");
+                var size = compositor.CreateExpressionAnimation("S - V * (1 - " + Moved + ")");
                 size.SetVector2Parameter("S", page);
                 size.SetVector2Parameter("V", page - new Vector2((float)card.Width, (float)card.Height));
-                Run(_geometry, "Size", size, 0, 0.8f);
+                Run(_geometry, "Size", size, 0, 1);
 
-                var corners = compositor.CreateExpressionAnimation("Vector2(D, D) * (1 - " + Ramp + ")");
+                var corners = compositor.CreateExpressionAnimation("Vector2(D, D) * (1 - " + Moved + ")");
                 corners.SetScalarParameter("D", radius);
-                Run(_geometry, "CornerRadius", corners, 0, 0.8f);
+                Run(_geometry, "CornerRadius", corners, 0, 1);
 
                 _pageClip = _page.Clip;
                 _page.Clip = _clip;
@@ -275,46 +285,46 @@ namespace Telegram.Views
                 Fade(_profile.BackgroundRoot, 0, 0.5f);
                 Fade(header.ClipperBackground, 0, 0.5f);
                 Fade(header.HeaderBackground, 0, 0.5f);
-                Fade(header.GiftsCover, 0.45f, 1);
+                Arrive(header.GiftsCover, 0.45f, 1, 0);
 
                 // It draws the pattern, tinted. The pattern element itself rests at opacity 0, as
                 // the source the glow copies, and is left alone.
-                Fade(header.HeaderGlow, 0.45f, 1);
+                Arrive(header.HeaderGlow, 0.45f, 1, 0);
 
                 // The same picture in both headers: the chat's would show under the profile's while
                 // the backgrounds are faint.
                 Hide(_chat.PhotoRoot);
-                Share(header.HeaderPhoto, header.HeaderPhoto, layout.Photo, layout.PhotoWidth / Width(header.HeaderPhoto), false, 0, 0.9f);
+                Share(header.HeaderPhoto, header.HeaderPhoto, layout.Photo, layout.PhotoWidth / Width(header.HeaderPhoto), false);
 
                 // The text is drawn in each header's own colours, white over a coloured profile
                 // header: the chat's copy moves along with the profile's and the two cross-fade.
                 var title = (float)(_chat.Title.FontSize / header.Title.FontSize);
-                Share(header.TitleRoot, header.Title, layout.Title, title, true, 0.02f, 0.92f);
-                Follow(_chat.TitleRoot, layout.TitleInRoot, layout.Title, Anchor(header.Title, _profile, true), title, 0.02f, 0.92f);
+                Share(header.TitleRoot, header.Title, layout.Title, title, true);
+                Follow(_chat.TitleRoot, layout.TitleInRoot, layout.Title, Anchor(header.Title, _profile, true), title);
                 CrossFade(header.TitleRoot, _chat.TitleRoot);
 
                 var subtitleRow = (FrameworkElement)_chat.Subtitle.Parent;
                 if (layout.HasSubtitle)
                 {
                     var subtitle = (float)(_chat.Subtitle.FontSize / header.Subtitle.FontSize);
-                    Share(header.SubtitleRoot, header.Subtitle, layout.Subtitle, subtitle, true, 0.04f, 0.94f);
-                    Follow(subtitleRow, layout.SubtitleInRow, layout.Subtitle, Anchor(header.Subtitle, _profile, true), subtitle, 0.04f, 0.94f);
+                    Share(header.SubtitleRoot, header.Subtitle, layout.Subtitle, subtitle, true);
+                    Follow(subtitleRow, layout.SubtitleInRow, layout.Subtitle, Anchor(header.Subtitle, _profile, true), subtitle);
                     CrossFade(header.SubtitleRoot, subtitleRow);
                 }
                 else
                 {
-                    Fade(header.SubtitleRoot, 0.4f, 0.95f);
-                    Fade(subtitleRow, CrossFadeEnd, CrossFadeStart);
+                    Arrive(header.SubtitleRoot, 0.4f, 0.95f, 0);
+                    ChatFade(subtitleRow, CrossFadeStart, CrossFadeEnd);
                 }
 
                 if (layout.HasBackButton)
                 {
-                    Share(_profile.BackButton, _profile.BackButton, layout.BackButton, layout.BackButtonWidth / Width(_profile.BackButton), false, 0, 0.9f);
+                    Share(_profile.BackButton, _profile.BackButton, layout.BackButton, layout.BackButtonWidth / Width(_profile.BackButton), false);
                     CrossFade(_profile.BackButton, _chat.BackButton);
                 }
                 else
                 {
-                    Fade(_profile.BackButton, 0.3f, 0.8f);
+                    Arrive(_profile.BackButton, 0.3f, 0.8f, 0);
                 }
 
                 // The chat's actions have no place to move to: they go under the backgrounds, and
@@ -324,29 +334,27 @@ namespace Telegram.Views
                 _buttons.CenterPoint = new Vector3(header.Buttons.ActualSize / 2, 0);
 
                 _scale.SetScalarParameter("K", 0.1f);
-                Run(_buttons, "Scale", _scale, 0.3f, 0.8f);
+                Run(_buttons, "Scale", _scale, LateStart(0.3f), LateEnd(0.8f));
                 _scaled.Add(_buttons);
 
-                Fade(header.Buttons, 0.3f, 0.8f);
-                Fade(header.FooterRoot, 0.3f, 0.8f);
-                Fade(_profile.EditRoot, 0.3f, 0.8f);
+                Arrive(header.Buttons, 0.3f, 0.8f, 0);
+                Arrive(header.FooterRoot, 0.3f, 0.8f, 0);
+                Arrive(_profile.EditRoot, 0.3f, 0.8f, 0);
 
-                Fade(header.ControlsRoot, 0.4f, 0.95f);
-                Rise(header.ControlsRoot, 32, 0.4f, 0.95f);
-                Fade(_profile.HeaderPanel, 0.5f, 1);
-                Rise(_profile.HeaderPanel, 40, 0.5f, 1);
-                Fade(_profile.MediaFrame, 0.5f, 1);
-                Rise(_profile.MediaFrame, 40, 0.5f, 1);
+                Arrive(header.ControlsRoot, 0.4f, 0.95f, 32);
+                Arrive(_profile.HeaderPanel, 0.5f, 1, 40);
+                Arrive(_profile.MediaFrame, 0.5f, 1, 40);
 
-                // The messages and the composer fade under the growing card.
-                Fade(_chat.RootGrid, 0.45f, 0);
+                // The messages and the composer fade under the growing card, and going back come
+                // in as it shrinks off them.
+                ChatFade(_chat.RootGrid, _entering ? 0 : 0.1f, _entering ? 0.45f : 0.6f);
             }
 
             protected override void OnCompleted()
             {
                 StopWaiting();
 
-                if (_m == null)
+                if (_clip == null)
                 {
                     return;
                 }
@@ -376,27 +384,40 @@ namespace Telegram.Views
                 _clip.Dispose();
                 _geometry.Dispose();
 
-                _m.StopAnimation("M");
-                _m.Dispose();
-
                 if (_entering)
                 {
                     _profile.ResumeScrolling();
                 }
             }
 
-            private void Run(CompositionObject target, string property, ExpressionAnimation animation, float a, float b)
+            /// <summary>
+            /// Runs <paramref name="animation"/> over the window from <paramref name="start"/> to
+            /// <paramref name="end"/>, as fractions of the duration.
+            /// </summary>
+            private void Run(CompositionObject target, string property, ExpressionAnimation animation, float start, float end)
             {
-                animation.SetReferenceParameter("m", _m);
-                animation.SetScalarParameter("A", a);
-                animation.SetScalarParameter("B", b);
+                animation.SetReferenceParameter("P", _properties);
+                animation.SetScalarParameter("T", start);
+                animation.SetScalarParameter("W", end - start);
+                animation.SetScalarParameter("F", _entering ? 0 : 1);
                 target.StartAnimation(property, animation);
             }
 
-            private void Fade(UIElement element, float a, float b)
+            private float LateStart(float start) => _entering ? start : 0;
+
+            private float LateEnd(float end) => _entering ? end : LeaveEnd;
+
+            private void Fade(UIElement element, float start, float end)
             {
                 var visual = ElementComposition.GetElementVisual(element);
-                Run(visual, "Opacity", _fade, a, b);
+                Run(visual, "Opacity", _fade, start, end);
+                _faded.Add(visual);
+            }
+
+            private void ChatFade(UIElement element, float start, float end)
+            {
+                var visual = ElementComposition.GetElementVisual(element);
+                Run(visual, "Opacity", _chatFade, start, end);
                 _faded.Add(visual);
             }
 
@@ -407,14 +428,27 @@ namespace Telegram.Views
                 _faded.Add(visual);
             }
 
-            private void Rise(UIElement element, float distance, float a, float b)
+            /// <summary>
+            /// One of the profile's own parts, which fades in from <paramref name="start"/> to
+            /// <paramref name="end"/>, rising <paramref name="distance"/> into place, and goes back
+            /// out first.
+            /// </summary>
+            private void Arrive(UIElement element, float start, float end, float distance)
             {
-                ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+                start = LateStart(start);
+                end = LateEnd(end);
 
-                var visual = ElementComposition.GetElementVisual(element);
-                _rise.SetScalarParameter("D", distance);
-                Run(visual, "Translation.Y", _rise, a, b);
-                _moved.Add(visual);
+                Fade(element, start, end);
+
+                if (distance != 0)
+                {
+                    ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+
+                    var visual = ElementComposition.GetElementVisual(element);
+                    _rise.SetScalarParameter("D", distance);
+                    Run(visual, "Translation.Y", _rise, start, end);
+                    _moved.Add(visual);
+                }
             }
 
             /// <summary>
@@ -424,7 +458,7 @@ namespace Telegram.Views
             private void CrossFade(UIElement profile, UIElement chat)
             {
                 Fade(profile, CrossFadeStart, CrossFadeEnd);
-                Fade(chat, CrossFadeEnd, CrossFadeStart);
+                ChatFade(chat, CrossFadeStart, CrossFadeEnd);
             }
 
             /// <summary>
@@ -433,7 +467,7 @@ namespace Telegram.Views
             /// leading edge for text, which the chat aligns left and the profile centres, else by its
             /// centre.
             /// </summary>
-            private void Share(FrameworkElement moved, FrameworkElement anchor, Vector2 start, float scale, bool leading, float a, float b)
+            private void Share(FrameworkElement moved, FrameworkElement anchor, Vector2 start, float scale, bool leading)
             {
                 ElementCompositionPreview.SetIsTranslationEnabled(moved, true);
 
@@ -452,11 +486,11 @@ namespace Telegram.Views
                 visual.StopAnimation("Translation.Y");
 
                 _shift.SetVector2Parameter("V", shift);
-                Run(visual, "Translation", _shift, a, b);
+                Run(visual, "Translation", _shift, 0, 1);
                 _moved.Add(visual);
 
                 _scale.SetScalarParameter("K", shrink);
-                Run(visual, "Scale", _scale, a, b);
+                Run(visual, "Scale", _scale, 0, 1);
                 _scaled.Add(visual);
             }
 
@@ -465,23 +499,23 @@ namespace Telegram.Views
             /// <paramref name="local"/> inside it at <paramref name="start"/>, and goes along with
             /// the profile's copy to <paramref name="target"/>, growing to its size.
             /// </summary>
-            private void Follow(FrameworkElement moved, Vector2 local, Vector2 start, Vector2 target, float scale, float a, float b)
+            private void Follow(FrameworkElement moved, Vector2 local, Vector2 start, Vector2 target, float scale)
             {
                 ElementCompositionPreview.SetIsTranslationEnabled(moved, true);
 
                 var visual = ElementComposition.GetElementVisual(moved);
                 var center = new Vector2(visual.CenterPoint.X, visual.CenterPoint.Y);
 
-                // The profile's copy grows from scale to 1 over the ramp. The chat's is scale times
-                // its size at rest, so to match it grows from 1 to 1 / scale.
+                // The profile's copy grows from scale to 1. The chat's is scale times its size at
+                // rest, so to match it grows from 1 to 1 / scale.
                 var grow = 1 / scale - 1;
 
                 _follow.SetVector2Parameter("V", target - start - grow * (local - center));
-                Run(visual, "Translation", _follow, a, b);
+                Run(visual, "Translation", _follow, 0, 1);
                 _moved.Add(visual);
 
                 _grow.SetScalarParameter("K", grow);
-                Run(visual, "Scale", _grow, a, b);
+                Run(visual, "Scale", _grow, 0, 1);
                 _scaled.Add(visual);
             }
 
