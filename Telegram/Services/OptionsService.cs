@@ -433,6 +433,12 @@ namespace Telegram.Services
         long GiftResaleGramEarningsPerMille { get; }
 
         /// <summary>
+        /// The maximum number of gifts that can be searched for resale at once
+        /// </summary>
+        /// <value>gift_resale_search_gift_count_max</value>
+        long GiftResaleSearchGiftCountMax { get; }
+
+        /// <summary>
         /// The maximum price in Telegram Stars for a gift that is available for resale
         /// </summary>
         /// <value>gift_resale_star_count_max</value>
@@ -1419,6 +1425,9 @@ namespace Telegram.Services
                 case "gift_resale_gram_earnings_per_mille":
                     _giftResaleGramEarningsPerMille = GetValue<long>(value);
                     break;
+                case "gift_resale_search_gift_count_max":
+                    _giftResaleSearchGiftCountMax = GetValue<long>(value);
+                    break;
                 case "gift_resale_star_count_max":
                     _giftResaleStarCountMax = GetValue<long>(value);
                     break;
@@ -2161,6 +2170,9 @@ namespace Telegram.Services
         private long _giftResaleGramEarningsPerMille;
         public long GiftResaleGramEarningsPerMille => _giftResaleGramEarningsPerMille;
 
+        private long _giftResaleSearchGiftCountMax;
+        public long GiftResaleSearchGiftCountMax => _giftResaleSearchGiftCountMax;
+
         private long _giftResaleStarCountMax;
         public long GiftResaleStarCountMax => _giftResaleStarCountMax;
 
@@ -2804,6 +2816,7 @@ namespace Telegram.Services
             public const string GiftResaleGramCentCountMax = "gift_resale_gram_cent_count_max";
             public const string GiftResaleGramCentCountMin = "gift_resale_gram_cent_count_min";
             public const string GiftResaleGramEarningsPerMille = "gift_resale_gram_earnings_per_mille";
+            public const string GiftResaleSearchGiftCountMax = "gift_resale_search_gift_count_max";
             public const string GiftResaleStarCountMax = "gift_resale_star_count_max";
             public const string GiftResaleStarCountMin = "gift_resale_star_count_min";
             public const string GiftResaleStarEarningsPerMille = "gift_resale_star_earnings_per_mille";

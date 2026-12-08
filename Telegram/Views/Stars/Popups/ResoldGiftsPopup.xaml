@@ -272,6 +272,13 @@
             <TextBlock x:Name="Subtitle"
                        Style="{StaticResource InfoBodyTextBlockStyle}"
                        VerticalAlignment="Center" />
+            <TextBox x:Name="SearchField"
+                     PlaceholderText="{CustomResource Gift2ResaleSearchHint}"
+                     TextChanged="SearchField_TextChanged"
+                     KeyDown="SearchField_KeyDown"
+                     LostFocus="SearchField_LostFocus"
+                     VerticalAlignment="Center"
+                     Visibility="Collapsed" />
             <Button x:Name="BalanceButton"
                     Click="Balance_Click"
                     CornerRadius="14"
@@ -293,14 +300,20 @@
                       HorizontalScrollMode="Auto"
                       Visibility="Collapsed"
                       Grid.Row="1">
-            <Grid Margin="4,0,4,8"
-                  ColumnSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="4"
+                        Margin="4,0,4,8">
+                <Button x:Name="SearchButton"
+                        Click="Search_Click"
+                        AutomationProperties.Name="{CustomResource Search}"
+                        ToolTipService.ToolTip="{CustomResource Search}"
+                        Padding="8,0"
+                        VerticalAlignment="Stretch">
+                    <FontIcon Glyph="&#xE721;"
+                              FontSize="16" />
+                </Button>
+                <muxc:DropDownButton x:Name="CollectionsButton"
+                                     Click="Collections_Click" />
                 <muxc:DropDownButton x:Name="OrderButton"
                                      Click="Order_Click">
                     <Grid>
@@ -317,15 +330,12 @@
                     </Grid>
                 </muxc:DropDownButton>
                 <muxc:DropDownButton x:Name="ModelButton"
-                                     Click="Model_Click"
-                                     Grid.Column="1" />
+                                     Click="Model_Click" />
                 <muxc:DropDownButton x:Name="BackdropButton"
-                                     Click="Backdrop_Click"
-                                     Grid.Column="2" />
+                                     Click="Backdrop_Click" />
                 <muxc:DropDownButton x:Name="SymbolButton"
-                                     Click="Symbol_Click"
-                                     Grid.Column="3" />
-            </Grid>
+                                     Click="Symbol_Click" />
+            </StackPanel>
         </ScrollViewer>
 
         <GridView x:Name="ScrollingHost"

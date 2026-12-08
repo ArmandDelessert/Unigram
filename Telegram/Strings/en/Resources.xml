@@ -11511,6 +11511,15 @@
     <string name="Gift2ResaleFiltersModelEmpty">No models found.</string>
     <string name="Gift2ResaleFiltersBackdropEmpty">No backdrops found.</string>
     <string name="Gift2ResaleFiltersSymbolEmpty">No symbols found.</string>
+    <string name="Gift2ResaleFiltersCollectionEmpty">No collections found.</string>
+    <string name="Gift2ResaleSearchHint">Collections and attributes</string>
+    <string name="Gift2ResaleFilterCollection">Collection</string>
+    <string name="Gift2ResaleFilterCollections_one">{0} Collection</string>
+    <string name="Gift2ResaleFilterCollections_other">{0} Collections</string>
+    <string name="Gift2ResaleCollectionsTitle_one">{0} Collection</string>
+    <string name="Gift2ResaleCollectionsTitle_other">{0} Collections</string>
+    <string name="Gift2ResaleCollectionsLimit_one">You can search up to {0} collection at once.</string>
+    <string name="Gift2ResaleCollectionsLimit_other">You can search up to {0} collections at once.</string>
     <string name="Gift2ResaleFiltersClear">Clear Filters</string>
     <string name="Gift2ResaleFiltersEmptyTitle">No gifts found</string>
     <string name="Gift2ResaleFiltersEmptySubtitle">Currently, there are no gifts that match this filter.</string>

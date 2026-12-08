@@ -1119,7 +1119,7 @@ namespace Telegram.Views.Stars.Popups
 
         private void InitializeResaleStarCount(long regularGiftId)
         {
-            _clientService.Send(new SearchGiftsForResale(regularGiftId, new GiftForResaleOrderPrice(), false, false, false, false, Array.Empty<UpgradedGiftAttributeId>(), string.Empty, 1), result =>
+            _clientService.Send(new SearchGiftsForResale(new[] { regularGiftId }, string.Empty, new GiftForResaleOrderPrice(), false, false, false, false, false, Array.Empty<UpgradedGiftAttributeId>(), string.Empty, 1), result =>
             {
                 if (result is GiftsForResale gifts && gifts.Gifts.Count > 0)
                 {

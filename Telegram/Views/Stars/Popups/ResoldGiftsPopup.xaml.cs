@@ -23,9 +23,11 @@ using Telegram.Streams;
 using Telegram.Td;
 using Telegram.Td.Api;
 using Telegram.Views.Grams;
+using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 
 namespace Telegram.Views.Stars.Popups
@@ -468,6 +470,9 @@ namespace Telegram.Views.Stars.Popups
         private bool _forGrams;
         private bool _forFragment;
 
+        private readonly bool _fragmentAvailable;
+        private bool _merged;
+
         private readonly bool _defaultStars;
         private readonly bool _defaultGrams;
         private readonly bool _defaultFragment;
@@ -487,11 +492,11 @@ namespace Telegram.Views.Stars.Popups
             IsGramsAvailable = options.ShowGiftResaleGramFilter && options.CanUseTonWallet;
 
             // A Fragment listing is paid from the wallet and can only be bought for oneself.
-            IsFragmentAvailable = options.CanBuyOnChainGifts && options.CanUseTonWallet && (receiverId == null || receiverId.IsUser(options.MyId));
+            _fragmentAvailable = options.CanBuyOnChainGifts && options.CanUseTonWallet && (receiverId == null || receiverId.IsUser(options.MyId));
 
             _defaultStars = IsStarsAvailable && options.SelectGiftResaleStarFilterByDefault;
             _defaultGrams = IsGramsAvailable && options.SelectGiftResaleGramFilterByDefault;
-            _defaultFragment = IsFragmentAvailable;
+            _defaultFragment = _fragmentAvailable;
 
             if (!_defaultStars && !_defaultGrams && !_defaultFragment)
             {
@@ -522,7 +527,23 @@ namespace Telegram.Views.Stars.Popups
             _forFragment = IsFragmentAvailable;
         }
 
-        public bool HasChanges => _forStars != _defaultStars || _forGrams != _defaultGrams || _forFragment != _defaultFragment;
+        /// <summary>
+        /// Searching several collections at once, or by text, leaves Fragment's listings out. With
+        /// Fragment alone ticked, the Stars and Grams ones are asked for instead; Fragment stays
+        /// ticked underneath, for when the search is back to one collection.
+        /// </summary>
+        public void SetMerged(bool merged)
+        {
+            _merged = merged;
+
+            if (merged && !_forStars && !_forGrams)
+            {
+                _forStars = IsStarsAvailable;
+                _forGrams = IsGramsAvailable;
+            }
+        }
+
+        public bool HasChanges => _forStars != _defaultStars || _forGrams != _defaultGrams || ForFragment != (_defaultFragment && IsFragmentAvailable);
 
         /// <summary>
         /// An option is shown but starts unticked, so the filters are its only way in.
@@ -533,7 +554,7 @@ namespace Telegram.Views.Stars.Popups
         /// Nothing to ask for when every option is hidden: a request without any would return the
         /// Stars and Grams listings, the very ones that are hidden.
         /// </summary>
-        public bool HasSource => IsCrafting || _forStars || _forGrams || _forFragment;
+        public bool HasSource => IsCrafting || _forStars || _forGrams || ForFragment;
 
         public int AvailableCount => (IsStarsAvailable ? 1 : 0) + (IsGramsAvailable ? 1 : 0) + (IsFragmentAvailable ? 1 : 0);
 
@@ -551,15 +572,15 @@ namespace Telegram.Views.Stars.Popups
 
         public bool IsGramsAvailable { get; }
 
-        public bool IsFragmentAvailable { get; }
+        public bool IsFragmentAvailable => _fragmentAvailable && !_merged;
 
         public bool ForStars => _forStars;
 
         public bool ForGrams => _forGrams;
 
-        public bool ForFragment => _forFragment;
+        public bool ForFragment => _forFragment && IsFragmentAvailable;
 
-        public bool IsStarsOnly => _forStars && !_forGrams && !_forFragment;
+        public bool IsStarsOnly => _forStars && !_forGrams && !ForFragment;
 
         public bool CanShowStarsOnly => IsStarsAvailable && (IsGramsAvailable || IsFragmentAvailable);
 
@@ -579,7 +600,7 @@ namespace Telegram.Views.Stars.Popups
             {
                 GiftResaleCurrency.Stars => _forStars,
                 GiftResaleCurrency.Grams => _forGrams,
-                _ => _forFragment
+                _ => ForFragment
             };
         }
 
@@ -590,7 +611,7 @@ namespace Telegram.Views.Stars.Popups
         public bool Toggle(GiftResaleCurrency currency)
         {
             var selected = IsSelected(currency);
-            if (selected && (_forStars ? 1 : 0) + (_forGrams ? 1 : 0) + (_forFragment ? 1 : 0) == 1)
+            if (selected && (_forStars ? 1 : 0) + (_forGrams ? 1 : 0) + (ForFragment ? 1 : 0) == 1)
             {
                 return false;
             }
@@ -623,7 +644,8 @@ namespace Telegram.Views.Stars.Popups
     {
         private readonly IClientService _clientService;
         private readonly IResoldGiftsPopup _popup;
-        private readonly long _giftId;
+        private readonly long[] _giftIds;
+        private readonly string _query;
 
         private readonly GiftForResaleOrder _order;
         private readonly Vector<UpgradedGiftAttributeId> _attributes;
@@ -637,11 +659,12 @@ namespace Telegram.Views.Stars.Popups
 
         private string _nextOffset = string.Empty;
 
-        public ResoldGiftsCollection(IClientService clientService, IResoldGiftsPopup popup, long giftId, GiftForResaleOrder order, Vector<UpgradedGiftAttributeId> attributes, GiftResaleCurrencies currencies)
+        public ResoldGiftsCollection(IClientService clientService, IResoldGiftsPopup popup, long[] giftIds, string query, GiftForResaleOrder order, Vector<UpgradedGiftAttributeId> attributes, GiftResaleCurrencies currencies)
         {
             _clientService = clientService;
             _popup = popup;
-            _giftId = giftId;
+            _giftIds = giftIds;
+            _query = query;
             _order = order;
             _attributes = attributes;
 
@@ -650,6 +673,11 @@ namespace Telegram.Views.Stars.Popups
             _forGrams = currencies.ForGrams;
             _forFragment = currencies.ForFragment;
             _hasSource = currencies.HasSource;
+        }
+
+        public ResoldGiftsCollection(IClientService clientService, IResoldGiftsPopup popup, long giftId, GiftForResaleOrder order, Vector<UpgradedGiftAttributeId> attributes, GiftResaleCurrencies currencies)
+            : this(clientService, popup, new[] { giftId }, string.Empty, order, attributes, currencies)
+        {
         }
 
         public ResoldGiftsCollection(IClientService clientService, IResoldGiftsPopup popup, long giftId, GiftResaleCurrencies currencies)
@@ -670,7 +698,7 @@ namespace Telegram.Views.Stars.Popups
 
             var firstPage = _nextOffset.Length == 0;
 
-            var response = await _clientService.SendAsync(new SearchGiftsForResale(_giftId, _order, _forCrafting, _forStars, _forGrams, _forFragment, _attributes, _nextOffset, 24));
+            var response = await _clientService.SendAsync(new SearchGiftsForResale(_giftIds, _query, _order, false, _forCrafting, _forStars, _forGrams, _forFragment, _attributes, _nextOffset, 24));
             if (response is GiftsForResale gifts)
             {
                 foreach (var gift in gifts.Gifts)
@@ -703,9 +731,19 @@ namespace Telegram.Views.Stars.Popups
         private readonly IEventAggregator _aggregator;
         private readonly IWalletService _wallet;
 
-        private readonly long _giftId;
+        private readonly List<long> _giftIds = new();
+        private readonly string _title;
         private readonly int _resaleCount;
         private readonly MessageSender _receiverId;
+
+        private string _query;
+        private readonly DispatcherTimer _searchTimer;
+
+        private IReadOnlyList<AvailableGift> _catalog = Array.Empty<AvailableGift>();
+        private List<AvailableGift> _collections;
+        private string _collectionsQuery;
+        private MenuFlyout _collectionsFlyout;
+        private bool _keepCollectionsFlyoutOpen;
 
         private readonly GiftResaleCurrencies _currencies;
 
@@ -739,16 +777,21 @@ namespace Telegram.Views.Stars.Popups
             _aggregator = navigationService.Session.Resolve<IEventAggregator>();
             _wallet = navigationService.Session.Resolve<IWalletService>();
 
-            _giftId = giftId;
+            _giftIds.Add(giftId);
+            _title = title;
             _resaleCount = resaleCount;
             _receiverId = receiverId;
             _totalCount = resaleCount;
 
-            Title = title;
+            _searchTimer = new DispatcherTimer();
+            _searchTimer.Interval = TimeSpan.FromMilliseconds(350);
+
+            UpdateTitle();
             UpdateSubtitle();
 
             OrderIcon.Text = Icons.DollarArrowUp16;
             OrderText.Text = Strings.ResellGiftFilterSortPriceShort;
+            CollectionsButton.Content = Strings.Gift2ResaleFilterCollection;
             ModelButton.Content = Strings.Gift2ResaleFilterModel;
             BackdropButton.Content = Strings.Gift2ResaleFilterBackdrop;
             SymbolButton.Content = Strings.Gift2ResaleFilterSymbol;
@@ -777,11 +820,18 @@ namespace Telegram.Views.Stars.Popups
             {
                 RestoreWalletAsync();
             }
+
+            _searchTimer.Tick += SearchTimer_Tick;
+
+            LoadCatalogAsync();
         }
 
         protected override void OnUnloaded()
         {
             _aggregator.Unsubscribe(this);
+
+            _searchTimer.Stop();
+            _searchTimer.Tick -= SearchTimer_Tick;
 
             base.OnUnloaded();
         }
@@ -845,12 +895,12 @@ namespace Telegram.Views.Stars.Popups
 
         /// <summary>
         /// Shown from 12 listings on, and always while the filters are the only way to listings the
-        /// market doesn't open with: Fragment's, or an option that starts unticked. Never hidden
-        /// once shown.
+        /// market doesn't open with: Fragment's, an option that starts unticked, or other
+        /// collections. Never hidden once shown.
         /// </summary>
         private void UpdateFiltersRoot()
         {
-            if (_totalCount > 12 || _currencies.IsFragmentAvailable || _currencies.HasSourceOffByDefault)
+            if (_totalCount > 12 || _currencies.IsFragmentAvailable || _currencies.HasSourceOffByDefault || _giftIds.Count > 1 || GetResaleCollections().Count > 1)
             {
                 FiltersRoot.Visibility = Visibility.Visible;
             }
@@ -1107,8 +1157,10 @@ namespace Telegram.Views.Stars.Popups
         {
             // With nothing to clear, what is empty is the options the market opens with: all of
             // those shown instead, or one that starts unticked could not be reached from here.
-            var nothingToReset = !HasAttributeFilters && !_currencies.HasChanges;
+            var nothingToReset = !HasAttributeFilters && !_currencies.HasChanges && _query == null;
 
+            // The query is a filter too, and closing the search drops it.
+            HideSearch();
             ResetAttributes();
 
             if (nothingToReset)
@@ -1139,7 +1191,8 @@ namespace Telegram.Views.Stars.Popups
         public void UpdateItems(GiftForResaleOrder order, Vector<UpgradedGiftAttributeId> attributes)
         {
             _loading = true;
-            _gifts = new ResoldGiftsCollection(_clientService, this, _giftId, order, attributes, _currencies);
+            _currencies.SetMerged(_giftIds.Count > 1 || _query != null);
+            _gifts = new ResoldGiftsCollection(_clientService, this, _giftIds.ToArray(), _query ?? string.Empty, order, attributes, _currencies);
             ScrollingHost.ItemsSource = _gifts;
             UpdateEmptyState();
         }
@@ -1148,7 +1201,8 @@ namespace Telegram.Views.Stars.Popups
         {
             var attributes = new MutableVector<UpgradedGiftAttributeId>();
 
-            if (_models != null)
+            // Models belong to one collection, and searching several can't take them.
+            if (_models != null && _giftIds.Count == 1)
             {
                 attributes.AddRange(_models.GetAttributes());
             }
@@ -1165,6 +1219,338 @@ namespace Telegram.Views.Stars.Popups
 
             return attributes;
         }
+
+        #region Collections
+
+        private async void LoadCatalogAsync()
+        {
+            var response = await _clientService.SendAsync(new GetAvailableGifts());
+            if (response is AvailableGifts catalog)
+            {
+                _catalog = catalog.Gifts;
+
+                UpdateTitle();
+                UpdateFiltersRoot();
+            }
+        }
+
+        /// <summary>
+        /// The store's gifts that have listings, those searched first, as the menu opens.
+        /// </summary>
+        private List<AvailableGift> GetResaleCollections()
+        {
+            var picked = new List<AvailableGift>();
+            var others = new List<AvailableGift>();
+
+            foreach (var gift in _catalog)
+            {
+                if (_giftIds.Contains(gift.Gift.Id))
+                {
+                    picked.Add(gift);
+                }
+                else if (gift.ResaleCount > 0)
+                {
+                    others.Add(gift);
+                }
+            }
+
+            picked.AddRange(others);
+            return picked;
+        }
+
+        private void UpdateTitle()
+        {
+            if (_giftIds.Count > 1)
+            {
+                Title = Locale.Declension(Strings.R.Gift2ResaleCollectionsTitle, _giftIds.Count);
+                return;
+            }
+
+            foreach (var gift in _catalog)
+            {
+                if (gift.Gift.Id == _giftIds[0] && !string.IsNullOrEmpty(gift.Title))
+                {
+                    Title = gift.Title;
+                    return;
+                }
+            }
+
+            Title = _title;
+        }
+
+        private void SetCollections(List<long> giftIds)
+        {
+            _giftIds.Clear();
+            _giftIds.AddRange(giftIds);
+
+            // The values to filter by belong to the collections searched before: the next first
+            // page brings the new ones.
+            ResetAttributes();
+
+            CollectionsButton.Content = _giftIds.Count > 1
+                ? Locale.Declension(Strings.R.Gift2ResaleFilterCollections, _giftIds.Count)
+                : Strings.Gift2ResaleFilterCollection;
+
+            ModelButton.Visibility = _giftIds.Count > 1
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+            UpdateTitle();
+            UpdateItems(_gifts.Order, GetAttributes());
+            UpdateStarsOnly();
+            UpdateFiltersRoot();
+        }
+
+        private void Collections_Click(object sender, RoutedEventArgs e)
+        {
+            var collections = GetResaleCollections();
+            if (collections.Count <= 1 && _giftIds.Count <= 1)
+            {
+                return;
+            }
+
+            var flyout = new MenuFlyout();
+            flyout.MenuFlyoutPresenterStyle = Resources["ResaleMenuFlyoutPresenterStyle"] as Style;
+
+            _collections = collections;
+            _collectionsQuery = null;
+            _collectionsFlyout = flyout;
+
+            PopulateCollections();
+
+            if (flyout.Items.Count > 0)
+            {
+                flyout.Items[0].Loaded += CollectionsHook_Loaded;
+            }
+
+            flyout.Closing += CollectionsFlyout_Closing;
+            flyout.Closed += CollectionsFlyout_Closed;
+            flyout.ShowAt(CollectionsButton, FlyoutPlacementMode.Bottom);
+        }
+
+        private void CollectionsHook_Loaded(object sender, RoutedEventArgs e)
+        {
+            var hook = sender as MenuFlyoutItemBase;
+            hook.Loaded -= CollectionsHook_Loaded;
+
+            var search = hook.GetParent<MenuFlyoutPresenter>()?.GetChild<TextBox>();
+            if (search == null)
+            {
+                return;
+            }
+
+            if (_collections.Count > 8)
+            {
+                search.TextChanged += CollectionsSearch_TextChanged;
+            }
+            else
+            {
+                search.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void CollectionsSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (sender is TextBox search && _collectionsFlyout != null)
+            {
+                _collectionsQuery = string.IsNullOrWhiteSpace(search.Text)
+                    ? null
+                    : search.Text;
+
+                PopulateCollections();
+            }
+        }
+
+        private void PopulateCollections()
+        {
+            var flyout = _collectionsFlyout;
+            flyout.Items.Clear();
+
+            foreach (var gift in _collections)
+            {
+                if (_collectionsQuery != null && !ClientEx.SearchByPrefix(gift.Title, _collectionsQuery))
+                {
+                    continue;
+                }
+
+                var toggle = new ToggleMenuFlyoutItem();
+                toggle.Text = gift.ResaleCount > 0
+                    ? string.Format("{0} **{1}**", gift.Title, gift.ResaleCount.ToString("N0"))
+                    : gift.Title;
+                toggle.IsChecked = _giftIds.Contains(gift.Gift.Id);
+                toggle.CommandParameter = gift.Gift.Id;
+                toggle.Command = new RelayCommand<long>(ToggleCollection);
+                toggle.Style = Resources["StickerToggleMenuFlyoutItemStyle"] as Style;
+                toggle.Tag = new CustomEmojiIcon
+                {
+                    Source = DelayedFileSource.FromSticker(_clientService, gift.Gift.Sticker)
+                };
+
+                flyout.Items.Add(toggle);
+            }
+
+            if (flyout.Items.Count == 0)
+            {
+                var empty = new MenuFlyoutItem();
+                empty.Text = Strings.Gift2ResaleFiltersCollectionEmpty;
+                empty.IsEnabled = false;
+
+                flyout.Items.Add(empty);
+            }
+        }
+
+        /// <summary>
+        /// Toggles a collection in place, the menu staying open; the last one searched stays.
+        /// </summary>
+        private void ToggleCollection(long giftId)
+        {
+            _keepCollectionsFlyoutOpen = _collectionsFlyout != null;
+
+            var giftIds = new List<long>(_giftIds);
+
+            if (giftIds.Contains(giftId))
+            {
+                if (giftIds.Count > 1)
+                {
+                    giftIds.Remove(giftId);
+                    SetCollections(giftIds);
+                }
+            }
+            else
+            {
+                var limit = (int)Math.Max(1, _clientService.Options.GiftResaleSearchGiftCountMax);
+                if (giftIds.Count >= limit)
+                {
+                    ToastPopup.Show(XamlRoot, Locale.Declension(Strings.R.Gift2ResaleCollectionsLimit, limit), ToastPopupIcon.Info);
+                }
+                else
+                {
+                    giftIds.Add(giftId);
+                    SetCollections(giftIds);
+                }
+            }
+
+            // The toggle flips itself on click, the refused ones included.
+            if (_collectionsFlyout != null)
+            {
+                foreach (var item in _collectionsFlyout.Items)
+                {
+                    if (item is ToggleMenuFlyoutItem toggle && toggle.CommandParameter is long id)
+                    {
+                        toggle.IsChecked = _giftIds.Contains(id);
+                    }
+                }
+            }
+        }
+
+        private void CollectionsFlyout_Closing(FlyoutBase sender, FlyoutBaseClosingEventArgs args)
+        {
+            if (_keepCollectionsFlyoutOpen)
+            {
+                _keepCollectionsFlyoutOpen = false;
+                args.Cancel = true;
+            }
+        }
+
+        private void CollectionsFlyout_Closed(object sender, object e)
+        {
+            if (sender is MenuFlyout flyout)
+            {
+                flyout.Closing -= CollectionsFlyout_Closing;
+                flyout.Closed -= CollectionsFlyout_Closed;
+            }
+
+            _collections = null;
+            _collectionsFlyout = null;
+            _keepCollectionsFlyoutOpen = false;
+        }
+
+        #endregion
+
+        #region Search
+
+        private void Search_Click(object sender, RoutedEventArgs e)
+        {
+            SearchButton.Visibility = Visibility.Collapsed;
+            Subtitle.Visibility = Visibility.Collapsed;
+            SearchField.Visibility = Visibility.Visible;
+            SearchField.Focus(FocusState.Keyboard);
+        }
+
+        private void SearchField_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            _searchTimer.Stop();
+            _searchTimer.Start();
+        }
+
+        private void SearchTimer_Tick(object sender, object e)
+        {
+            _searchTimer.Stop();
+            SetQuery(SearchField.Text);
+        }
+
+        private void SearchField_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == VirtualKey.Escape)
+            {
+                e.Handled = true;
+                CloseSearch();
+            }
+        }
+
+        private void SearchField_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(SearchField.Text))
+            {
+                CloseSearch();
+            }
+        }
+
+        private void CloseSearch()
+        {
+            var query = _query;
+
+            HideSearch();
+
+            if (query != null)
+            {
+                UpdateItems(_gifts.Order, GetAttributes());
+                UpdateStarsOnly();
+            }
+        }
+
+        /// <summary>
+        /// Drops the query without reloading the list.
+        /// </summary>
+        private void HideSearch()
+        {
+            _query = null;
+            _searchTimer.Stop();
+
+            SearchField.Text = string.Empty;
+            SearchField.Visibility = Visibility.Collapsed;
+            Subtitle.Visibility = Visibility.Visible;
+            SearchButton.Visibility = Visibility.Visible;
+        }
+
+        private void SetQuery(string query)
+        {
+            query = string.IsNullOrWhiteSpace(query)
+                ? null
+                : query.Trim();
+
+            if (query == _query)
+            {
+                return;
+            }
+
+            _query = query;
+
+            UpdateItems(_gifts.Order, GetAttributes());
+            UpdateStarsOnly();
+        }
+
+        #endregion
 
         #region Balance
 
