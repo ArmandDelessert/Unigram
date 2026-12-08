@@ -38,6 +38,7 @@ namespace Telegram.Controls.Media
         public const string ZoomCalendar = "\uEAC2";
 
         public const string Table = "\uEB08";
+        public const string TableFilled14 = "\uF7BF";
         public const string TableCellMerge = "\uEB10";
         public const string TableCellSplit = "\uEB0F";
         public const string TableDeleteColumn = "\uEB0E";
@@ -126,6 +127,8 @@ namespace Telegram.Controls.Media
 
         public const string CheckmarkSquare = "\uEABE";
         public const string CheckmarkSquareFilled = "\uEABF";
+        public const string CheckboxCheckedFilled14 = "\uF7C1";
+        public const string CheckboxUncheckedFilled14 = "\uF7C2";
 
         public const string AddCircle = "\uF164";
         public const string AddCircleFilled = "\uEA9C";
@@ -520,6 +523,7 @@ namespace Telegram.Controls.Media
         public const string Hd = "\uF7B0";
         public const string HdOff = "\uF7B1";
         public const string MathFormula = "\uEB07";
+        public const string MathFormulaFilled14 = "\uF7C0";
 
         public const string BotMarkup24 = "\uE9D5";
 
