@@ -1656,7 +1656,7 @@ namespace Telegram.Views
             }
 
             var minimal = MasterDetail.CurrentState == MasterDetailState.Minimal;
-            var blank = MasterDetail.NavigationService.CurrentPageType == typeof(BlankPage);
+            var blank = MasterDetail.NavigationService.CurrentPageType == typeof(LandingPage);
 
             var detailVisible = playing && (!minimal || !blank);
             var masterVisible = playing && minimal;
@@ -1685,7 +1685,7 @@ namespace Telegram.Views
 
         private void OnCharacterReceived(WindowContext sender, CharacterReceivedRoutedEventArgs args)
         {
-            if (MasterDetail.NavigationService?.CurrentPageType != typeof(BlankPage))
+            if (MasterDetail.NavigationService?.CurrentPageType != typeof(LandingPage))
             {
                 return;
             }
@@ -1744,6 +1744,12 @@ namespace Telegram.Views
 #endif
         }
 
+        public void SearchChats()
+        {
+            SearchField.Focus(FocusState.Keyboard);
+            Search_Click(null, null);
+        }
+
         public void ProcessKeyboardAccelerators(ShortcutInvokedEventArgs args)
         {
             foreach (var command in args.Shortcut.Commands)
@@ -1752,7 +1758,7 @@ namespace Telegram.Views
                 {
                     if (!MasterDetail.NavigationService.CanGoBack)
                     {
-                        MasterDetail.NavigationService.Navigate(typeof(BlankPage), Guid.NewGuid());
+                        MasterDetail.NavigationService.Navigate(typeof(LandingPage), Guid.NewGuid());
                         MasterDetail.NavigationService.ClearBackStack();
                         MasterDetail.NavigationService.ClearForwardStack();
                         MasterDetail.NavigationService.ClearCache(true);
@@ -1824,9 +1830,7 @@ namespace Telegram.Views
             }
             else if (command is ShortcutCommand.SearchChats)
             {
-                SearchField.Focus(FocusState.Keyboard);
-                Search_Click(null, null);
-
+                SearchChats();
                 args.Handled = true;
             }
             else if (command is ShortcutCommand.Downloads)
@@ -2202,9 +2206,9 @@ namespace Telegram.Views
                 current == typeof(ChatEventLogPage) ||
                 current == typeof(ChatBusinessRepliesPage) ||
                 current == typeof(ChatWelcomeMessagesPage) ||
-                current == typeof(BlankPage);
+                current == typeof(LandingPage);
 
-            if (MasterDetail.CurrentState == MasterDetailState.Minimal && current == typeof(BlankPage))
+            if (MasterDetail.CurrentState == MasterDetailState.Minimal && current == typeof(LandingPage))
             {
                 return BackgroundKind.None;
             }
@@ -2215,7 +2219,7 @@ namespace Telegram.Views
         private void OnNavigated(object sender, NavigatedEventArgs e)
         {
             var animate = MasterDetail.CurrentState != MasterDetailState.Minimal ||
-                (e.SourcePageType != typeof(BlankPage) && e.Content is not BlankPage);
+                (e.SourcePageType != typeof(LandingPage) && e.Content is not LandingPage);
 
             var type = GetDetailBackground(e.SourcePageType);
 
@@ -2230,13 +2234,13 @@ namespace Telegram.Views
             }
             else
             {
-                MasterDetail.AllowCompact = e.SourcePageType != typeof(BlankPage) && _prevIndex == INDEX_CHATS;
+                MasterDetail.AllowCompact = e.SourcePageType != typeof(LandingPage) && _prevIndex == INDEX_CHATS;
             }
 
             _shouldGoBackWithDetail = true;
 
             // Before the selection is cleared below.
-            if (e.SourcePageType == typeof(BlankPage))
+            if (e.SourcePageType == typeof(LandingPage))
             {
                 FocusClosedChat();
             }
@@ -2305,7 +2309,7 @@ namespace Telegram.Views
 
             if (MasterDetail.CurrentState == MasterDetailState.Minimal)
             {
-                visible &= MasterDetail.NavigationService.CurrentPageType == typeof(BlankPage);
+                visible &= MasterDetail.NavigationService.CurrentPageType == typeof(LandingPage);
             }
 
             ShowHideBackButton(visible);
@@ -2475,7 +2479,7 @@ namespace Telegram.Views
         {
             if (MasterDetail.CurrentState == MasterDetailState.Minimal)
             {
-                return MasterDetail.NavigationService.CurrentPageType == typeof(BlankPage);
+                return MasterDetail.NavigationService.CurrentPageType == typeof(LandingPage);
             }
 
             return true;
@@ -2673,7 +2677,7 @@ namespace Telegram.Views
 
         private void Pivot_SelectionChanged(int index)
         {
-            MasterDetail.AllowCompact = MasterDetail.NavigationService.CurrentPageType != typeof(BlankPage) && index == INDEX_CHATS;
+            MasterDetail.AllowCompact = MasterDetail.NavigationService.CurrentPageType != typeof(LandingPage) && index == INDEX_CHATS;
 
             switch (index)
             {
@@ -2837,7 +2841,7 @@ namespace Telegram.Views
 
         private void Search_LostFocus(object sender, RoutedEventArgs e)
         {
-            MasterDetail.AllowCompact = MasterDetail.NavigationService?.CurrentPageType != typeof(BlankPage)
+            MasterDetail.AllowCompact = MasterDetail.NavigationService?.CurrentPageType != typeof(LandingPage)
                 && _prevIndex == INDEX_CHATS;
 
             SearchReset();
@@ -2954,7 +2958,7 @@ namespace Telegram.Views
                 LoadAtIndex(index);
 
                 if (MasterDetail.CurrentState == MasterDetailState.Minimal &&
-                    MasterDetail.NavigationService.CurrentPageType != typeof(BlankPage))
+                    MasterDetail.NavigationService.CurrentPageType != typeof(LandingPage))
                 {
                     MasterDetail.NavigationService.GoBackAt(0);
                 }

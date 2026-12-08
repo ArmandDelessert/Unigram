@@ -231,6 +231,9 @@
     <Compile Include="Controls\PaintToolbar.xaml.cs">
       <DependentUpon>PaintToolbar.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\LandingTips.xaml.cs">
+      <DependentUpon>LandingTips.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\MediaEditorSurface.xaml.cs">
       <DependentUpon>MediaEditorSurface.xaml</DependentUpon>
     </Compile>
@@ -2658,6 +2661,9 @@
     <Compile Include="Views\BlankPage.xaml.cs">
       <DependentUpon>BlankPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\LandingPage.xaml.cs">
+      <DependentUpon>LandingPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\MainPage.xaml.cs">
       <DependentUpon>MainPage.xaml</DependentUpon>
     </Compile>
@@ -3226,6 +3232,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\PaintToolbar.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\LandingTips.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -4842,6 +4852,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\BlankPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\LandingPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

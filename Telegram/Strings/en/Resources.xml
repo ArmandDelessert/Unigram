@@ -13722,4 +13722,17 @@
     <string name="DeleteAllMessagesFrom">Delete all messages from {0}</string>
     <string name="DeleteAllReactionsFrom">Delete all reactions from {0}</string>
 
+    <string name="SelectChatToStartMessaging">Select a chat to start messaging</string>
+    <string name="LandingTips">Tips</string>
+    <string name="LandingTipsPrevious">Previous Tip</string>
+    <string name="LandingTipsNext">Next Tip</string>
+    <string name="LandingTipsSystem">System</string>
+    <string name="LandingTipsLight">Light</string>
+    <string name="LandingTipsAppearanceInfo">You can change these and many other settings in **Settings > Appearance**.</string>
+    <string name="LandingTipsStickersInfo">More trending stickers are available in **Trending Stickers**.</string>
+    <string name="LandingTipsPopular">Popular</string>
+    <string name="LandingTipsSearched">Searched</string>
+    <string name="LandingTipsClosed">Closed</string>
+    <string name="LandingTipsChatsEmpty">Nothing here yet.</string>
+    <string name="LandingTipsChatsInfo">Use {0} to enter **search** mode.</string>
 </resources>

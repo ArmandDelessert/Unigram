@@ -168,6 +168,7 @@ namespace Telegram.Controls.Media
         public const string ArrowClockwise = "\uE72C";
 
         public const string Info = "\uEA8C";
+        public const string Lightbulb = "\uEA80";
         public const string Coin = "\uEA8D";
 
         public const string PollUndo = "\uEAC4";
