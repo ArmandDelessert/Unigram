@@ -127,6 +127,11 @@ namespace Telegram.Controls.Cells
             }
         }
 
+        // The search the row is a result of, marked in its text.
+        private string Query => _viewModel != null && _viewModel.IsSearching
+            ? _viewModel.Search.Query
+            : null;
+
         public void UpdateEntry(NewsViewModel viewModel, MessageContentRecyclePool contentRecyclePool, NewsFeedEntry entry, NewsLayout layout)
         {
             _viewModel = viewModel;
@@ -412,6 +417,7 @@ namespace Telegram.Controls.Cells
 
             // Without a thumbnail beside it, the text carries the media's emoji instead.
             BriefText.SetText(clientService, ChatCell.UpdateBriefLabel(_entry.Message.Content, false, thumbnail == null, out _));
+            BriefText.SetQuery(Query ?? string.Empty);
             BriefText.Visibility = Visibility.Visible;
         }
 
@@ -493,6 +499,7 @@ namespace Telegram.Controls.Cells
             if (text != null && text != StyledText.Empty && text.Text.Length > 0 && message.Content is not MessageRichMessage)
             {
                 Message.SetText(clientService, text);
+                Message.SetQuery(Query);
                 Message.Visibility = Visibility.Visible;
             }
             else

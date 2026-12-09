@@ -13777,4 +13777,6 @@
     <string name="NewsInterestsError">Could not save your interests. Please try again.</string>
     <string name="SearchEmptyViewTitle2">No Results</string>
     <string name="SearchEmptyViewFilteredSubtitle2">Try a new search.</string>
+    <string name="NewsNewPosts">New posts</string>
+    <string name="NewsNewPostsCount">{0} new</string>
 </resources>

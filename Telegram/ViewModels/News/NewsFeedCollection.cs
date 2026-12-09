@@ -40,6 +40,17 @@ namespace Telegram.ViewModels.News
 
         protected int Generation => _generation;
 
+        /// <summary>
+        /// Raised before rows go in above the top one or the top one is replaced, while the list
+        /// can still pick how to keep what is on screen in place.
+        /// </summary>
+        public event EventHandler InsertingAtTop;
+
+        protected void OnInsertingAtTop()
+        {
+            InsertingAtTop?.Invoke(this, EventArgs.Empty);
+        }
+
         private NewsFeedState _state;
         public NewsFeedState State
         {
@@ -188,10 +199,17 @@ namespace Telegram.ViewModels.News
             Restart();
         }
 
+        /// <summary>
+        /// How many rows the last refresh put on top, for the list to offer to scroll up to. The list
+        /// clears it once it is back at the top.
+        /// </summary>
+        public int NewOnTop { get; set; }
+
         public override void Restart()
         {
             _listed.Clear();
             _refreshingTop = false;
+            NewOnTop = 0;
             base.Restart();
         }
 
@@ -273,9 +291,16 @@ namespace Telegram.ViewModels.News
                 var entry = CreateEntry(recommendations.RecommendationId, item, _listed);
                 if (entry != null)
                 {
+                    if (index == 0)
+                    {
+                        OnInsertingAtTop();
+                    }
+
                     Insert(index++, entry);
                 }
             }
+
+            NewOnTop += index;
         }
 
     }
@@ -358,6 +383,9 @@ namespace Telegram.ViewModels.News
         private bool _hasNewer;
         private bool _loadingNewer;
 
+        // The next first page starts from the newest post rather than the read one.
+        private bool _fromNewest;
+
         public NewsAddedCollection(IClientService clientService, int chatFolderId)
             : base(clientService)
         {
@@ -376,6 +404,16 @@ namespace Telegram.ViewModels.News
         /// </summary>
         public event EventHandler<NewsFeedEntry> ReadPositionLoaded;
 
+        /// <summary>
+        /// Loads the list again from the newest post, which <see cref="ReadPositionLoaded"/> then
+        /// reports as the one to show.
+        /// </summary>
+        public void ShowNewest()
+        {
+            _fromNewest = true;
+            Restart();
+        }
+
         public override void Restart()
         {
             _hasNewer = false;
@@ -391,10 +429,13 @@ namespace Telegram.ViewModels.News
             // The first page starts at the read post, which offset 0 includes, so the read post is
             // its first row; the newer ones above it come through LoadNewerAsync. Every later page
             // continues from the oldest post held, which the response repeats.
+            var fromNewest = initial && _fromNewest;
+
             Td.Api.Object response;
             if (initial)
             {
-                response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, null, true, 0, PageSize));
+                _fromNewest = false;
+                response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, null, !fromNewest, 0, PageSize));
             }
             else
             {
@@ -438,7 +479,7 @@ namespace Telegram.ViewModels.News
 
             if (initial && Count > 0)
             {
-                _hasNewer = true;
+                _hasNewer = !fromNewest;
                 ReadPositionLoaded?.Invoke(this, this[0]);
             }
 
@@ -544,6 +585,8 @@ namespace Telegram.ViewModels.News
 
             var group = new List<Message>(1) { message };
 
+            OnInsertingAtTop();
+
             if (TryMerge(0, group) is false)
             {
                 Insert(0, CreateEntry(group));
@@ -578,6 +621,11 @@ namespace Telegram.ViewModels.News
             }
 
             var groups = Group(newer);
+
+            if (groups.Count > 0)
+            {
+                OnInsertingAtTop();
+            }
 
             // Inserted from the oldest up, each at the top, one notification per row.
             for (int i = groups.Count - 1; i >= 0; i--)

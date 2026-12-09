@@ -27,6 +27,8 @@
             <controls:TopNavView x:Name="Navigation"
                                  SelectedIndex="0"
                                  SelectionChanged="Navigation_SelectionChanged"
+                                 IsItemClickEnabled="True"
+                                 ItemClick="Navigation_ItemClick"
                                  Height="48"
                                  Padding="8,0,8,4">
                 <controls:TopNavView.ItemsPanel>
@@ -102,6 +104,13 @@
                                 SelectionMode="None"
                                 Padding="0,4,0,16"
                                 Grid.Row="1">
+            <!-- A first page has its own reveal, and an edited post or one inserted above the screen
+                 is not animated in: only the moves around a removed row are left to the list. -->
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection>
+                    <ReorderThemeTransition />
+                </TransitionCollection>
+            </ListView.ItemContainerTransitions>
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <cells:NewsMessageCell />
@@ -127,6 +136,22 @@
                            Width="32"
                            Height="32"
                            Grid.Row="1" />
+
+        <Button x:Name="NewPostsButton"
+                Click="NewPosts_Click"
+                SizeChanged="NewPostsButton_SizeChanged"
+                Background="{ThemeResource ContentDialogBackground}"
+                BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}"
+                Foreground="{ThemeResource AccentButtonBackground}"
+                FontWeight="SemiBold"
+                CornerRadius="18"
+                Height="36"
+                Padding="16,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Visibility="Collapsed"
+                Margin="0,8,0,0"
+                Grid.Row="1" />
 
         <StackPanel x:Name="EmptyState"
                     Visibility="Collapsed"

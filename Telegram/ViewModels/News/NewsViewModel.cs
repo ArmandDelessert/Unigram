@@ -258,6 +258,28 @@ namespace Telegram.ViewModels.News
             _readTimer.Start();
         }
 
+        /// <summary>
+        /// The rows of Added above <paramref name="firstVisible"/> that are newer than the read
+        /// position. The list is newest first, so they are a prefix of it.
+        /// </summary>
+        public int CountUnseen(int firstVisible)
+        {
+            if (_readPosition == null)
+            {
+                return 0;
+            }
+
+            var count = Math.Min(firstVisible, Added.Count);
+            var unseen = 0;
+
+            while (unseen < count && NewsFeedEntry.Compare(Added[unseen].NewestPosition, _readPosition) < 0)
+            {
+                unseen++;
+            }
+
+            return unseen;
+        }
+
         private void OnReadTimerTick(object sender, object e)
         {
             SendRead();

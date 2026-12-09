@@ -7,6 +7,7 @@
 
 using System;
 using System.ComponentModel;
+using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Telegram.Common;
@@ -17,10 +18,12 @@ using Telegram.Navigation;
 using Telegram.Services.Settings;
 using Telegram.ViewModels.News;
 using Windows.Foundation;
+using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
+using Windows.UI.Xaml.Hosting;
 #if CSWINRT3_0
 using WindowsRuntime.InteropServices;
 #endif
@@ -31,6 +34,9 @@ namespace Telegram.Views.News
     {
         // How close to the top of Added the list gets before the next newer page is asked for.
         private const double NewerThreshold = 400;
+
+        // A first page's rows rise and fade in one after another, as far as this many.
+        private const int RevealRows = 12;
 
         private static readonly Random _random = new();
 
@@ -50,6 +56,21 @@ namespace Telegram.Views.News
         // Which caught-up pair is shown, picked again each time a list reaches its end.
         private int _caughtUp;
         private bool _ended;
+
+        // What the New posts button says, and whether it is meant to be on screen: it stays
+        // visible while it scales and fades out.
+        private string _newPostsText;
+        private int _newPostsCount;
+        private bool _newPostsShown;
+        private CompositionScopedBatch _newPostsBatch;
+
+        // Set from the first row of a list's first page until that page has rendered.
+        private bool _wasEmpty = true;
+        private bool _reveal;
+
+        // Rows inserted at the top are anchored to the last visible row until the layout pass that
+        // places them is done.
+        private bool _anchoredToEnd;
 
         public NewsPage()
         {
@@ -76,6 +97,8 @@ namespace Telegram.Views.News
             ViewModel.Added.ReadPositionLoaded += OnReadPositionLoaded;
             ViewModel.InteractionInfoChanged += OnInteractionInfoChanged;
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            ViewModel.ForYou.InsertingAtTop += OnInsertingAtTop;
+            ViewModel.Added.InsertingAtTop += OnInsertingAtTop;
 
             UpdateLayoutButton();
             UpdateItems();
@@ -94,7 +117,11 @@ namespace Telegram.Views.News
                 ViewModel.Added.ReadPositionLoaded -= OnReadPositionLoaded;
                 ViewModel.InteractionInfoChanged -= OnInteractionInfoChanged;
                 ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+                ViewModel.ForYou.InsertingAtTop -= OnInsertingAtTop;
+                ViewModel.Added.InsertingAtTop -= OnInsertingAtTop;
             }
+
+            ReleaseEndAnchor();
 
             if (_items is INotifyPropertyChanged items)
             {
@@ -104,6 +131,45 @@ namespace Telegram.Views.News
             _items = null;
 
             _contentRecyclePool.Clear();
+        }
+
+        // The panel keeps the first visible row in place, which at the very top is row 0: rows
+        // inserted above it would push what is on screen down. For the batch it keeps the last
+        // visible row instead, and goes back once the batch is placed, as a page appended at the end
+        // must not move the view either. The mode is read when the panel measures, so it is changed
+        // only before the first mutation of a batch and after the pass that consumed it.
+        private void OnInsertingAtTop(object sender, EventArgs e)
+        {
+            if (_anchoredToEnd || sender != _items || ScrollingHost.ItemsPanelRoot is not ItemsStackPanel panel)
+            {
+                return;
+            }
+
+            _anchoredToEnd = true;
+            panel.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepLastItemInView;
+
+            ScrollingHost.LayoutUpdated += OnAnchorLayoutUpdated;
+        }
+
+        private void OnAnchorLayoutUpdated(object sender, object e)
+        {
+            ReleaseEndAnchor();
+        }
+
+        private void ReleaseEndAnchor()
+        {
+            if (!_anchoredToEnd)
+            {
+                return;
+            }
+
+            _anchoredToEnd = false;
+            ScrollingHost.LayoutUpdated -= OnAnchorLayoutUpdated;
+
+            if (ScrollingHost.ItemsPanelRoot is ItemsStackPanel panel)
+            {
+                panel.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepItemsInView;
+            }
         }
 
         private void OnViewModelPropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -119,6 +185,7 @@ namespace Telegram.Views.News
             if (e.PropertyName is nameof(NewsFeedCollection.State) or nameof(NewsFeedCollection.Count))
             {
                 UpdateState();
+                UpdateNewPosts();
             }
         }
 
@@ -142,6 +209,7 @@ namespace Telegram.Views.News
                 _items = items;
 
                 _ended = false;
+                _wasEmpty = items.Count == 0;
             }
 
             var showsSearch = ViewModel.IsSearching;
@@ -153,11 +221,22 @@ namespace Telegram.Views.News
             _showsSearch = showsSearch;
 
             UpdateState();
+            UpdateNewPosts();
         }
 
         private void UpdateState()
         {
             var state = _items.State;
+
+            // A list fills while still loading only with its first page.
+            var empty = _items.Count == 0;
+            if (_wasEmpty && !empty && state == NewsFeedState.Loading && !_reveal)
+            {
+                _reveal = true;
+                VisualUtilities.QueueCallbackForCompositionRendered(EndReveal);
+            }
+
+            _wasEmpty = empty;
 
             var loading = state == NewsFeedState.Loading && _items.Count == 0;
             LoadingRing.IsActive = loading;
@@ -251,20 +330,137 @@ namespace Telegram.Views.News
 
         private void OnViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
         {
-            if (ViewModel.SelectedTab != NewsFeedTab.Added || ViewModel.IsSearching)
+            if (ViewModel.SelectedTab == NewsFeedTab.Added && !ViewModel.IsSearching)
+            {
+                if (ScrollingHost.ItemsPanelRoot is ItemsStackPanel panel && panel.FirstVisibleIndex >= 0 && panel.FirstVisibleIndex < ViewModel.Added.Count)
+                {
+                    ViewModel.SetTopEntry(ViewModel.Added[panel.FirstVisibleIndex]);
+                }
+
+                if (_scrollViewer.VerticalOffset < NewerThreshold)
+                {
+                    _ = ViewModel.Added.LoadNewerAsync();
+                }
+            }
+
+            // After the read position, which it counts from.
+            UpdateNewPosts();
+        }
+
+        // Added: New posts while there are newer posts the list does not hold, otherwise how many
+        // rows above the screen are newer than the read position. For you: New posts while rows a
+        // refresh put on top are above the screen.
+        private void UpdateNewPosts()
+        {
+            var count = 0;
+
+            if (!ViewModel.IsSearching && ScrollingHost.ItemsPanelRoot is ItemsStackPanel panel)
+            {
+                var first = Math.Max(0, panel.FirstVisibleIndex);
+
+                if (ViewModel.SelectedTab == NewsFeedTab.Added)
+                {
+                    count = ViewModel.Added.HasNewer && ViewModel.Added.Count > 0
+                        ? -1
+                        : ViewModel.CountUnseen(first);
+                }
+                else if (first == 0)
+                {
+                    ViewModel.ForYou.NewOnTop = 0;
+                }
+                else if (ViewModel.ForYou.NewOnTop > 0)
+                {
+                    count = -1;
+                }
+            }
+
+            if (count != 0 && count != _newPostsCount)
+            {
+                _newPostsText = count < 0
+                    ? Strings.NewsNewPosts
+                    : string.Format(Strings.NewsNewPostsCount, count);
+
+                NewPostsButton.Content = _newPostsText;
+            }
+
+            _newPostsCount = count;
+            ShowHideNewPosts(count != 0);
+        }
+
+        private void ShowHideNewPosts(bool show)
+        {
+            if (_newPostsShown == show)
             {
                 return;
             }
 
-            if (ScrollingHost.ItemsPanelRoot is ItemsStackPanel panel && panel.FirstVisibleIndex >= 0 && panel.FirstVisibleIndex < ViewModel.Added.Count)
+            _newPostsShown = show;
+            NewPostsButton.Visibility = Visibility.Visible;
+            NewPostsButton.IsHitTestVisible = show;
+
+            var visual = ElementComposition.GetElementVisual(NewPostsButton);
+            var compositor = visual.Compositor;
+
+            var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+            var scale = compositor.CreateVector3KeyFrameAnimation();
+            scale.InsertKeyFrame(0, show ? new Vector3(0.5f, 0.5f, 1) : Vector3.One);
+            scale.InsertKeyFrame(1, show ? Vector3.One : new Vector3(0.5f, 0.5f, 1));
+            scale.Duration = Constants.FastAnimation;
+
+            var opacity = compositor.CreateScalarKeyFrameAnimation();
+            opacity.InsertKeyFrame(0, show ? 0 : 1);
+            opacity.InsertKeyFrame(1, show ? 1 : 0);
+            opacity.Duration = Constants.FastAnimation;
+
+            visual.StartAnimation("Scale", scale);
+            visual.StartAnimation("Opacity", opacity);
+
+            batch.End();
+            batch.Completed += OnNewPostsAnimationCompleted;
+
+            _newPostsBatch = batch;
+        }
+
+        private void OnNewPostsAnimationCompleted(object sender, CompositionBatchCompletedEventArgs args)
+        {
+            if (sender is CompositionScopedBatch batch)
             {
-                ViewModel.SetTopEntry(ViewModel.Added[panel.FirstVisibleIndex]);
+                batch.Completed -= OnNewPostsAnimationCompleted;
             }
 
-            if (_scrollViewer.VerticalOffset < NewerThreshold)
+            if (sender == _newPostsBatch)
             {
-                _ = ViewModel.Added.LoadNewerAsync();
+                _newPostsBatch = null;
+
+                if (!_newPostsShown)
+                {
+                    NewPostsButton.Visibility = Visibility.Collapsed;
+                }
             }
+        }
+
+        private void NewPostsButton_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var visual = ElementComposition.GetElementVisual(NewPostsButton);
+            visual.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+        }
+
+        private void NewPosts_Click(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel.SelectedTab == NewsFeedTab.Added && ViewModel.Added.HasNewer)
+            {
+                ViewModel.Added.ShowNewest();
+            }
+            else
+            {
+                ScrollToTop();
+            }
+        }
+
+        private void ScrollToTop()
+        {
+            _scrollViewer?.ChangeView(null, 0, null);
         }
 
         private void OnReadPositionLoaded(object sender, NewsFeedEntry entry)
@@ -304,9 +500,46 @@ namespace Telegram.Views.News
             if (args.Item is NewsFeedEntry entry)
             {
                 cell.UpdateEntry(ViewModel, _contentRecyclePool, entry, ViewModel.Layout);
+
+                if (_reveal && args.ItemIndex < RevealRows)
+                {
+                    Reveal(args.ItemContainer, args.ItemIndex);
+                }
             }
 
             args.Handled = true;
+        }
+
+        private void EndReveal()
+        {
+            _reveal = false;
+        }
+
+        private static void Reveal(UIElement container, int index)
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(container, true);
+
+            var visual = ElementComposition.GetElementVisual(container);
+            var compositor = visual.Compositor;
+
+            var delay = TimeSpan.FromMilliseconds(index * 30);
+
+            var translation = compositor.CreateScalarKeyFrameAnimation();
+            translation.InsertKeyFrame(0, 24);
+            translation.InsertKeyFrame(1, 0);
+            translation.Duration = Constants.SoftAnimation;
+            translation.DelayTime = delay;
+            translation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+            var opacity = compositor.CreateScalarKeyFrameAnimation();
+            opacity.InsertKeyFrame(0, 0);
+            opacity.InsertKeyFrame(1, 1);
+            opacity.Duration = Constants.SoftAnimation;
+            opacity.DelayTime = delay;
+            opacity.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+            visual.StartAnimation("Translation.Y", translation);
+            visual.StartAnimation("Opacity", opacity);
         }
 
         private void OnItemClick(object sender, ItemClickEventArgs e)
@@ -314,6 +547,15 @@ namespace Telegram.Views.News
             if (e.ClickedItem is NewsFeedEntry entry)
             {
                 ViewModel.Open(entry);
+            }
+        }
+
+        // Raised before the selection moves, so a click on the open tab still finds it selected.
+        private void Navigation_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (ViewModel != null && Navigation.Items.IndexOf(e.ClickedItem) == (int)ViewModel.SelectedTab)
+            {
+                ScrollToTop();
             }
         }
 
