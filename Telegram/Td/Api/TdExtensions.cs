@@ -4902,6 +4902,85 @@ namespace Telegram.Td.Api
             return basicGroup.Status is ChatMemberStatusCreator or ChatMemberStatusAdministrator or ChatMemberStatusMember;
         }
 
+        public static bool IsAdministrator(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanManageCommunity: true };
+        }
+
+        public static bool CanChangeInfo(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanChangeInfo: true };
+        }
+
+        /// <summary>
+        /// The administrator right: removing any chat and handling add requests. Whether the user
+        /// may add a chat at all is <see cref="CanAddChat"/>.
+        /// </summary>
+        public static bool CanEditChatList(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanEditChatList: true };
+        }
+
+        /// <summary>
+        /// Whether a chat the user adds goes straight in; when false, adding it sends a request
+        /// to the administrators instead.
+        /// </summary>
+        public static bool CanAddChat(this Community community)
+        {
+            if (community.CanEditChatList())
+            {
+                return true;
+            }
+
+            return community.HaveAccess
+                && community.Status is CommunityMemberStatusMember or CommunityMemberStatusAdministrator
+                && community.Permissions.CanEditChatList;
+        }
+
+        public static bool CanPromoteMembers(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanPromoteMembers: true };
+        }
+
+        public static bool CanBanMembers(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanBanMembers: true };
+        }
+
+        public static CommunityChatType GetCommunityChatType(this CommunityChat communityChat, IClientService clientService)
+        {
+            if (clientService.TryGetChat(communityChat.ChatId, out Chat chat))
+            {
+                if (clientService.TryGetSupergroup(chat, out Supergroup supergroup))
+                {
+                    if (supergroup.IsMember())
+                    {
+                        return CommunityChatType.Joined;
+                    }
+                    else if (supergroup.HasActiveUsername() || communityChat.CanViewHistory)
+                    {
+                        return CommunityChatType.CanView;
+                    }
+                }
+                else if (chat.Type is ChatTypePrivate)
+                {
+                    // A bot is joined once its chat is in a list, which is when the user has started it.
+                    return chat.Positions.Count > 0
+                        ? CommunityChatType.Joined
+                        : CommunityChatType.CanView;
+                }
+            }
+
+            return communityChat.IsHidden
+                ? CommunityChatType.Hidden
+                : CommunityChatType.CanSendJoinRequest;
+        }
+
         public static bool IsPublic(this Supergroup group)
         {
             if (group.IsChannel || group.IsBroadcastGroup)

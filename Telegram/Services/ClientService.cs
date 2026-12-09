@@ -278,6 +278,7 @@ namespace Telegram.Services
 
         Community GetCommunity(long id);
         bool TryGetCommunity(long id, out Community value);
+        bool TryGetCommunity(Chat chat, out Community value);
         CommunityFullInfo GetCommunityFull(long id);
         bool TryGetCommunityFull(long id, out CommunityFullInfo value);
 
@@ -2814,6 +2815,19 @@ namespace Telegram.Services
         public bool TryGetCommunity(long id, out Community value)
         {
             return _communities.TryGetValue(id, out value);
+        }
+
+        public bool TryGetCommunity(Chat chat, out Community value)
+        {
+            // Only full info says which community a chat is in, so this misses until it is loaded.
+            // Bot chats always miss: userFullInfo.community_id is sent to bot accounts only.
+            if (TryGetSupergroupFull(chat, out SupergroupFullInfo supergroupFull) && supergroupFull.CommunityId != 0)
+            {
+                return _communities.TryGetValue(supergroupFull.CommunityId, out value);
+            }
+
+            value = null;
+            return false;
         }
 
         public CommunityFullInfo GetCommunityFull(long id)

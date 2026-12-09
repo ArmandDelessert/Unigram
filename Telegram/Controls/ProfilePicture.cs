@@ -791,6 +791,19 @@ namespace Telegram.Controls
             return text;
         }
 
+        public static ProfilePictureSource Community(IClientService clientService, Community community)
+        {
+            var text = ProfilePictureSourceText.GetNameForChat(community.Name, community.Id, ProfilePictureShape.Superellipse);
+
+            var photo = community.Photo;
+            if (photo != null)
+            {
+                return new ProfilePictureSourcePhoto(clientService, community.Id, photo.Small, photo.Minithumbnail, text, ProfilePictureShape.Superellipse);
+            }
+
+            return text;
+        }
+
         public static ProfilePictureSource Chat(IClientService clientService, ChatInviteLinkInfo chat)
         {
             ProfilePictureSourceText text;
@@ -939,7 +952,7 @@ namespace Telegram.Controls
 
         public static ProfilePictureSourceText GetNameForChat(string title, long id = 5, ProfilePictureShape shape = ProfilePictureShape.Ellipse)
         {
-            return ProfilePictureSourceText.FromId(InitialNameStringConverter.Convert(title), false, id);
+            return ProfilePictureSourceText.FromId(InitialNameStringConverter.Convert(title), false, id, shape);
         }
 
         public static ProfilePictureSourceText GetGlyph(string glyph, long id = 5, ProfilePictureShape shape = ProfilePictureShape.Ellipse)
