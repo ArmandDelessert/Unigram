@@ -77,7 +77,7 @@ namespace Telegram.Views.Gifts.Popups
         public GiftForResaleOrder Order => _order;
     }
 
-    public sealed partial class GiftCraftChoosePopup : ModalPopup, IResoldGiftsPopup
+    public sealed partial class GiftCraftChoosePopup : ModalPopup, IResoldGiftsPopup, IResoldGiftsDelegate
     {
         private readonly IClientService _clientService;
         private readonly INavigationService _navigationService;

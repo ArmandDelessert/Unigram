@@ -518,6 +518,8 @@ namespace Telegram
                 CreateChatPhotoPopup => session.Resolve<CreateChatPhotoViewModel>(),
                 PromoPopup => session.Resolve<PromoViewModel>(),
                 StarsPage => session.Resolve<StarsViewModel>(),
+                GiftMarketPage giftMarketPage => session.Resolve<GiftMarketViewModel, IGiftMarketDelegate>(giftMarketPage),
+                ResoldGiftsPopup resoldGiftsPopup => session.Resolve<GiftMarketViewModel, IGiftMarketDelegate>(resoldGiftsPopup),
                 GramsPage => session.Resolve<GramsViewModel>(),
                 BuyPopup => session.Resolve<BuyViewModel>(),
                 PayPopup => session.Resolve<PayViewModel>(),

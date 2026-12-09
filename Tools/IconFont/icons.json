@@ -731,6 +731,7 @@
     {"name": "tl_fluent_math_formula_14_filled", "code": "F7C0", "src": "icons/tl_fluent_math_formula_14_filled.svg"},
     {"name": "tl_fluent_checkbox_checked_14_filled", "code": "F7C1", "src": "icons/tl_fluent_checkbox_checked_14_filled.svg"},
     {"name": "tl_fluent_checkbox_unchecked_14_filled", "code": "F7C2", "src": "icons/tl_fluent_checkbox_unchecked_14_filled.svg"},
+    {"name": "tl_fluent_dollar_arrow_down_16_regular", "code": "F7C3", "src": "icons/tl_fluent_dollar_arrow_down_16_regular.svg"},
     {"name": "uE6000", "code": "E6000", "src": "icons/uE6000.svg"}
   ]
 }

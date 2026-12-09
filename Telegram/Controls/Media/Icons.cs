@@ -28,6 +28,7 @@ namespace Telegram.Controls.Media
 
         public const string DollarArrowUp = "\uEAAE";
         public const string DollarArrowUp16 = "\uEAAD";
+        public const string DollarArrowDown16 = "\uF7C3";
         public const string CalendarArrowUp = "\uEAB0";
         public const string CalendarArrowUp16 = "\uEAAF";
         public const string NumberSymbolArrowUp = "\uEAAC";

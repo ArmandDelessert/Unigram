@@ -143,6 +143,7 @@
     <Compile Include="Assets\Icons\PowerSaving.cs" />
     <Compile Include="Assets\Icons\PremiumStars.cs" />
     <Compile Include="Assets\Icons\Premium.cs" />
+    <Compile Include="Assets\Icons\GiftMarket.cs" />
     <Compile Include="Assets\Icons\PremiumGifting.cs" />
     <Compile Include="Assets\Icons\Privacy.cs" />
     <Compile Include="Assets\Icons\PrivacyPolicy.cs" />
@@ -423,6 +424,9 @@
     </Compile>
     <Compile Include="Controls\Gifts\GiftAttributeGauge.xaml.cs">
       <DependentUpon>GiftAttributeGauge.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Gifts\GiftResaleFilterView.xaml.cs">
+      <DependentUpon>GiftResaleFilterView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\GlassToggleButton.cs" />
     <Compile Include="Controls\ImageTextSelection.cs" />
@@ -878,6 +882,7 @@
     <Compile Include="ViewModels\Create\NewBotViewModel.cs" />
     <Compile Include="ViewModels\Delegates\IBusinessChatLinksDelegate.cs" />
     <Compile Include="ViewModels\Delegates\IBusinessRepliesDelegate.cs" />
+    <Compile Include="ViewModels\Delegates\IGiftMarketDelegate.cs" />
     <Compile Include="ViewModels\Delegates\IDirectMessagesTopicDelegate.cs" />
     <Compile Include="ViewModels\Delegates\IReactionsDelegate.cs" />
     <Compile Include="ViewModels\Delegates\ISavedMessagesChatsDelegate.cs" />
@@ -1378,6 +1383,7 @@
     <Compile Include="ViewModels\Settings\SettingsPowerSavingViewModel.cs" />
     <Compile Include="ViewModels\Stars\PayViewModel.cs" />
     <Compile Include="ViewModels\Stars\StarsViewModel.cs" />
+    <Compile Include="ViewModels\Stars\GiftMarketViewModel.cs" />
     <Compile Include="ViewModels\Grams\GramsViewModel.cs" />
     <Compile Include="ViewModels\News\NewsViewModel.cs" />
     <Compile Include="ViewModels\News\NewsFeedCollection.cs" />
@@ -1946,6 +1952,9 @@
     </Compile>
     <Compile Include="Views\Stars\StarsPage.xaml.cs">
       <DependentUpon>StarsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Stars\GiftMarketPage.xaml.cs">
+      <DependentUpon>GiftMarketPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\Grams\GramsPage.xaml.cs">
       <DependentUpon>GramsPage.xaml</DependentUpon>
@@ -3604,6 +3613,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Controls\Gifts\GiftResaleFilterView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Controls\InlineBotResultsView.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -4685,6 +4698,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\Stars\StarsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Stars\GiftMarketPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
