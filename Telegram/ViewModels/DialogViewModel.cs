@@ -2759,6 +2759,8 @@ namespace Telegram.ViewModels
 
             _joiningChat = false;
             _joinRequestSent = false;
+            _changingNewsMembership = false;
+            _fromNews = state != null && state.TryGet("from_news", out bool fromNews) && fromNews;
 
             if (chat.Type is ChatTypePrivate privata)
             {
@@ -4027,7 +4029,9 @@ namespace Telegram.ViewModels
 
         #region Join channel
 
-        public async void JoinChannel()
+        // For News, a channel is joined hidden from the chat lists, which is how TDLib joins one
+        // for the newsfeed only.
+        public async void JoinChannel(bool news)
         {
             var chat = _chat;
             if (chat == null)
@@ -4038,7 +4042,11 @@ namespace Telegram.ViewModels
             _joiningChat = true;
             UpdateFooter();
 
-            var response = await ClientService.SendAsync(new JoinChat(chat.Id));
+            Function request = news
+                ? new ToggleChatIsHiddenFromChatLists(chat.Id, true)
+                : new JoinChat(chat.Id);
+
+            var response = await ClientService.SendAsync(request);
 
             _joiningChat = false;
 
@@ -4046,6 +4054,11 @@ namespace Telegram.ViewModels
             {
                 _joinRequestSent |= response is ChatJoinResultRequestSent;
                 UpdateFooter();
+            }
+
+            if (response is ChatJoinResultSuccess && ClientService.TryGetSupergroup(chat, out Supergroup supergroup) && IsNewsChannel(supergroup))
+            {
+                ShowToast(string.Format(news ? Strings.ChannelAddedToNewsBulletin : Strings.ChannelAddedToChatsBulletin, chat.Title), ToastPopupIcon.FolderIn);
             }
 
             MessageHelper.HandleChatJoinResult(ClientService, NavigationService, chat.Id, chat.Type is ChatTypeSupergroup { IsChannel: true }, response);

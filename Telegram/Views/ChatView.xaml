@@ -1618,7 +1618,7 @@
                       CornerRadius="24">
                     <chats:ChatBottomButton x:Name="ButtonAction"
                                             LosingFocus="ButtonAction_LosingFocus"
-                                            Click="{x:Bind ViewModel.Action}"
+                                            Click="ButtonAction_Click"
                                             FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
                                             Height="{StaticResource TelegramToolBarHeight}">
                         <TextBlock />

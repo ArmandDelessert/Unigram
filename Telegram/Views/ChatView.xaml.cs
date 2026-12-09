@@ -6156,6 +6156,47 @@ namespace Telegram.Views
             TrySetFocusState(FocusState.Programmatic, false);
         }
 
+        // The News membership button opens its menu over itself; every other footer acts at once.
+        private void ButtonAction_Click(object sender, RoutedEventArgs e)
+        {
+            if (_footer?.Action == ChatFooterAction.NewsMembership)
+            {
+                ShowNewsMembershipMenu();
+            }
+            else
+            {
+                ViewModel.Action();
+            }
+        }
+
+        private void ShowNewsMembershipMenu()
+        {
+            var chat = ViewModel.Chat;
+            if (chat == null || !ViewModel.ClientService.TryGetSupergroup(chat, out Supergroup supergroup))
+            {
+                return;
+            }
+
+            var flyout = new MenuFlyout();
+
+            if (supergroup.IsHiddenFromChatLists)
+            {
+                flyout.CreateFlyoutItem(ViewModel.AddChannelToChats, Strings.ChannelAddToChats, Icons.ChatMultiple);
+                flyout.CreateFlyoutItem(ViewModel.RemoveChannelFromNews, Strings.ChannelRemoveFromNews, Icons.Delete, destructive: true);
+            }
+            else
+            {
+                var muted = ViewModel.ClientService.Notifications.IsMuted(chat);
+                var archived = ViewModel.IsChannelArchived;
+
+                flyout.CreateFlyoutItem(ViewModel.ToggleChannelNotify, muted ? Strings.ChannelNotify : Strings.ChannelDoNotNotify, muted ? Icons.Alert : Icons.AlertOff);
+                flyout.CreateFlyoutItem(ViewModel.ToggleChannelArchive, archived ? Strings.Unarchive : Strings.Archive, archived ? Icons.Unarchive : Icons.Archive);
+                flyout.CreateFlyoutItem(ViewModel.RemoveChannelFromChats, Strings.ChannelRemoveFromChats, Icons.ChatOff, destructive: true);
+            }
+
+            flyout.ShowAt(ButtonAction, FlyoutPlacementMode.Top);
+        }
+
         private void ButtonAction_LosingFocus(UIElement sender, LosingFocusEventArgs args)
         {
             if (_actionCollapsed && TextField.FocusTarget != null && !AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))

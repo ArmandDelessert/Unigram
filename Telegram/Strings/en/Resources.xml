@@ -13776,4 +13776,20 @@
     <string name="SearchEmptyViewFilteredSubtitle2">Try a new search.</string>
     <string name="NewsNewPosts">New posts</string>
     <string name="NewsNewPostsCount">{0} new</string>
+    <string name="ChannelAddToNews">Add to News</string>
+    <string name="ChannelAddedToNews">Added to News</string>
+    <string name="ChannelAddedToChats">Added to Chats</string>
+    <string name="ChannelAddToChats">Add to Chats</string>
+    <string name="ChannelRemoveFromNews">Remove from News</string>
+    <string name="ChannelRemoveFromChats">Remove from Chats</string>
+    <string name="ChannelNotify">Notify</string>
+    <string name="ChannelDoNotNotify">Do Not Notify</string>
+    <string name="ChannelNotifyBulletin">Notifications enabled for **{0}**.</string>
+    <string name="ChannelDoNotNotifyBulletin">Notifications disabled for **{0}**.</string>
+    <string name="ChannelArchivedBulletin">**{0}** archived.</string>
+    <string name="ChannelUnarchivedBulletin">**{0}** unarchived.</string>
+    <string name="ChannelAddedToNewsBulletin">**{0}** added to **News**.</string>
+    <string name="ChannelAddedToChatsBulletin">**{0}** added to **Chats**.</string>
+    <string name="ChannelRemovedFromNewsBulletin">**{0}** removed from **News**.</string>
+    <string name="ChannelRemovedFromChatsBulletin">**{0}** removed from **Chats**.</string>
 </resources>
