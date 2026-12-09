@@ -7,13 +7,16 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Telegram.Common;
+using Telegram.Controls;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Services.Settings;
 using Telegram.Td.Api;
+using Telegram.Views.Popups;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Navigation;
 
@@ -112,6 +115,11 @@ namespace Telegram.ViewModels.News
             // were left: only what is new goes on top.
             RefreshTop();
 
+            if (_timed is { Media: false, Seen: true })
+            {
+                EndTimed();
+            }
+
             return Task.CompletedTask;
         }
 
@@ -126,6 +134,12 @@ namespace Telegram.ViewModels.News
         protected override void OnNavigatedFrom(NavigationState suspensionState, bool suspending)
         {
             SendRead();
+
+            // A link or an Instant View opened inside the app replaces this page.
+            if (_timed is { Media: false })
+            {
+                _timed.Seen = true;
+            }
         }
 
         public override void Subscribe()
@@ -438,8 +452,226 @@ namespace Telegram.ViewModels.News
 
         public void SendEvent(NewsFeedEntry entry, long chatId, long messageId, NewsfeedAction action)
         {
-            ClientService.Send(new SendNewsfeedEvent(chatId, messageId, action, 0, new MessageSourceNewsfeed(), entry.Recommendation));
+            EndTimed();
+            SendEvent(entry, chatId, messageId, action, 0);
         }
+
+        private void SendEvent(NewsFeedEntry entry, long chatId, long messageId, NewsfeedAction action, int duration)
+        {
+            ClientService.Send(new SendNewsfeedEvent(chatId, messageId, action, duration, new MessageSourceNewsfeed(), entry.Recommendation));
+        }
+
+        #region Item actions
+
+        public void MarkInteresting(NewsFeedEntry entry)
+        {
+            SetInterest(entry, true);
+        }
+
+        public void MarkNotInterested(NewsFeedEntry entry)
+        {
+            SetInterest(entry, false);
+        }
+
+        // An album is judged under its lowest message. Not interested takes the post out of the
+        // recommendations at once, and there is no undo: the server has been told.
+        private void SetInterest(NewsFeedEntry entry, bool interesting)
+        {
+            var messages = entry.Messages;
+            var first = messages[0];
+
+            EndTimed();
+            ClientService.Send(new SetNewsfeedMessageInterest(first.ChatId, first.Id, interesting));
+
+            if (interesting)
+            {
+                ShowToast(Strings.NewsInterestingDone, ToastPopupIcon.ThumbUp);
+                return;
+            }
+
+            var messageIds = new HashSet<long>();
+
+            for (int i = 0; i < messages.Count; i++)
+            {
+                messageIds.Add(messages[i].Id);
+            }
+
+            ForYou.Delete(first.ChatId, messageIds);
+            Search.Delete(first.ChatId, messageIds);
+
+            ShowToast(Strings.NewsNotInterestedDone, ToastPopupIcon.ThumbDown);
+        }
+
+        // A forward is the server's to see, so sharing reports nothing.
+        public async void Share(NewsFeedEntry entry)
+        {
+            var messages = entry.Messages;
+            var messageIds = new MessageId[messages.Count];
+
+            for (int i = 0; i < messages.Count; i++)
+            {
+                messageIds[i] = new MessageId(messages[i]);
+            }
+
+            var properties = await ClientService.GetMessagePropertiesAsync(messageIds);
+            var messagesToShare = new List<MessageToShare>(messages.Count);
+
+            for (int i = 0; i < messages.Count; i++)
+            {
+                if (properties.TryGetValue(messageIds[i], out MessageProperties property) && property.CanBeForwarded)
+                {
+                    messagesToShare.Add(new MessageToShare(messages[i], property));
+                }
+            }
+
+            if (messagesToShare.Count > 0)
+            {
+                ShowPopup(new ChooseChatsPopup(), new ChooseChatsConfigurationShareMessages(messagesToShare));
+            }
+        }
+
+        public async void CopyLink(NewsFeedEntry entry)
+        {
+            var message = entry.Message;
+
+            var response = await ClientService.SendAsync(new GetMessageLink(message.ChatId, message.Id, 0, 0, string.Empty, entry.Item is NewsfeedItemMessageAlbum, false));
+            if (response is MessageLink link)
+            {
+                SendEvent(entry, message.ChatId, message.Id, new NewsfeedActionCopyMessageLink());
+                MessageHelper.CopyLink(XamlRoot, link.Link, link.IsPublic);
+            }
+        }
+
+        #endregion
+
+        #region Timed actions
+
+        // An action that takes the user away is reported once they are back, with how long they
+        // were gone: a link or an Instant View until News is in front again, a picture or a video
+        // until its viewer closes. One is pending at a time, and any other action ends it first.
+        private sealed class TimedAction
+        {
+            public NewsFeedEntry Entry;
+            public long ChatId;
+            public long MessageId;
+            public NewsfeedAction Action;
+            public string Url;
+            public long Started;
+            public bool Media;
+
+            // Something covered News since: only then is the time how long the user was away.
+            public bool Seen;
+        }
+
+        private const long TimedHoldMs = 3_600_000;
+        private const long TimedRepeatMs = 1000;
+
+        private TimedAction _timed;
+        private WindowContext _timedWindow;
+
+        /// <summary>
+        /// Starts timing an action. Media is timed from its viewer opening, so it is seen from the
+        /// start and ends through <see cref="EndTimed(NewsfeedAction)"/> as the viewer closes.
+        /// </summary>
+        public void BeginTimed(NewsFeedEntry entry, long chatId, long messageId, NewsfeedAction action, bool media, string url = null)
+        {
+            // A double click on a link is one action.
+            if (url != null && _timed != null && _timed.Url == url && Elapsed(_timed) < TimedRepeatMs)
+            {
+                return;
+            }
+
+            EndTimed();
+
+            _timed = new TimedAction
+            {
+                Entry = entry,
+                ChatId = chatId,
+                MessageId = messageId,
+                Action = action,
+                Url = url,
+                Started = Stopwatch.GetTimestamp(),
+                Media = media,
+                Seen = media
+            };
+
+            if (!media && NavigationService?.Window is WindowContext window)
+            {
+                _timedWindow = window;
+                _timedWindow.Activated += OnTimedWindowActivated;
+            }
+        }
+
+        /// <summary>
+        /// Ends the pending action only if it is still this one, by identity: another may have
+        /// replaced it while the viewer was open.
+        /// </summary>
+        public void EndTimed(NewsfeedAction action)
+        {
+            if (_timed != null && _timed.Action == action)
+            {
+                EndTimed();
+            }
+        }
+
+        /// <summary>
+        /// The user clicked on the page. An action that never took them away, a link whose
+        /// confirmation was dismissed for one, ends untimed.
+        /// </summary>
+        public void EndTimedOnInput()
+        {
+            if (_timed != null && !_timed.Media && Elapsed(_timed) >= TimedRepeatMs)
+            {
+                EndTimed();
+            }
+        }
+
+        private void OnTimedWindowActivated(object sender, WindowActivatedEventArgs e)
+        {
+            if (_timed == null || _timed.Media)
+            {
+                return;
+            }
+
+            if (!e.IsActive)
+            {
+                _timed.Seen = true;
+            }
+            else if (_timed.Seen)
+            {
+                EndTimed();
+            }
+        }
+
+        private void EndTimed()
+        {
+            var timed = _timed;
+            if (timed == null)
+            {
+                return;
+            }
+
+            _timed = null;
+
+            if (_timedWindow != null)
+            {
+                _timedWindow.Activated -= OnTimedWindowActivated;
+                _timedWindow = null;
+            }
+
+            var duration = timed.Seen
+                ? (int)Math.Min(Elapsed(timed), TimedHoldMs)
+                : 0;
+
+            SendEvent(timed.Entry, timed.ChatId, timed.MessageId, timed.Action, duration);
+        }
+
+        private static long Elapsed(TimedAction timed)
+        {
+            return (Stopwatch.GetTimestamp() - timed.Started) * 1000 / Stopwatch.Frequency;
+        }
+
+        #endregion
 
         /// <summary>
         /// The message an expanded row renders, built the first time the entry is shown expanded and

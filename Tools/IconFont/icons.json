@@ -658,6 +658,7 @@
     {"name": "ic_fluent_key_20_filled", "code": "EB2E", "src": "fluent:key_20_filled"},
     {"name": "tl_fluent_gram_20_regular", "code": "EB2F", "src": "icons/tl_fluent_gram_20_regular.svg"},
     {"name": "ic_fluent_news_20_filled", "code": "EB30", "src": "fluent:news_20_filled"},
+    {"name": "ic_fluent_thumb_dislike_20_regular", "code": "EB31", "src": "fluent:thumb_dislike_20_regular"},
     {"name": "ic_fluent_image_20_regular", "code": "EB9F", "src": "fluent:image_20_regular"},
     {"name": "ic_fluent_channel_20_regular", "code": "EC42", "src": "fluent:channel_20_regular"},
     {"name": "uniEC61", "code": "EC61", "src": "alias:EACC", "note": "same glyph as ic_fluent_checkmark_circle_20_filled"},

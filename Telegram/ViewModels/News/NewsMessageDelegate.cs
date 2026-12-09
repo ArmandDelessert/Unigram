@@ -6,6 +6,7 @@
 //
 
 using Telegram.Common;
+using Telegram.Controls.Gallery;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
@@ -43,6 +44,11 @@ namespace Telegram.ViewModels.News
             _viewModel.SendEvent(_entry, message.ChatId, message.Id, action);
         }
 
+        public void BeginTimed(MessageViewModel message, NewsfeedAction action, string url)
+        {
+            _viewModel.BeginTimed(_entry, message.ChatId, message.Id, action, false, url);
+        }
+
         public override void OpenWebPage(MessageViewModel message)
         {
             if (message.Content is not MessageText text || text.LinkPreview == null)
@@ -52,12 +58,12 @@ namespace Telegram.ViewModels.News
 
             if (text.LinkPreview.InstantViewVersion != 0)
             {
-                SendEvent(message, new NewsfeedActionOpenInstantView());
+                BeginTimed(message, new NewsfeedActionOpenInstantView(), text.LinkPreview.Url);
                 NavigationService.NavigateToInstant(text.LinkPreview.Url);
             }
             else
             {
-                SendEvent(message, new NewsfeedActionOpenLink(false));
+                BeginTimed(message, new NewsfeedActionOpenLink(false), text.LinkPreview.Url);
                 MessageHelper.OpenUrl(ClientService, NavigationService, text.LinkPreview.Url, !text.LinkPreview.SkipConfirmation, new OpenUrlSourceChat(message.ChatId, message.SenderId));
             }
         }
@@ -86,6 +92,12 @@ namespace Telegram.ViewModels.News
 
         public override void OpenMedia(MessageViewModel message, FrameworkElement target, double timestamp = 0)
         {
+            if (message.Content is MessagePhoto or MessageVideo)
+            {
+                OpenGallery(message, target, timestamp);
+                return;
+            }
+
             var fileType = GetFileType(message.Content);
             if (fileType != null)
             {
@@ -95,10 +107,6 @@ namespace Telegram.ViewModels.News
             if (message.Content is MessageAudio or MessageVoiceNote)
             {
                 LifetimeService.Current.Playback.Play(target.XamlRoot, message);
-            }
-            else if (message.Content is MessagePhoto or MessageVideo)
-            {
-                OpenGallery(message, target, timestamp);
             }
         }
 
@@ -122,7 +130,14 @@ namespace Telegram.ViewModels.News
                 viewModel = new StandaloneGalleryViewModel(ClientService, _viewModel.StorageService, Aggregator, new GalleryMessage(ClientService, message, properties));
             }
 
-            NavigationService.ShowGallery(viewModel, target, timestamp);
+            // Viewed for as long as the viewer stays open.
+            var action = new NewsfeedActionOpenMedia(GetFileType(message.Content));
+            _viewModel.BeginTimed(_entry, message.ChatId, message.Id, action, true);
+
+            viewModel.NavigationService = NavigationService;
+            await GalleryWindow.ShowAsync(NavigationService.XamlRoot, viewModel, target, timestamp);
+
+            _viewModel.EndTimed(action);
         }
 
         private static FileType GetFileType(MessageContent content)

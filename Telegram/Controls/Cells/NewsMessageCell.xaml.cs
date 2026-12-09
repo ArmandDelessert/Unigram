@@ -907,7 +907,7 @@ namespace Telegram.Controls.Cells
                 var url = e.Type is TextEntityTypeTextUrl textUrl ? textUrl.Url : e.Text as string;
                 var inApp = Uri.TryCreate(url, UriKind.Absolute, out Uri uri) && MessageHelper.IsTelegramUrl(uri);
 
-                _entry.Delegate.SendEvent(_message, new NewsfeedActionOpenLink(inApp));
+                _entry.Delegate.BeginTimed(_message, new NewsfeedActionOpenLink(inApp), url);
             }
 
             MessageBubble.TextEntityClick(_message, e);

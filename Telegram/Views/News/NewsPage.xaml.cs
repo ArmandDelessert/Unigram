@@ -25,6 +25,7 @@ using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Hosting;
+using Windows.UI.Xaml.Input;
 #if CSWINRT3_0
 using WindowsRuntime.InteropServices;
 #endif
@@ -103,9 +104,19 @@ namespace Telegram.Views.News
             ViewModel.ForYou.InsertingAtTop += OnInsertingAtTop;
             ViewModel.Added.InsertingAtTop += OnInsertingAtTop;
 
+            // Handled or not: a click on a row or a link counts as much as one on the background.
+            AddHandler(PointerPressedEvent, _pointerPressed ??= new PointerEventHandler(OnPointerPressed), true);
+
             UpdateIsland();
             UpdateLayoutButton();
             UpdateItems();
+        }
+
+        private PointerEventHandler _pointerPressed;
+
+        private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            ViewModel?.EndTimedOnInput();
         }
 
         // The settings only change on another page, so reading them as this one loads is enough.
@@ -174,6 +185,11 @@ namespace Telegram.Views.News
             }
 
             ReleaseEndAnchor();
+
+            if (_pointerPressed != null)
+            {
+                RemoveHandler(PointerPressedEvent, _pointerPressed);
+            }
 
             if (_items is INotifyPropertyChanged items)
             {
@@ -604,6 +620,30 @@ namespace Telegram.Views.News
 
                 ViewModel.Open(entry);
             }
+        }
+
+        private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
+        {
+            var container = (args.OriginalSource as DependencyObject)?.GetParentOrSelf<SelectorItem>();
+            if (container == null || ScrollingHost.ItemFromContainer(container) is not NewsFeedEntry entry)
+            {
+                return;
+            }
+
+            var flyout = new MenuFlyout();
+
+            // Only recommendations take feedback: Added is the user's own channels.
+            if (entry.Recommendation != null)
+            {
+                flyout.CreateFlyoutItem(ViewModel.MarkInteresting, entry, Strings.NewsInteresting, Icons.ThumbLike);
+                flyout.CreateFlyoutItem(ViewModel.MarkNotInterested, entry, Strings.NewsNotInterested, Icons.ThumbDislike);
+                flyout.CreateFlyoutSeparator();
+            }
+
+            flyout.CreateFlyoutItem(ViewModel.Share, entry, Strings.ShareFile, Icons.Share);
+            flyout.CreateFlyoutItem(ViewModel.CopyLink, entry, Strings.CopyLink, Icons.Link);
+
+            flyout.ShowAt(container, args);
         }
 
         // Raised before the selection moves, so a click on the open tab still finds it selected.

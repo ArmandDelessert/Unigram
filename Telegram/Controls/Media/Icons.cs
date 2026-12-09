@@ -119,6 +119,8 @@ namespace Telegram.Controls.Media
         public const string Shrink = "\uEA46";
         public const string News = "\uEB25";
         public const string NewsFilled = "\uEB30";
+        public const string ThumbLike = "\uEAA7";
+        public const string ThumbDislike = "\uEB31";
 
         // TODO: wrong name
         public const string Location = "\uE1C4";

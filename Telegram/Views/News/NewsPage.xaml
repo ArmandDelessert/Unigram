@@ -134,6 +134,7 @@
         <controls:TableListView x:Name="ScrollingHost"
                                 ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
                                 ContainerContentChanging="OnContainerContentChanging"
+                                ContextRequested="OnContextRequested"
                                 ItemClick="OnItemClick"
                                 IsItemClickEnabled="True"
                                 SelectionMode="None"

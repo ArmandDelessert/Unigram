@@ -3123,6 +3123,8 @@
     <Content Include="Assets\Toasts\AutoRemoveOff.tgs" />
     <Content Include="Assets\Toasts\AutoRemoveOn.tgs" />
     <Content Include="Assets\Toasts\Success.tgs" />
+    <Content Include="Assets\Toasts\ThumbDown.tgs" />
+    <Content Include="Assets\Toasts\ThumbUp.tgs" />
     <Content Include="Assets\Toasts\Copied.tgs" />
     <Content Include="Assets\Toasts\AutoNightOff.tgs" />
     <Content Include="Assets\Toasts\Translate.tgs" />
