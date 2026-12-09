@@ -341,7 +341,7 @@ namespace Telegram.Controls.Messages
                 // The dot of the tail, 23 from the strip's right edge, lands over the anchor's
                 // center, and the dot's bottom stays just clear of the anchor's top.
                 x = position.X + target.ActualSize.X / 2 - (width - 23);
-                y = position.Y - (height + 20 - 7 + 3.5 + 4);
+                y = position.Y - (height + 20 - 7 + 3.5f + 4);
 
                 _popup.IsLightDismissEnabled = true;
                 _popup.Closed += Popup_Closed;
