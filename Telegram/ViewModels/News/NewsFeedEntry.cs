@@ -5,13 +5,15 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
 using System.Collections.Generic;
 using Telegram.Td.Api;
 
 namespace Telegram.ViewModels.News
 {
     /// <summary>
-    /// One row of a feed: a message or an album, and the recommendation that put it there, if any.
+    /// One row of a feed: a message or an album, and the recommendation that put it there, if any,
+    /// or the interests block, which has no message.
     /// </summary>
     public partial class NewsFeedEntry
     {
@@ -44,7 +46,14 @@ namespace Telegram.ViewModels.News
             }
         }
 
+        public NewsFeedEntry(NewsfeedItemInterestCategories item)
+        {
+            Item = item;
+        }
+
         public NewsfeedItem Item { get; }
+
+        public bool IsInterests => Item is NewsfeedItemInterestCategories;
 
         public NewsfeedRecommendation Recommendation { get; }
 
@@ -64,7 +73,7 @@ namespace Telegram.ViewModels.News
         /// </summary>
         public IReadOnlyList<Message> Messages => Item is NewsfeedItemMessageAlbum album
             ? album.Messages
-            : _single ??= new[] { Message };
+            : _single ??= Message != null ? new[] { Message } : Array.Empty<Message>();
 
         private Message[] _single;
 
@@ -101,7 +110,7 @@ namespace Telegram.ViewModels.News
         /// </summary>
         public NewsFeedEntry Without(long chatId, ISet<long> messageIds)
         {
-            if (Message.ChatId != chatId)
+            if (Message == null || Message.ChatId != chatId)
             {
                 return this;
             }
@@ -151,7 +160,7 @@ namespace Telegram.ViewModels.News
 
         public Message Find(long chatId, long messageId)
         {
-            if (Message.ChatId != chatId)
+            if (Message == null || Message.ChatId != chatId)
             {
                 return null;
             }
@@ -204,7 +213,7 @@ namespace Telegram.ViewModels.News
                 return false;
             }
 
-            return Message.ChatId == chatId && Message.Id == messageId;
+            return Message != null && Message.ChatId == chatId && Message.Id == messageId;
         }
     }
 }

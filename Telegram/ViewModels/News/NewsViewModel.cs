@@ -52,6 +52,7 @@ namespace Telegram.ViewModels.News
             _storageService = storageService;
 
             ForYou = new NewsForYouCollection(clientService);
+            ForYou.InterestsChanged += OnForYouInterestsChanged;
             Added = new NewsAddedCollection(clientService, 0);
             Added.ReadPositionLoaded += OnReadPositionLoaded;
             Search = new NewsSearchCollection(clientService);
@@ -111,6 +112,12 @@ namespace Telegram.ViewModels.News
 
         protected override Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
         {
+            if (!_interestsRequested)
+            {
+                _interestsRequested = true;
+                LoadInterests();
+            }
+
             // The page is cached, so coming back, or opening News again, finds the lists as they
             // were left: only what is new goes on top.
             RefreshTop();
@@ -213,6 +220,7 @@ namespace Telegram.ViewModels.News
             else if (_selectedTab == NewsFeedTab.ForYou)
             {
                 ForYou.Reload();
+                LoadInterests();
             }
             else
             {
@@ -231,6 +239,141 @@ namespace Telegram.ViewModels.News
                 _ = Added.RefreshTopAsync();
             }
         }
+
+        #region Interests
+
+        // The categories to pick from, the ones picked and the ones last saved: Save is offered
+        // while the two sets differ.
+        private IReadOnlyList<NewsfeedInterestCategory> _interestCategories = Array.Empty<NewsfeedInterestCategory>();
+        private readonly HashSet<int> _selectedInterests = new();
+        private readonly HashSet<int> _savedInterests = new();
+
+        private bool _interestsRequested;
+        private bool _loadingInterests;
+        private bool _savingInterests;
+        private bool _interestsFailed;
+
+        /// <summary>
+        /// Raised when the categories load or fail, the choice changes, a save starts or ends, or
+        /// the interests block comes or goes.
+        /// </summary>
+        public event EventHandler InterestsChanged;
+
+        public IReadOnlyList<NewsfeedInterestCategory> InterestCategories => _interestCategories;
+
+        public bool HasInterestsFailed => _interestsFailed;
+
+        public bool IsSavingInterests => _savingInterests;
+
+        public int SelectedInterestCount => _selectedInterests.Count;
+
+        public bool IsInterestSelected(int id)
+        {
+            return _selectedInterests.Contains(id);
+        }
+
+        public bool CanSaveInterests => !_searching && _selectedTab == NewsFeedTab.ForYou && (_savingInterests || ForYou.HasInterests && _interestCategories.Count > 0 && _selectedInterests.Count > 0 && !_selectedInterests.SetEquals(_savedInterests));
+
+        public async void LoadInterests()
+        {
+            if (_loadingInterests)
+            {
+                return;
+            }
+
+            _loadingInterests = true;
+            _interestsFailed = false;
+
+            var response = await ClientService.SendAsync(new GetNewsfeedInterestCategories());
+
+            _loadingInterests = false;
+
+            if (response is NewsfeedInterestCategories categories)
+            {
+                _interestCategories = categories.Categories;
+
+                // Loading again keeps a choice that is not saved yet, or is being saved.
+                if (!_savingInterests && _selectedInterests.SetEquals(_savedInterests))
+                {
+                    _selectedInterests.Clear();
+                    _savedInterests.Clear();
+
+                    foreach (var id in categories.SelectedCategoryIds)
+                    {
+                        _selectedInterests.Add(id);
+                        _savedInterests.Add(id);
+                    }
+                }
+            }
+            else
+            {
+                _interestsFailed = true;
+            }
+
+            InterestsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void ToggleInterest(int id)
+        {
+            if (_savingInterests)
+            {
+                return;
+            }
+
+            if (!_selectedInterests.Remove(id))
+            {
+                _selectedInterests.Add(id);
+            }
+
+            InterestsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public async void SaveInterests()
+        {
+            if (_savingInterests || _selectedInterests.Count == 0 || _selectedInterests.SetEquals(_savedInterests))
+            {
+                return;
+            }
+
+            _savingInterests = true;
+            InterestsChanged?.Invoke(this, EventArgs.Empty);
+
+            var ids = new int[_selectedInterests.Count];
+            _selectedInterests.CopyTo(ids);
+
+            var response = await ClientService.SendAsync(new SetNewsfeedInterestCategories(ids));
+
+            _savingInterests = false;
+
+            if (response is Ok)
+            {
+                _savedInterests.Clear();
+                _savedInterests.UnionWith(ids);
+
+                ForYou.RemoveInterests();
+                ShowToast(Strings.NewsInterestsSaved, ToastPopupIcon.Success);
+            }
+            else
+            {
+                ShowToast(Strings.NewsInterestsError, ToastPopupIcon.Error);
+            }
+
+            InterestsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void OnForYouInterestsChanged(object sender, EventArgs e)
+        {
+            // A feed that comes back without the block drops a choice that was not saved.
+            if (!ForYou.HasInterests && !_savingInterests)
+            {
+                _selectedInterests.Clear();
+                _selectedInterests.UnionWith(_savedInterests);
+            }
+
+            InterestsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        #endregion
 
         #region Read position
 

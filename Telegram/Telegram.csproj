@@ -1087,6 +1087,10 @@
     </Compile>
     <Compile Include="Controls\Cells\NewsGalleryItem.cs" />
     <Compile Include="Controls\Cells\NewsGalleryPanel.cs" />
+    <Compile Include="Controls\Cells\NewsInterestChip.cs" />
+    <Compile Include="Controls\Cells\NewsInterestsCell.xaml.cs">
+      <DependentUpon>NewsInterestsCell.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\Cells\NewsMessagePanel.cs" />
     <Compile Include="Controls\Cells\NewsShowMoreButton.cs" />
     <Compile Include="Controls\Cells\NewsThumbnailPanel.cs" />
@@ -1344,6 +1348,7 @@
     <Compile Include="Navigation\NavigationPage.cs" />
     <Compile Include="Selectors\ChatStatisticsOverviewTemplateSelector.cs" />
     <Compile Include="Selectors\InviteLinkTemplateSelector.cs" />
+    <Compile Include="Selectors\NewsFeedTemplateSelector.cs" />
     <Compile Include="Selectors\PremiumFeatureTemplateSelector.cs" />
     <Compile Include="Services\ChatListService.cs" />
     <Compile Include="Services\OrderedSourceService.cs" />
@@ -3486,6 +3491,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Controls\Cells\SharedLinkCell.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Controls\Cells\NewsInterestsCell.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

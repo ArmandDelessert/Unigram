@@ -103,6 +103,7 @@ namespace Telegram.Views.News
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
             ViewModel.ForYou.InsertingAtTop += OnInsertingAtTop;
             ViewModel.Added.InsertingAtTop += OnInsertingAtTop;
+            ViewModel.InterestsChanged += OnInterestsChanged;
 
             // Handled or not: a click on a row or a link counts as much as one on the background.
             AddHandler(PointerPressedEvent, _pointerPressed ??= new PointerEventHandler(OnPointerPressed), true);
@@ -164,7 +165,7 @@ namespace Telegram.Views.News
             SearchField.CornerRadius = new CornerRadius(field);
             ReloadButton.CornerRadius = new CornerRadius(Math.Max(4, field - 2));
 
-            ScrollingHost.Padding = new Thickness(0, margin + HeaderHeight + spacing, 0, 16);
+            ScrollingHost.Padding = new Thickness(0, margin + HeaderHeight + spacing, 0, ListBottom);
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -182,6 +183,7 @@ namespace Telegram.Views.News
                 ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
                 ViewModel.ForYou.InsertingAtTop -= OnInsertingAtTop;
                 ViewModel.Added.InsertingAtTop -= OnInsertingAtTop;
+                ViewModel.InterestsChanged -= OnInterestsChanged;
             }
 
             ReleaseEndAnchor();
@@ -288,6 +290,7 @@ namespace Telegram.Views.News
 
             UpdateState();
             UpdateNewPosts();
+            UpdateSaveInterests();
         }
 
         private void UpdateState()
@@ -552,6 +555,22 @@ namespace Telegram.Views.News
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
         {
+            if (args.ItemContainer.ContentTemplateRoot is NewsInterestsCell interests)
+            {
+                if (!args.InRecycleQueue)
+                {
+                    UpdateInterests(args.ItemContainer, interests);
+
+                    if (_reveal && args.ItemIndex < RevealRows)
+                    {
+                        Reveal(args.ItemContainer, args.ItemIndex);
+                    }
+                }
+
+                args.Handled = true;
+                return;
+            }
+
             if (args.ItemContainer.ContentTemplateRoot is not NewsMessageCell cell)
             {
                 return;
@@ -565,6 +584,12 @@ namespace Telegram.Views.News
 
             if (args.Item is NewsFeedEntry entry)
             {
+                // In case the container held the interests block, which may have been collapsed.
+                if (args.ItemContainer.Visibility == Visibility.Collapsed)
+                {
+                    args.ItemContainer.Visibility = Visibility.Visible;
+                }
+
                 cell.UpdateEntry(ViewModel, entry, ViewModel.Layout);
 
                 if (_reveal && args.ItemIndex < RevealRows)
@@ -610,7 +635,7 @@ namespace Telegram.Views.News
 
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
-            if (e.ClickedItem is NewsFeedEntry entry)
+            if (e.ClickedItem is NewsFeedEntry { IsInterests: false } entry)
             {
                 // A cut post shows the rest of itself before it opens.
                 if (ScrollingHost.ContainerFromItem(entry) is SelectorItem { ContentTemplateRoot: NewsMessageCell cell } && cell.ShowMore())
@@ -625,7 +650,7 @@ namespace Telegram.Views.News
         private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
         {
             var container = (args.OriginalSource as DependencyObject)?.GetParentOrSelf<SelectorItem>();
-            if (container == null || ScrollingHost.ItemFromContainer(container) is not NewsFeedEntry entry)
+            if (container == null || ScrollingHost.ItemFromContainer(container) is not NewsFeedEntry entry || entry.IsInterests)
             {
                 return;
             }
@@ -645,6 +670,129 @@ namespace Telegram.Views.News
 
             flyout.ShowAt(container, args);
         }
+
+        #region Interests
+
+        // Under the list's last row, and the Save button's height and gap over it while it shows.
+        private const double ListSpacing = 16;
+        private const double SaveInterestsHeight = 36 + 16;
+
+        private double ListBottom => ListSpacing + (_saveInterestsShown ? SaveInterestsHeight : 0);
+
+        private bool _saveInterestsShown;
+        private CompositionScopedBatch _saveInterestsBatch;
+
+        private void OnInterestsChanged(object sender, EventArgs e)
+        {
+            var entry = ViewModel.ForYou.Interests;
+            if (entry != null && ScrollingHost.ContainerFromItem(entry) is SelectorItem { ContentTemplateRoot: NewsInterestsCell cell } container)
+            {
+                UpdateInterests(container, cell);
+            }
+
+            UpdateSaveInterests();
+        }
+
+        // The block takes no room until there is something in it: the categories, or Retry.
+        private void UpdateInterests(SelectorItem container, NewsInterestsCell cell)
+        {
+            var viewModel = ViewModel;
+
+            container.Visibility = viewModel.InterestCategories.Count > 0 || viewModel.HasInterestsFailed
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            cell.UpdateInterests(viewModel);
+        }
+
+        private void UpdateSaveInterests()
+        {
+            var viewModel = ViewModel;
+            if (viewModel == null)
+            {
+                return;
+            }
+
+            var saving = viewModel.IsSavingInterests;
+
+            SaveInterestsCount.Text = viewModel.SelectedInterestCount.ToString();
+            SaveInterestsContent.Opacity = saving ? 0 : 1;
+            SaveInterestsRing.IsActive = saving;
+            SaveInterestsRing.Visibility = saving ? Visibility.Visible : Visibility.Collapsed;
+
+            AutomationProperties.SetName(SaveInterestsButton, string.Format("{0}, {1}", Strings.NewsSaveInterests, viewModel.SelectedInterestCount));
+
+            ShowHideSaveInterests(viewModel.CanSaveInterests);
+        }
+
+        private void ShowHideSaveInterests(bool show)
+        {
+            if (_saveInterestsShown == show)
+            {
+                return;
+            }
+
+            _saveInterestsShown = show;
+            SaveInterestsButton.Visibility = Visibility.Visible;
+            SaveInterestsButton.IsHitTestVisible = show;
+
+            var padding = ScrollingHost.Padding;
+            ScrollingHost.Padding = new Thickness(padding.Left, padding.Top, padding.Right, ListBottom);
+
+            var visual = ElementComposition.GetElementVisual(SaveInterestsButton);
+            var compositor = visual.Compositor;
+
+            var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+            var scale = compositor.CreateVector3KeyFrameAnimation();
+            scale.InsertKeyFrame(0, show ? new Vector3(0.5f, 0.5f, 1) : Vector3.One);
+            scale.InsertKeyFrame(1, show ? Vector3.One : new Vector3(0.5f, 0.5f, 1));
+            scale.Duration = Constants.FastAnimation;
+
+            var opacity = compositor.CreateScalarKeyFrameAnimation();
+            opacity.InsertKeyFrame(0, show ? 0 : 1);
+            opacity.InsertKeyFrame(1, show ? 1 : 0);
+            opacity.Duration = Constants.FastAnimation;
+
+            visual.StartAnimation("Scale", scale);
+            visual.StartAnimation("Opacity", opacity);
+
+            batch.End();
+            batch.Completed += OnSaveInterestsAnimationCompleted;
+
+            _saveInterestsBatch = batch;
+        }
+
+        private void OnSaveInterestsAnimationCompleted(object sender, CompositionBatchCompletedEventArgs args)
+        {
+            if (sender is CompositionScopedBatch batch)
+            {
+                batch.Completed -= OnSaveInterestsAnimationCompleted;
+            }
+
+            if (sender == _saveInterestsBatch)
+            {
+                _saveInterestsBatch = null;
+
+                if (!_saveInterestsShown)
+                {
+                    SaveInterestsButton.Visibility = Visibility.Collapsed;
+                }
+            }
+        }
+
+        private void SaveInterestsButton_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var visual = ElementComposition.GetElementVisual(SaveInterestsButton);
+            visual.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+        }
+
+        private void SaveInterests_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.SaveInterests();
+        }
+
+        #endregion
 
         // Raised before the selection moves, so a click on the open tab still finds it selected.
         private void Navigation_ItemClick(object sender, ItemClickEventArgs e)

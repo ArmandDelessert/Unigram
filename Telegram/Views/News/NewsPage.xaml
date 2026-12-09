@@ -4,6 +4,7 @@
                   xmlns:local="using:Telegram.Views"
                   xmlns:controls="using:Telegram.Controls"
                   xmlns:cells="using:Telegram.Controls.Cells"
+                  xmlns:selectors="using:Telegram.Selectors"
                   xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
                   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -147,11 +148,20 @@
                     <ReorderThemeTransition />
                 </TransitionCollection>
             </ListView.ItemContainerTransitions>
-            <ListView.ItemTemplate>
-                <DataTemplate>
-                    <cells:NewsMessageCell />
-                </DataTemplate>
-            </ListView.ItemTemplate>
+            <ListView.ItemTemplateSelector>
+                <selectors:NewsFeedTemplateSelector>
+                    <selectors:NewsFeedTemplateSelector.MessageTemplate>
+                        <DataTemplate>
+                            <cells:NewsMessageCell />
+                        </DataTemplate>
+                    </selectors:NewsFeedTemplateSelector.MessageTemplate>
+                    <selectors:NewsFeedTemplateSelector.InterestsTemplate>
+                        <DataTemplate>
+                            <cells:NewsInterestsCell />
+                        </DataTemplate>
+                    </selectors:NewsFeedTemplateSelector.InterestsTemplate>
+                </selectors:NewsFeedTemplateSelector>
+            </ListView.ItemTemplateSelector>
             <ListView.Footer>
                 <StackPanel x:Name="CaughtUp"
                             Visibility="Collapsed"
@@ -188,6 +198,47 @@
                 Visibility="Collapsed"
                 Margin="0,8,0,0"
                 Grid.Row="1" />
+
+        <Button x:Name="SaveInterestsButton"
+                Click="SaveInterests_Click"
+                SizeChanged="SaveInterestsButton_SizeChanged"
+                Style="{StaticResource AccentButtonStyle}"
+                CornerRadius="18"
+                Height="36"
+                Padding="16,0,8,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Visibility="Collapsed"
+                Margin="0,0,0,16"
+                Grid.Row="1">
+            <Grid>
+                <StackPanel x:Name="SaveInterestsContent"
+                            Orientation="Horizontal">
+                    <TextBlock Text="{CustomResource NewsSaveInterests}"
+                               VerticalAlignment="Center" />
+                    <Border Background="{ThemeResource AccentButtonForeground}"
+                            CornerRadius="10"
+                            MinWidth="20"
+                            Height="20"
+                            Padding="6,0"
+                            VerticalAlignment="Center"
+                            Margin="8,0,0,0">
+                        <controls:AnimatedTextBlock x:Name="SaveInterestsCount"
+                                                    Foreground="{ThemeResource AccentButtonBackground}"
+                                                    TextStyle="{StaticResource CaptionTextBlockStyle}"
+                                                    TextWrapping="NoWrap"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center" />
+                    </Border>
+                </StackPanel>
+                <muxc:ProgressRing x:Name="SaveInterestsRing"
+                                   Foreground="{ThemeResource AccentButtonForeground}"
+                                   IsActive="False"
+                                   Visibility="Collapsed"
+                                   Width="20"
+                                   Height="20" />
+            </Grid>
+        </Button>
 
         <StackPanel x:Name="EmptyState"
                     Visibility="Collapsed"

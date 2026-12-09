@@ -188,6 +188,10 @@ namespace Telegram.ViewModels.News
 
         private DateTime _refreshed;
 
+        // The list holds at most one interests block, and none once interests were saved.
+        private NewsFeedEntry _interests;
+        private bool _interestsSaved;
+
         public NewsForYouCollection(IClientService clientService)
             : base(clientService)
         {
@@ -205,12 +209,49 @@ namespace Telegram.ViewModels.News
         /// </summary>
         public int NewOnTop { get; set; }
 
+        public bool HasInterests => _interests != null;
+
+        public NewsFeedEntry Interests => _interests;
+
+        /// <summary>
+        /// Raised when the interests block is added or removed, and when a first page has none.
+        /// </summary>
+        public event EventHandler InterestsChanged;
+
+        /// <summary>
+        /// Takes the interests block out once interests are saved, and keeps it out of the pages
+        /// that follow.
+        /// </summary>
+        public void RemoveInterests()
+        {
+            _interestsSaved = true;
+
+            if (_interests != null)
+            {
+                Remove(_interests);
+                _interests = null;
+            }
+
+            InterestsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         public override void Restart()
         {
             _listed.Clear();
+            _interests = null;
             _refreshingTop = false;
             NewOnTop = 0;
             base.Restart();
+        }
+
+        private NewsFeedEntry CreateInterests(NewsfeedItem item)
+        {
+            if (item is NewsfeedItemInterestCategories interests && _interests == null && !_interestsSaved)
+            {
+                return _interests = new NewsFeedEntry(interests);
+            }
+
+            return null;
         }
 
         protected override async Task<IncrementalLoadResult> OnLoadMoreItemsAsync(uint count)
@@ -239,16 +280,23 @@ namespace Telegram.ViewModels.News
 
             var added = 0u;
 
+            var interests = false;
+
             foreach (var item in recommendations.Items)
             {
-                var entry = CreateEntry(recommendations.RecommendationId, item, _listed);
+                var entry = CreateEntry(recommendations.RecommendationId, item, _listed) ?? CreateInterests(item);
                 if (entry != null)
                 {
+                    interests |= entry.IsInterests;
+
                     Add(entry);
                     added++;
                 }
+            }
 
-                // The interests block (part F) is kept only from the first page.
+            if (interests || initial)
+            {
+                InterestsChanged?.Invoke(this, EventArgs.Empty);
             }
 
             return Loaded(added, recommendations.Items.Count > 0);
@@ -285,10 +333,11 @@ namespace Telegram.ViewModels.News
             _refreshed = DateTime.Now;
 
             var index = 0;
+            var interests = false;
 
             foreach (var item in recommendations.Items)
             {
-                var entry = CreateEntry(recommendations.RecommendationId, item, _listed);
+                var entry = CreateEntry(recommendations.RecommendationId, item, _listed) ?? CreateInterests(item);
                 if (entry != null)
                 {
                     if (index == 0)
@@ -296,11 +345,19 @@ namespace Telegram.ViewModels.News
                         OnInsertingAtTop();
                     }
 
+                    interests |= entry.IsInterests;
+
                     Insert(index++, entry);
                 }
             }
 
-            NewOnTop += index;
+            // The interests block is not a new post.
+            NewOnTop += interests ? index - 1 : index;
+
+            if (interests)
+            {
+                InterestsChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
 
     }
