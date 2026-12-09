@@ -12015,16 +12015,13 @@
     <string name="PostSuggestionsOfferTitle">Suggest a Post</string>
 
     <string name="PostSuggestionsOfferTitlePriceStars">Enter Price in Stars</string>
-    <string name="PostSuggestionsOfferTitlePriceTON">Enter Price in Grams</string>
     <string name="PostSuggestionsOfferSubtitleStars">Choose how many Stars to pay to publish this post.</string>
-    <string name="PostSuggestionsOfferSubtitleTON">Choose how much to pay to publish this post.</string>
     <string name="PostSuggestionsOfferTitleTime">Publishing Time</string>
     <string name="PostSuggestionsAnytime">Anytime</string>
     <string name="PostSuggestionsAddTime">Edit Time</string>
     <string name="PostSuggestionsAddTimeHint">Select the date and time you want the post to be published.</string>
     <string name="PostSuggestionsAddTimeHint2">The post will remain available for at least {0} hours from this date.</string>
     <string name="PostSuggestionsOfferStars">Offer &#11088;&#65039;{0}</string>
-    <string name="PostSuggestionsOfferTON">Offer {0} Grams</string>
     <string name="PostSuggestionsOfferForFree">Offer for Free</string>
     <string name="SuggestAPostTooMuch">Maximum offer: {0}</string>
     <string name="SuggestAPostTooSmall">Minimum offer: {0}</string>
