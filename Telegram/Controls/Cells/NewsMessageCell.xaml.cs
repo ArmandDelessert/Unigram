@@ -18,10 +18,12 @@ using Telegram.Td;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Telegram.ViewModels.News;
+using Windows.System;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Hosting;
+using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 
 namespace Telegram.Controls.Cells
@@ -29,7 +31,6 @@ namespace Telegram.Controls.Cells
     public sealed partial class NewsMessageCell : ControlEx
     {
         private NewsViewModel _viewModel;
-        private MessageContentRecyclePool _contentRecyclePool;
         private NewsFeedEntry _entry;
         private NewsLayout _layout;
 
@@ -52,10 +53,10 @@ namespace Telegram.Controls.Cells
         // and its content travel together.
         private UIElement _host;
 
-        private ThumbnailController _thumbnailController;
-        private long _thumbnailToken;
-        private int _thumbnailWidth;
-        private int _thumbnailHeight;
+        // The compact row's pictures. The first two are in the template, the third is made for the
+        // first album that needs it.
+        private readonly ThumbnailTile[] _tiles = new ThumbnailTile[3];
+        private int _tileCount = -1;
 
         private const double ThumbnailDecodeSize = 96;
 
@@ -74,13 +75,25 @@ namespace Telegram.Controls.Cells
         private TextBlock TitleLabel;
         private TextBlock DateLabel;
         private FormattedTextBlock BriefText;
-        private Border ThumbnailPanel;
-        private ImageBrush ThumbnailImage;
+        private NewsThumbnailPanel ThumbnailPanel;
         private bool _templateApplied;
 
         // Expanded only, built on the first expanded render: compact rows never pay for them.
         private MessageTextBlock Message;
-        private Border Media;
+        private NewsShowMoreButton More;
+        private ScrollViewer Media;
+        private NewsGalleryPanel Gallery;
+
+        private const int TextMaxLines = 10;
+
+        // The expanded text in full, and the width it was last cut at: the cut moves with the width.
+        private StyledText _text;
+        private double _textWidth;
+        private bool _textApplied;
+        private bool _textTrimmed;
+
+        // Set while a vertical turn of the wheel passes over the gallery to the feed.
+        private bool _wheelPassing;
 
         protected override void OnApplyTemplate()
         {
@@ -89,10 +102,10 @@ namespace Telegram.Controls.Cells
             TitleLabel = GetTemplateChild(nameof(TitleLabel)) as TextBlock;
             DateLabel = GetTemplateChild(nameof(DateLabel)) as TextBlock;
             BriefText = GetTemplateChild(nameof(BriefText)) as FormattedTextBlock;
-            ThumbnailPanel = GetTemplateChild(nameof(ThumbnailPanel)) as Border;
-            ThumbnailImage = ThumbnailPanel.Background as ImageBrush;
+            ThumbnailPanel = GetTemplateChild(nameof(ThumbnailPanel)) as NewsThumbnailPanel;
 
-            _thumbnailController = new ThumbnailController(ThumbnailImage);
+            _tiles[0] = new ThumbnailTile(this, GetTemplateChild("Thumbnail0") as Border, GetTemplateChild("Duration0") as Border);
+            _tiles[1] = new ThumbnailTile(this, GetTemplateChild("Thumbnail1") as Border, GetTemplateChild("Duration1") as Border);
 
             Panel.Photo = Photo;
             Panel.Title = TitleLabel;
@@ -116,6 +129,17 @@ namespace Telegram.Controls.Cells
             {
                 Message.TextEntityClick -= Message_TextEntityClick;
                 Message.TextEntityClick += Message_TextEntityClick;
+
+                More.Click -= More_Click;
+                More.Click += More_Click;
+
+                Panel.TextWidthChanged -= Panel_TextWidthChanged;
+                Panel.TextWidthChanged += Panel_TextWidthChanged;
+
+                SubscribeGallery();
+
+                // A row is measured before it is loaded: the width that came then went unheard.
+                UpdateText(Panel.TextWidth);
             }
         }
 
@@ -124,7 +148,89 @@ namespace Telegram.Controls.Cells
             if (Message != null)
             {
                 Message.TextEntityClick -= Message_TextEntityClick;
+                More.Click -= More_Click;
+                Panel.TextWidthChanged -= Panel_TextWidthChanged;
+
+                UnsubscribeGallery();
             }
+        }
+
+        private void SubscribeGallery()
+        {
+            UnsubscribeGallery();
+
+            Gallery.PointerWheelChanged += Gallery_PointerWheelChanged;
+            Gallery.SizeChanged += Gallery_SizeChanged;
+            Media.SizeChanged += Gallery_SizeChanged;
+
+            // Handled or not: it has to run after the scroll viewer had its turn.
+            Panel.AddHandler(PointerWheelChangedEvent, _panelWheelChanged ??= new PointerEventHandler(Panel_PointerWheelChanged), true);
+
+            // The first layout, and the sizes it gave, came before this row was loaded.
+            UpdateGalleryScroll();
+        }
+
+        private void UnsubscribeGallery()
+        {
+            Gallery.PointerWheelChanged -= Gallery_PointerWheelChanged;
+            Gallery.SizeChanged -= Gallery_SizeChanged;
+            Media.SizeChanged -= Gallery_SizeChanged;
+
+            if (_panelWheelChanged != null)
+            {
+                Panel.RemoveHandler(PointerWheelChangedEvent, _panelWheelChanged);
+            }
+        }
+
+        private PointerEventHandler _panelWheelChanged;
+
+        // A scroll viewer takes every turn of the wheel while its content can scroll either way,
+        // and a sideways one turns a vertical turn sideways. It asks only as the turn reaches it,
+        // after the gallery inside it: disabled for that moment, it lets the turn on to the feed.
+        // A sideways wheel, or Shift, still scrolls the pictures.
+        private void Gallery_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+        {
+            if (Media.HorizontalScrollMode != ScrollMode.Enabled || (e.KeyModifiers & VirtualKeyModifiers.Shift) != 0)
+            {
+                return;
+            }
+
+            var point = e.GetCurrentPoint(Gallery);
+            if (point.Properties.IsHorizontalMouseWheel)
+            {
+                return;
+            }
+
+            _wheelPassing = true;
+            Media.HorizontalScrollMode = ScrollMode.Disabled;
+        }
+
+        private void Panel_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+        {
+            if (_wheelPassing)
+            {
+                _wheelPassing = false;
+                Media.HorizontalScrollMode = ScrollMode.Enabled;
+            }
+        }
+
+        private void Gallery_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateGalleryScroll();
+        }
+
+        // Pictures that fit don't scroll, a single one never does.
+        private void UpdateGalleryScroll()
+        {
+            var scrolls = Gallery.Count > 1 && Gallery.ActualSize.X > Media.ActualSize.X + 0.5f;
+
+            Media.HorizontalScrollMode = scrolls
+                ? ScrollMode.Enabled
+                : ScrollMode.Disabled;
+
+            Media.HorizontalScrollBarVisibility = scrolls
+                ? ScrollBarVisibility.Auto
+                : ScrollBarVisibility.Hidden;
         }
 
         // The search the row is a result of, marked in its text.
@@ -132,10 +238,9 @@ namespace Telegram.Controls.Cells
             ? _viewModel.Search.Query
             : null;
 
-        public void UpdateEntry(NewsViewModel viewModel, MessageContentRecyclePool contentRecyclePool, NewsFeedEntry entry, NewsLayout layout)
+        public void UpdateEntry(NewsViewModel viewModel, NewsFeedEntry entry, NewsLayout layout)
         {
             _viewModel = viewModel;
-            _contentRecyclePool = contentRecyclePool;
             _entry = entry;
             _layout = layout;
 
@@ -146,7 +251,7 @@ namespace Telegram.Controls.Cells
         }
 
         /// <summary>
-        /// Hands the expanded content back to the pool, for a container leaving the list.
+        /// Lets the pictures go, for a container leaving the list.
         /// </summary>
         public void Recycle()
         {
@@ -155,12 +260,17 @@ namespace Telegram.Controls.Cells
                 StopLayoutAnimation();
                 RecycleExpanded(false);
 
-                UpdateManager.Unsubscribe(this, ref _thumbnailToken);
-                _thumbnailController.Recycle();
+                foreach (var tile in _tiles)
+                {
+                    tile?.Recycle();
+                }
             }
 
             _rendered = null;
         }
+
+        // Whether a picture that finished downloading is still one the row shows.
+        private bool IsCompact => _entry != null && _layout == NewsLayout.Compact;
 
         /// <summary>
         /// Remembers where the row and its parts are, before the layout is switched.
@@ -359,7 +469,11 @@ namespace Telegram.Controls.Cells
                     ThumbnailPanel.Visibility = Visibility.Collapsed;
                 }
 
-                UpdateManager.Unsubscribe(this, ref _thumbnailToken);
+                // The pictures stay up while they leave; only their downloads stop mattering.
+                foreach (var tile in _tiles)
+                {
+                    tile?.CancelUpdates();
+                }
 
                 UpdateExpanded(clientService);
             }
@@ -402,85 +516,106 @@ namespace Telegram.Controls.Cells
 
         private void UpdateCompact(IClientService clientService)
         {
-            var thumbnail = GetThumbnail(_entry.Oldest.Content, out Minithumbnail minithumbnail);
-            if (thumbnail != null)
+            var messages = _entry.Messages;
+
+            var count = 0;
+            var photos = 0;
+            var videos = 0;
+            var mediaOnly = messages.Count > 1;
+
+            MessageContent first = null;
+
+            for (int i = 0; i < messages.Count; i++)
             {
-                UpdateThumbnail(clientService, thumbnail, minithumbnail);
-                ThumbnailPanel.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                UpdateManager.Unsubscribe(this, ref _thumbnailToken);
-                _thumbnailController.Recycle();
-                ThumbnailPanel.Visibility = Visibility.Collapsed;
+                var message = messages[i];
+                var content = message.Content;
+                if (content is MessagePhoto)
+                {
+                    photos++;
+                }
+                else if (content is MessageVideo)
+                {
+                    videos++;
+                }
+                else
+                {
+                    mediaOnly = false;
+                }
+
+                if (count < _tiles.Length)
+                {
+                    var thumbnail = GetThumbnail(content, out Minithumbnail minithumbnail);
+                    if (thumbnail != null)
+                    {
+                        var duration = content is MessageVideo video
+                            ? video.Video.GetDuration()
+                            : null;
+
+                        GetTile(count).Update(clientService, thumbnail, minithumbnail, HashCode.Combine(message.ChatId, message.Id), duration);
+                        first ??= content;
+                        count++;
+                    }
+                }
             }
 
-            // Without a thumbnail beside it, the text carries the media's emoji instead.
-            BriefText.SetText(clientService, ChatCell.UpdateBriefLabel(_entry.Message.Content, false, thumbnail == null, out _));
+            for (int i = count; i < _tiles.Length; i++)
+            {
+                _tiles[i]?.Hide();
+            }
+
+            UpdateTileShapes(count);
+            ThumbnailPanel.Visibility = count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            // An album of pictures is counted, as the chat list does; any other album reads as the
+            // message its text is on. Without a thumbnail beside it, the text carries the media's
+            // emoji instead, which the album's wording gives when it has no picture to show.
+            var brief = mediaOnly
+                ? new MessageAlbumLastMessage(photos, videos, first, _entry.Message.Content.GetCaption())
+                : _entry.Message.Content;
+
+            BriefText.SetText(clientService, ChatCell.UpdateBriefLabel(brief, false, count == 0, out _));
             BriefText.SetQuery(Query ?? string.Empty);
             BriefText.Visibility = Visibility.Visible;
         }
 
-        private void UpdateThumbnail(IClientService clientService, Thumbnail thumbnail, Minithumbnail minithumbnail)
+        private ThumbnailTile GetTile(int index)
         {
-            _thumbnailWidth = thumbnail.Width;
-            _thumbnailHeight = thumbnail.Height;
-
-            var file = thumbnail.File;
-            if (file.Local.IsDownloadingCompleted)
+            if (_tiles[index] == null)
             {
-                UpdateManager.Unsubscribe(this, ref _thumbnailToken);
-                LoadThumbnail(file.Local.Path);
+                var root = new Border
+                {
+                    Background = new ImageBrush
+                    {
+                        Stretch = Stretch.UniformToFill
+                    }
+                };
+
+                ThumbnailPanel.Children.Add(root);
+                _tiles[index] = new ThumbnailTile(this, root, null);
+            }
+
+            return _tiles[index];
+        }
+
+        // A single picture and a pair are rounded all round and labelled with their durations; a
+        // mosaic is rounded at its outer corners only and labels none.
+        private void UpdateTileShapes(int count)
+        {
+            if (count == _tileCount)
+            {
                 return;
             }
 
-            // Under the same hash as the full one, so it stays up until that one replaces it.
-            if (minithumbnail != null)
-            {
-                _thumbnailController.Blur(minithumbnail.Data, 3, GetThumbnailHash());
-            }
-            else
-            {
-                _thumbnailController.Recycle();
-            }
+            _tileCount = count;
+            ThumbnailPanel.Count = Math.Max(1, count);
 
-            UpdateManager.Subscribe(this, clientService, file, ref _thumbnailToken, UpdateThumbnailFile, true);
+            var mosaic = count >= 3;
 
-            if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
-            {
-                clientService.DownloadFile(file.Id, 1);
-            }
-        }
-
-        private void UpdateThumbnailFile(File file)
-        {
-            if (_entry != null && _layout == NewsLayout.Compact && file.Local.IsDownloadingCompleted)
-            {
-                LoadThumbnail(file.Local.Path);
-            }
-        }
-
-        // Decoded keeping its aspect, large enough to fill the square the brush crops it to.
-        private void LoadThumbnail(string path)
-        {
-            var width = _thumbnailWidth;
-            var height = _thumbnailHeight;
-
-            if (width > 0 && height > 0)
-            {
-                var ratio = Math.Max(ThumbnailDecodeSize / width, ThumbnailDecodeSize / height);
-
-                width = (int)(width * ratio);
-                height = (int)(height * ratio);
-            }
-
-            _thumbnailController.Bitmap(path, width, height, GetThumbnailHash(), XamlRoot);
-        }
-
-        private int GetThumbnailHash()
-        {
-            var message = _entry.Oldest;
-            return HashCode.Combine(message.ChatId, message.Id);
+            _tiles[0].SetShape(mosaic ? new CornerRadius(4, 0, 0, 4) : new CornerRadius(4), !mosaic);
+            _tiles[1].SetShape(mosaic ? new CornerRadius(0, 4, 0, 0) : new CornerRadius(4), !mosaic);
+            _tiles[2]?.SetShape(new CornerRadius(0, 0, 4, 0), false);
         }
 
         private void UpdateExpanded(IClientService clientService)
@@ -495,72 +630,171 @@ namespace Telegram.Controls.Cells
 
             EnsureExpanded();
 
-            var text = message.Text;
-            if (text != null && text != StyledText.Empty && text.Text.Length > 0 && message.Content is not MessageRichMessage)
+            var pictures = UpdateGallery(message);
+
+            // A post with no text of its own reads as what it is, its file or its poll; one of
+            // pictures alone needs no words. A rich post's text is its blocks, flattened.
+            var text = message.Content is MessageRichMessage rich
+                ? TextStyleRun.GetText(rich.Message)
+                : message.Text;
+
+            if ((text == null || text == StyledText.Empty || text.Text.Length == 0) && pictures == 0)
             {
-                Message.SetText(clientService, text);
-                Message.SetQuery(Query);
+                text = TextStyleRun.GetText(ChatCell.UpdateBriefLabel(_entry.Message.Content, false, true, out _));
+            }
+
+            if (text != null && text.Text.Length > 0)
+            {
+                _text = text;
+                _textWidth = 0;
+                _textApplied = false;
+
+                UpdateText(Panel.TextWidth);
                 Message.Visibility = Visibility.Visible;
             }
             else
             {
+                _text = null;
+
                 Message.Clear();
                 Message.Visibility = Visibility.Collapsed;
+                More.Visibility = Visibility.Collapsed;
             }
-
-            UpdateMedia(message);
         }
 
-        // The same reuse the bubble does: the control already held when it can take the content,
-        // else one from the pool, else a new one.
-        private void UpdateMedia(MessageViewModel message)
+        private void Panel_TextWidthChanged(object sender, EventArgs e)
         {
-            var content = message.GeneratedContent ?? message.Content;
+            UpdateText(Panel.TextWidth);
+        }
 
-            if (Media.Child is IContent media)
+        // Without a width to cut at yet the text goes in whole, and is cut once measure gives one.
+        private void UpdateText(double width)
+        {
+            if (_text == null || _message == null || (_textApplied && width == _textWidth))
             {
-                if (media.IsValid(content, true))
-                {
-                    media.UpdateMessage(message);
-                    Media.Visibility = Visibility.Visible;
-                    return;
-                }
-
-                ReleaseMedia(media);
+                return;
             }
 
-            if (_contentRecyclePool?.TryGet(content) is IContent recycled and UIElement element)
+            _textWidth = width;
+
+            var trimmed = width <= 0 || _entry.IsShownWhole
+                ? null
+                : MessageTextBlock.Trim(_text, width, TextMaxLines, false);
+
+            if (trimmed != null)
             {
-                recycled.UpdateMessage(message);
-                Media.Child = element;
+                Message.SetText(_message.ClientService, trimmed);
+            }
+            else if (!_textApplied || _textTrimmed)
+            {
+                Message.SetText(_message.ClientService, _text);
             }
             else
             {
-                Media.Child = MessageBubble.CreateContent(message, content, _contentRecyclePool);
+                return;
             }
 
-            Media.Visibility = Media.Child != null
+            _textApplied = true;
+            _textTrimmed = trimmed != null;
+
+            Message.SetQuery(Query);
+            More.Visibility = _textTrimmed
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
 
-        private void ReleaseMedia(IContent media)
+        private void More_Click(object sender, RoutedEventArgs e)
         {
-            media.Recycle();
+            ShowMore();
+        }
 
-            // Pooled as its children, which any row can take, rather than whole.
-            if (media is AlbumContent album)
+        /// <summary>
+        /// Reveals the rest of a cut post, which is what a click anywhere on one does first.
+        /// Returns false when there is nothing more to show.
+        /// </summary>
+        public bool ShowMore()
+        {
+            if (!_textTrimmed || _entry == null || _entry.IsShownWhole || _renderedLayout != NewsLayout.Expanded)
             {
-                album.ReleaseChildren();
-                Media.Child = null;
+                return false;
+            }
+
+            var cutHeight = Message.ActualSize.Y;
+            var moreHeight = More.ActualSize.Y;
+
+            _entry.IsShownWhole = true;
+            _textWidth = 0;
+
+            UpdateText(Panel.TextWidth);
+
+            // The row is placed at its new height at once; what is in it unrolls into that.
+            Panel.UpdateLayout();
+            Panel.AnimateReveal(cutHeight, moreHeight);
+
+            return true;
+        }
+
+        // Every picture of the post, in order: an album's, or the one message's. Returns how many.
+        private int UpdateGallery(MessageViewModel message)
+        {
+            var count = 0;
+
+            if (message.Content is MessageAlbum album)
+            {
+                for (int i = 0; i < album.Messages.Count; i++)
+                {
+                    count = AddPicture(album.Messages[i], count);
+                }
             }
             else
             {
-                // Detached before it is pooled: an album built next takes its children from the
-                // pool, and would get this one while it is still Media's child.
-                Media.Child = null;
-                _contentRecyclePool?.Put(media);
+                count = AddPicture(message, count);
             }
+
+            for (int i = count; i < Gallery.Children.Count; i++)
+            {
+                if (Gallery.Children[i] is NewsGalleryItem item && item.Visibility == Visibility.Visible)
+                {
+                    item.Recycle();
+                    item.Visibility = Visibility.Collapsed;
+                }
+            }
+
+            Gallery.Count = count;
+
+            // The pictures' shapes are only known once they are set.
+            Gallery.InvalidateMeasure();
+            Media.ChangeView(0, null, null, true);
+
+            Media.Visibility = count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            return count;
+        }
+
+        private int AddPicture(MessageViewModel message, int index)
+        {
+            if (!NewsGalleryItem.HasPicture(message.Content))
+            {
+                return index;
+            }
+
+            NewsGalleryItem item;
+
+            if (index < Gallery.Children.Count)
+            {
+                item = Gallery.Children[index] as NewsGalleryItem;
+                item.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                item = new NewsGalleryItem();
+                Gallery.Children.Add(item);
+            }
+
+            item.UpdateMessage(message);
+            return index + 1;
         }
 
         private void EnsureExpanded()
@@ -571,17 +805,43 @@ namespace Telegram.Controls.Cells
             }
 
             Message = new MessageTextBlock();
-            Media = new Border();
+            Gallery = new NewsGalleryPanel();
+
+            // Sideways only, and only once the pictures overflow the column.
+            Media = new ScrollViewer
+            {
+                Content = Gallery,
+                HorizontalScrollMode = ScrollMode.Disabled,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                VerticalScrollMode = ScrollMode.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                ZoomMode = ZoomMode.Disabled,
+                IsTabStop = false,
+                Visibility = Visibility.Collapsed
+            };
+
+            More = new NewsShowMoreButton
+            {
+                Content = Strings.ShowMore,
+                Visibility = Visibility.Collapsed
+            };
 
             Panel.Children.Add(Message);
+            Panel.Children.Add(More);
             Panel.Children.Add(Media);
 
             Panel.Text = Message;
+            Panel.More = More;
             Panel.Media = Media;
+            Panel.Gallery = Gallery;
 
             if (IsLoaded)
             {
                 Message.TextEntityClick += Message_TextEntityClick;
+                More.Click += More_Click;
+                Panel.TextWidthChanged += Panel_TextWidthChanged;
+
+                SubscribeGallery();
             }
         }
 
@@ -589,11 +849,16 @@ namespace Telegram.Controls.Cells
         private void RecycleExpanded(bool switching)
         {
             _message = null;
+            _text = null;
+            _textApplied = false;
+            _textTrimmed = false;
 
             if (Message == null)
             {
                 return;
             }
+
+            More.Visibility = Visibility.Collapsed;
 
             if (switching && Message.Visibility == Visibility.Visible)
             {
@@ -621,12 +886,13 @@ namespace Telegram.Controls.Cells
 
         private void ClearMedia()
         {
-            if (Media.Child is IContent media)
+            for (int i = 0; i < Gallery.Children.Count; i++)
             {
-                ReleaseMedia(media);
+                if (Gallery.Children[i] is NewsGalleryItem item)
+                {
+                    item.Recycle();
+                }
             }
-
-            Media.Child = null;
         }
 
         private void Message_TextEntityClick(object sender, TextEntityClickEventArgs e)
@@ -669,6 +935,140 @@ namespace Telegram.Controls.Cells
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// One of the compact row's pictures: its download, its decode and its duration label.
+        /// </summary>
+        private sealed class ThumbnailTile
+        {
+            private readonly NewsMessageCell _owner;
+            private readonly Border _root;
+            private readonly Border _duration;
+            private readonly ThumbnailController _controller;
+
+            private long _token;
+            private int _width;
+            private int _height;
+            private int _hash;
+
+            private bool _hasDuration;
+            private bool _labelled = true;
+
+            public ThumbnailTile(NewsMessageCell owner, Border root, Border duration)
+            {
+                _owner = owner;
+                _root = root;
+                _duration = duration;
+
+                if (root.Background is ImageBrush brush)
+                {
+                    _controller = new ThumbnailController(brush);
+                }
+            }
+
+            public void Update(IClientService clientService, Thumbnail thumbnail, Minithumbnail minithumbnail, int hash, string duration)
+            {
+                _root.Visibility = Visibility.Visible;
+
+                _hasDuration = duration != null;
+
+                if (_duration?.Child is TextBlock label && duration != null)
+                {
+                    label.Text = duration;
+                }
+
+                UpdateDuration();
+
+                _width = thumbnail.Width;
+                _height = thumbnail.Height;
+                _hash = hash;
+
+                var file = thumbnail.File;
+                if (file.Local.IsDownloadingCompleted)
+                {
+                    UpdateManager.Unsubscribe(this, ref _token);
+                    Load(file.Local.Path);
+                    return;
+                }
+
+                // Under the same hash as the full one, so it stays up until that one replaces it.
+                if (minithumbnail != null)
+                {
+                    _controller.Blur(minithumbnail.Data, 3, hash);
+                }
+                else
+                {
+                    _controller.Recycle();
+                }
+
+                UpdateManager.Subscribe(this, clientService, file, ref _token, UpdateFile, true);
+
+                if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
+                {
+                    clientService.DownloadFile(file.Id, 1);
+                }
+            }
+
+            public void SetShape(CornerRadius radius, bool labelled)
+            {
+                _root.CornerRadius = radius;
+                _labelled = labelled;
+
+                UpdateDuration();
+            }
+
+            private void UpdateDuration()
+            {
+                if (_duration != null)
+                {
+                    _duration.Visibility = _hasDuration && _labelled
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+                }
+            }
+
+            public void Hide()
+            {
+                Recycle();
+                _root.Visibility = Visibility.Collapsed;
+            }
+
+            public void CancelUpdates()
+            {
+                UpdateManager.Unsubscribe(this, ref _token);
+            }
+
+            public void Recycle()
+            {
+                UpdateManager.Unsubscribe(this, ref _token);
+                _controller.Recycle();
+            }
+
+            private void UpdateFile(File file)
+            {
+                if (_owner.IsCompact && file.Local.IsDownloadingCompleted)
+                {
+                    Load(file.Local.Path);
+                }
+            }
+
+            // Decoded keeping its aspect, large enough to fill the tile the brush crops it to.
+            private void Load(string path)
+            {
+                var width = _width;
+                var height = _height;
+
+                if (width > 0 && height > 0)
+                {
+                    var ratio = Math.Max(ThumbnailDecodeSize / width, ThumbnailDecodeSize / height);
+
+                    width = (int)(width * ratio);
+                    height = (int)(height * ratio);
+                }
+
+                _controller.Bitmap(path, width, height, _hash, _owner.XamlRoot);
+            }
         }
     }
 }

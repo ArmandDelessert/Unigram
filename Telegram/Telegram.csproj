@@ -1083,7 +1083,11 @@
     <Compile Include="Controls\Cells\SharedLinkCell.xaml.cs">
       <DependentUpon>SharedLinkCell.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Cells\NewsGalleryItem.cs" />
+    <Compile Include="Controls\Cells\NewsGalleryPanel.cs" />
     <Compile Include="Controls\Cells\NewsMessagePanel.cs" />
+    <Compile Include="Controls\Cells\NewsShowMoreButton.cs" />
+    <Compile Include="Controls\Cells\NewsThumbnailPanel.cs" />
     <Compile Include="Controls\Cells\NewsMessageCell.xaml.cs">
       <DependentUpon>NewsMessageCell.xaml</DependentUpon>
     </Compile>

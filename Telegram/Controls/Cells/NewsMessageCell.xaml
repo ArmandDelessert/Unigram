@@ -38,16 +38,149 @@
                                 <Span x:Name="BriefLabel" />
                             </Paragraph>
                         </controls:FormattedTextBlock>
-                        <Border x:Name="ThumbnailPanel"
-                                Visibility="Collapsed"
-                                CornerRadius="4">
-                            <Border.Background>
-                                <ImageBrush Stretch="UniformToFill"
-                                            AlignmentX="Center"
-                                            AlignmentY="Center" />
-                            </Border.Background>
-                        </Border>
-                </local:NewsMessagePanel>
+                        <!-- The first two pictures can carry a video's duration, the third is
+                             added from code: a mosaic labels none. -->
+                        <local:NewsThumbnailPanel x:Name="ThumbnailPanel"
+                                                  Visibility="Collapsed">
+                            <Border x:Name="Thumbnail0"
+                                    CornerRadius="4">
+                                <Border.Background>
+                                    <ImageBrush Stretch="UniformToFill"
+                                                AlignmentX="Center"
+                                                AlignmentY="Center" />
+                                </Border.Background>
+                                <Border x:Name="Duration0"
+                                        Visibility="Collapsed"
+                                        IsHitTestVisible="False"
+                                        Background="{ThemeResource MessageServiceBackgroundBrush}"
+                                        CornerRadius="4"
+                                        Padding="4,0,4,1"
+                                        Margin="4"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom">
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="White" />
+                                </Border>
+                            </Border>
+                            <Border x:Name="Thumbnail1"
+                                    Visibility="Collapsed"
+                                    CornerRadius="4">
+                                <Border.Background>
+                                    <ImageBrush Stretch="UniformToFill"
+                                                AlignmentX="Center"
+                                                AlignmentY="Center" />
+                                </Border.Background>
+                                <Border x:Name="Duration1"
+                                        Visibility="Collapsed"
+                                        IsHitTestVisible="False"
+                                        Background="{ThemeResource MessageServiceBackgroundBrush}"
+                                        CornerRadius="4"
+                                        Padding="4,0,4,1"
+                                        Margin="4"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom">
+                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="White" />
+                                </Border>
+                            </Border>
+                        </local:NewsThumbnailPanel>
+                    </local:NewsMessagePanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="local:NewsShowMoreButton">
+        <Setter Property="Foreground"
+                Value="{ThemeResource HyperlinkButtonForeground}" />
+        <Setter Property="Background"
+                Value="Transparent" />
+        <Setter Property="Padding"
+                Value="0,4,0,0" />
+        <Setter Property="UseSystemFocusVisuals"
+                Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:NewsShowMoreButton">
+                    <ContentPresenter x:Name="ContentPresenter"
+                                      Background="{TemplateBinding Background}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      Content="{TemplateBinding Content}"
+                                      Padding="{TemplateBinding Padding}"
+                                      AutomationProperties.AccessibilityView="Raw">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Foreground"
+                                                Value="{ThemeResource HyperlinkButtonForegroundPointerOver}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Foreground"
+                                                Value="{ThemeResource HyperlinkButtonForegroundPressed}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Foreground"
+                                                Value="{ThemeResource HyperlinkButtonForegroundDisabled}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </ContentPresenter>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="local:NewsGalleryItem">
+        <Setter Property="IsTabStop"
+                Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:NewsGalleryItem">
+                    <Border x:Name="Root"
+                            CornerRadius="4">
+                        <Border.Background>
+                            <ImageBrush Stretch="UniformToFill"
+                                        AlignmentX="Center"
+                                        AlignmentY="Center" />
+                        </Border.Background>
+                        <Grid x:Name="Overlay">
+                            <Border x:Name="PlayButton"
+                                    Visibility="Collapsed"
+                                    IsHitTestVisible="False"
+                                    Background="{ThemeResource MessageServiceBackgroundBrush}"
+                                    CornerRadius="24"
+                                    Width="48"
+                                    Height="48"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE768;"
+                                          FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                          FontSize="24"
+                                          Foreground="White" />
+                            </Border>
+                            <Border x:Name="Duration"
+                                    Visibility="Collapsed"
+                                    IsHitTestVisible="False"
+                                    Background="{ThemeResource MessageServiceBackgroundBrush}"
+                                    CornerRadius="4"
+                                    Padding="4,0,4,1"
+                                    Margin="6"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom">
+                                <TextBlock x:Name="DurationLabel"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Foreground="White" />
+                            </Border>
+                        </Grid>
+                    </Border>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

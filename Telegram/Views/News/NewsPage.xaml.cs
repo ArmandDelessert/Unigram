@@ -15,6 +15,7 @@ using Telegram.Controls.Cells;
 using Telegram.Controls.Messages;
 using Telegram.Controls.Media;
 using Telegram.Navigation;
+using Telegram.Services;
 using Telegram.Services.Settings;
 using Telegram.ViewModels.News;
 using Windows.Foundation;
@@ -44,8 +45,6 @@ namespace Telegram.Views.News
 
         private ScrollViewer _scrollViewer;
 
-        private readonly MessageContentRecyclePool _contentRecyclePool = new();
-
         // Each tab's scroll position while the other one, or a search, is shown.
         private readonly string[] _positions = new string[2];
 
@@ -72,11 +71,15 @@ namespace Telegram.Views.News
         // places them is done.
         private bool _anchoredToEnd;
 
+        private readonly ThemeShadowEx _headerShadow;
+
         public NewsPage()
         {
             InitializeComponent();
             Transition = PageTransition.Entrance;
             Title = Strings.NewsTitle;
+
+            _headerShadow = new ThemeShadowEx(HeaderShadow, Constants.BubbleElevation);
 
             // Kept while a post is open, so that coming back finds the feed where it was.
             Retention = PageRetention.Cache;
@@ -100,8 +103,57 @@ namespace Telegram.Views.News
             ViewModel.ForYou.InsertingAtTop += OnInsertingAtTop;
             ViewModel.Added.InsertingAtTop += OnInsertingAtTop;
 
+            UpdateIsland();
             UpdateLayoutButton();
             UpdateItems();
+        }
+
+        // The settings only change on another page, so reading them as this one loads is enough.
+        private int _islandRadius = -1;
+        private bool _islandDocked;
+        private bool _islandAdaptive;
+
+        private const double HeaderHeight = 48;
+
+        // The chat header's rules: the composer's radius, a gap of 8 around the island and 4 to
+        // what is under it, the messages' column with adaptive width. Docked, or at 0, it is a flat
+        // bar across the page with a line under it, no gaps and no shadow, and only its buttons
+        // keep the radius.
+        private void UpdateIsland()
+        {
+            var radius = AppSettings.Appearance.CornerRadius;
+            var adaptive = AppSettings.IsAdaptiveWideEnabled;
+            var merged = radius == 0 || AppSettings.IsDockedLayoutEnabled;
+
+            if (radius == _islandRadius && merged == _islandDocked && adaptive == _islandAdaptive)
+            {
+                return;
+            }
+
+            _islandRadius = radius;
+            _islandDocked = merged;
+            _islandAdaptive = adaptive;
+
+            var surface = merged ? 0 : radius;
+            var margin = merged ? 0 : 8;
+            var spacing = merged ? 0 : 4;
+
+            // The search field is 32 tall, 8 in from the island's edge.
+            var field = Math.Max(4, radius - 8);
+
+            Header.Margin = new Thickness(margin, margin, margin, 0);
+            Header.MaxWidth = adaptive && !merged ? 1024 - 2 * margin : double.PositiveInfinity;
+            HeaderCard.CornerRadius = new CornerRadius(surface);
+            HeaderCard.BorderThickness = merged ? new Thickness(0, 0, 0, 1) : new Thickness();
+            HeaderShadow.RadiusX = HeaderShadow.RadiusY = surface;
+            _headerShadow.IsVisible = !merged;
+            _headerShadow.Invalidate();
+
+            BackButton.CornerRadius = LayoutButton.CornerRadius = new CornerRadius(Math.Max(4, radius - 4));
+            SearchField.CornerRadius = new CornerRadius(field);
+            ReloadButton.CornerRadius = new CornerRadius(Math.Max(4, field - 2));
+
+            ScrollingHost.Padding = new Thickness(0, margin + HeaderHeight + spacing, 0, 16);
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -129,8 +181,6 @@ namespace Telegram.Views.News
             }
 
             _items = null;
-
-            _contentRecyclePool.Clear();
         }
 
         // The panel keeps the first visible row in place, which at the very top is row 0: rows
@@ -499,7 +549,7 @@ namespace Telegram.Views.News
 
             if (args.Item is NewsFeedEntry entry)
             {
-                cell.UpdateEntry(ViewModel, _contentRecyclePool, entry, ViewModel.Layout);
+                cell.UpdateEntry(ViewModel, entry, ViewModel.Layout);
 
                 if (_reveal && args.ItemIndex < RevealRows)
                 {
@@ -546,6 +596,12 @@ namespace Telegram.Views.News
         {
             if (e.ClickedItem is NewsFeedEntry entry)
             {
+                // A cut post shows the rest of itself before it opens.
+                if (ScrollingHost.ContainerFromItem(entry) is SelectorItem { ContentTemplateRoot: NewsMessageCell cell } && cell.ShowMore())
+                {
+                    return;
+                }
+
                 ViewModel.Open(entry);
             }
         }
@@ -672,22 +728,34 @@ namespace Telegram.Views.News
             }
 
             var offset = _scrollViewer.VerticalOffset;
+            var center = _scrollViewer.ViewportHeight / 2;
 
-            var anchor = panel.FirstVisibleIndex >= 0
-                ? ScrollingHost.ContainerFromIndex(panel.FirstVisibleIndex) as SelectorItem
-                : null;
-
-            var anchorTop = anchor != null
-                ? anchor.ActualOffset.Y - offset
-                : 0;
+            // The row under the middle of the viewport stays where it is: it is the one being
+            // read, where the first visible row is often mostly scrolled away.
+            SelectorItem anchor = null;
 
             foreach (var child in panel.Children)
             {
                 if (child is SelectorItem container && container.ContentTemplateRoot is NewsMessageCell cell)
                 {
-                    cell.CaptureLayout(container.ActualOffset.Y - offset);
+                    var top = container.ActualOffset.Y - offset;
+                    cell.CaptureLayout(top);
+
+                    if (top <= center && top + container.ActualSize.Y > center)
+                    {
+                        anchor = container;
+                    }
                 }
             }
+
+            if (anchor == null && panel.FirstVisibleIndex >= 0)
+            {
+                anchor = ScrollingHost.ContainerFromIndex(panel.FirstVisibleIndex) as SelectorItem;
+            }
+
+            var anchorTop = anchor != null
+                ? anchor.ActualOffset.Y - offset
+                : 0;
 
             ViewModel.Layout = layout;
             UpdateRealizedCells();
@@ -731,7 +799,7 @@ namespace Telegram.Views.News
             {
                 if (child is SelectorItem container && container.ContentTemplateRoot is NewsMessageCell cell && ScrollingHost.ItemFromContainer(container) is NewsFeedEntry entry)
                 {
-                    cell.UpdateEntry(ViewModel, _contentRecyclePool, entry, ViewModel.Layout);
+                    cell.UpdateEntry(ViewModel, entry, ViewModel.Layout);
                 }
             }
         }

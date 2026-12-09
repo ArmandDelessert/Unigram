@@ -60,6 +60,21 @@ namespace Telegram.ViewModels.News
         public Message Newest { get; }
 
         /// <summary>
+        /// The row's messages in increasing identifier order: the album's, or the one message.
+        /// </summary>
+        public IReadOnlyList<Message> Messages => Item is NewsfeedItemMessageAlbum album
+            ? album.Messages
+            : _single ??= new[] { Message };
+
+        private Message[] _single;
+
+        /// <summary>
+        /// Set once Show more revealed the whole text of the expanded post, so the row keeps it
+        /// when it is realized again.
+        /// </summary>
+        public bool IsShownWhole { get; set; }
+
+        /// <summary>
         /// Set by <see cref="NewsViewModel.GetMessage"/> the first time the row is shown expanded.
         /// </summary>
         public MessageViewModel ViewModel { get; set; }

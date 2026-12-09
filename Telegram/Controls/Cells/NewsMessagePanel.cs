@@ -50,9 +50,22 @@ namespace Telegram.Controls.Cells
         public UIElement Title { get; set; }
         public UIElement Date { get; set; }
         public UIElement Brief { get; set; }
-        public UIElement Thumbnail { get; set; }
+        public NewsThumbnailPanel Thumbnail { get; set; }
         public UIElement Text { get; set; }
+        public UIElement More { get; set; }
         public UIElement Media { get; set; }
+        public NewsGalleryPanel Gallery { get; set; }
+
+        /// <summary>
+        /// The width the expanded text is laid out at, 0 until the first expanded measure.
+        /// </summary>
+        public double TextWidth { get; private set; }
+
+        /// <summary>
+        /// Raised from measure when <see cref="TextWidth"/> changes, before the text is measured at
+        /// it: where the text is cut depends on it.
+        /// </summary>
+        public event EventHandler TextWidthChanged;
 
         private NewsLayout _layout;
         public NewsLayout Layout
@@ -71,6 +84,7 @@ namespace Telegram.Controls.Cells
         private double _headerHeight;
         private double _lineHeight;
         private double _thumbnailSide;
+        private double _thumbnailWidth;
         private double _arrangedHeight;
 
         // Where each part was last arranged, and where it was when a layout switch was captured.
@@ -181,7 +195,7 @@ namespace Telegram.Controls.Cells
 
             if (thumbnail)
             {
-                Thumbnail.Measure(CreateSize(_thumbnailSide, _thumbnailSide));
+                Thumbnail.Measure(CreateSize(_thumbnailWidth, _thumbnailSide));
                 height = Math.Max(height, _thumbnailSide);
             }
 
@@ -191,8 +205,9 @@ namespace Telegram.Controls.Cells
         private double MeasureCompactTitle(double width, bool thumbnail)
         {
             _thumbnailSide = Math.Max(CompactPhotoSize, _lineHeight) + 4 + 3 * _lineHeight;
+            _thumbnailWidth = thumbnail ? Thumbnail.GetWidth(_thumbnailSide) : 0;
 
-            var headerWidth = Math.Max(0, width - (thumbnail ? _thumbnailSide + ColumnSpacing : 0));
+            var headerWidth = Math.Max(0, width - (thumbnail ? _thumbnailWidth + ColumnSpacing : 0));
             Title.Measure(CreateSize(Math.Max(0, headerWidth - CompactPhotoSize - Spacing - Spacing - Date.DesiredSize.Width), double.PositiveInfinity));
 
             return headerWidth;
@@ -201,7 +216,7 @@ namespace Telegram.Controls.Cells
         private void ArrangeCompact(double width)
         {
             var thumbnail = IsVisible(Thumbnail);
-            var headerWidth = Math.Max(0, width - (thumbnail ? _thumbnailSide + ColumnSpacing : 0));
+            var headerWidth = Math.Max(0, width - (thumbnail ? _thumbnailWidth + ColumnSpacing : 0));
 
             _photoRect = CreateRect(0, (_headerHeight - CompactPhotoSize) / 2, CompactPhotoSize, CompactPhotoSize);
             Photo.Arrange(CreateRect(_photoRect.X, _photoRect.Y, ExpandedPhotoSize, ExpandedPhotoSize));
@@ -217,7 +232,7 @@ namespace Telegram.Controls.Cells
 
             if (thumbnail)
             {
-                Thumbnail.Arrange(_thumbnailRect = CreateRect(width - _thumbnailSide, 0, _thumbnailSide, _thumbnailSide));
+                Thumbnail.Arrange(_thumbnailRect = CreateRect(width - _thumbnailWidth, 0, _thumbnailWidth, _thumbnailSide));
             }
         }
 
@@ -234,15 +249,39 @@ namespace Telegram.Controls.Cells
 
             var height = _headerHeight;
 
+            if (Text != null && contentWidth > 0 && contentWidth != TextWidth)
+            {
+                TextWidth = contentWidth;
+                TextWidthChanged?.Invoke(this, EventArgs.Empty);
+            }
+
             if (IsVisible(Text))
             {
                 Text.Measure(CreateSize(contentWidth, double.PositiveInfinity));
                 height += 4 + Text.DesiredSize.Height;
+
+                if (IsVisible(More))
+                {
+                    More.Measure(CreateSize(contentWidth, double.PositiveInfinity));
+                    height += More.DesiredSize.Height;
+                }
             }
 
             if (IsVisible(Media))
             {
-                Media.Measure(CreateSize(contentWidth, double.PositiveInfinity));
+                // Pictures that overflow the column run on through this panel's right margin to the
+                // card's edge, and end that far from it.
+                var overhang = 0d;
+
+                if (Gallery != null)
+                {
+                    overhang = Margin.Right;
+
+                    Gallery.ColumnWidth = contentWidth;
+                    Gallery.EndPadding = overhang;
+                }
+
+                Media.Measure(CreateSize(contentWidth + overhang, double.PositiveInfinity));
                 height += Spacing + Media.DesiredSize.Height;
             }
 
@@ -267,12 +306,19 @@ namespace Telegram.Controls.Cells
                 y += 4;
                 Text.Arrange(_textRect = CreateRect(left, y, contentWidth, Text.DesiredSize.Height));
                 y += Text.DesiredSize.Height;
+
+                if (IsVisible(More))
+                {
+                    More.Arrange(CreateRect(left, y, More.DesiredSize.Width, More.DesiredSize.Height));
+                    y += More.DesiredSize.Height;
+                }
             }
 
             if (IsVisible(Media))
             {
                 y += Spacing;
-                Media.Arrange(_mediaRect = CreateRect(left, y, Math.Min(contentWidth, Media.DesiredSize.Width), Media.DesiredSize.Height));
+                var overhang = Gallery != null ? Margin.Right : 0;
+                Media.Arrange(_mediaRect = CreateRect(left, y, Math.Min(contentWidth + overhang, Media.DesiredSize.Width), Media.DesiredSize.Height));
             }
         }
 
@@ -421,6 +467,43 @@ namespace Telegram.Controls.Cells
                 {
                     FadeOut(LeavingMedia, PartOf(LeavingMedia));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Unrolls the text from <paramref name="cutHeight"/> to its full height, with what is below
+        /// it moving down along, after Show more replaced the cut text and the row was arranged.
+        /// <paramref name="moreHeight"/> is the Show more row the text no longer has under it.
+        /// </summary>
+        public void AnimateReveal(double cutHeight, double moreHeight)
+        {
+            if (!IsVisible(Text))
+            {
+                return;
+            }
+
+            var grown = (float)Math.Max(0, Text.DesiredSize.Height - cutHeight);
+            if (grown <= 0)
+            {
+                return;
+            }
+
+            var visual = GetVisual(Text, Part.Text, false);
+            var clip = visual.Compositor.CreateInsetClip(0, 0, 0, grown);
+            visual.Clip = clip;
+            _clipped |= Part.Text;
+
+            var bottom = visual.Compositor.CreateScalarKeyFrameAnimation();
+            bottom.InsertKeyFrame(0, grown);
+            bottom.InsertKeyFrame(1, 0);
+            bottom.Duration = Constants.SoftAnimation;
+
+            clip.StartAnimation("BottomInset", bottom);
+
+            if (IsVisible(Media))
+            {
+                var shift = (float)(grown - moreHeight);
+                StartVector3(GetVisual(Media, Part.Media, true), "Translation", new Vector3(0, -shift, 0), Vector3.Zero);
             }
         }
 
