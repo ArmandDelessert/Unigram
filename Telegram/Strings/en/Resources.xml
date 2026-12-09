@@ -4977,6 +4977,9 @@
 
 
 
+    <string name="RequestToJoinGroup">Request to Join Group</string>
+    <string name="RequestToJoinChannel">Request to Join Channel</string>
+    <string name="RequestToJoinGroupDescription">This group accepts new members only after they are approved by its admins.</string>
     <string name="RequestToJoinChannelDescription">This channel accepts new subscribers only after they are approved by its admins.</string>
     <string name="RequestToJoinSent">Join request sent</string>
     <string name="RequestToJoinGroupSentDescription">You will be added to the group once an admin approves your request.</string>
@@ -13137,6 +13140,22 @@
     <string name="CommunityServiceMessageBotRemoved">**{0}** removed this bot from the community</string>
     <string name="CommunityServiceMessageBotYouRemoved">**You** removed this bot from the community</string>
     <string name="CommunityServiceMessageBotRemovedUnknown">This bot was removed from the community</string>
+
+    <string name="CommunityWithChats_one">Community with {0} chat</string>
+    <string name="CommunityWithChats_other">Community with {0} chats</string>
+    <string name="CommunityShowAsOneChat">Show as One Chat</string>
+    <string name="CommunityShowAsOneChatInfo">Group all community chats into one item in the chat list.</string>
+    <string name="CommunitySectionChatsYouAreIn">Chats you are in</string>
+    <string name="CommunitySectionChatsYouCanView">Chats you can view</string>
+    <string name="CommunitySectionChatsYouCanRequestToJoin">Chats you can request to join</string>
+    <string name="CommunitySectionHiddenChats">Hidden chats</string>
+    <string name="CommunityHiddenGroupUnavailable">You can\'t join or view this group until an admin invites you.</string>
+    <string name="CommunityHiddenChannelUnavailable">You can\'t join or view this channel until an admin invites you.</string>
+    <string name="CommunityMenuRemoveFromCommunity">Remove from Community</string>
+    <string name="CommunityMenuRemoveGroupFromCommunityConfirm">Are you sure you want to remove this group from the community?</string>
+    <string name="CommunityMenuRemoveChannelFromCommunityConfirm">Are you sure you want to remove this channel from the community?</string>
+    <string name="CommunityMenuRemoveBotFromCommunityConfirm">Are you sure you want to remove this bot from the community?</string>
+    <string name="CommunityServiceMessageView">View</string>
 
     <string name="UnsupportedBlockMessage">Update Telegram to view this part of the message</string>
     <string name="UnsupportedBlockTitle">Unsupported Block</string>

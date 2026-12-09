@@ -2820,10 +2820,19 @@ namespace Telegram.Services
         public bool TryGetCommunity(Chat chat, out Community value)
         {
             // Only full info says which community a chat is in, so this misses until it is loaded.
-            // Bot chats always miss: userFullInfo.community_id is sent to bot accounts only.
-            if (TryGetSupergroupFull(chat, out SupergroupFullInfo supergroupFull) && supergroupFull.CommunityId != 0)
+            long communityId = 0;
+            if (TryGetSupergroupFull(chat, out SupergroupFullInfo supergroupFull))
             {
-                return _communities.TryGetValue(supergroupFull.CommunityId, out value);
+                communityId = supergroupFull.CommunityId;
+            }
+            else if (TryGetUserFull(chat, out UserFullInfo userFull))
+            {
+                communityId = userFull.CommunityId;
+            }
+
+            if (communityId != 0)
+            {
+                return _communities.TryGetValue(communityId, out value);
             }
 
             value = null;

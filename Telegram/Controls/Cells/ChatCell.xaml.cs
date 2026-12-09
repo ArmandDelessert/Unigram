@@ -67,6 +67,9 @@ namespace Telegram.Controls.Cells
 
         private SavedMessagesTopic _savedMessagesTopic;
 
+        private Chat _subtitleChat;
+        private string _subtitle;
+
         private int _thumbnailId;
 
         private IClientService _clientService;
@@ -240,6 +243,10 @@ namespace Telegram.Controls.Cells
             {
                 UpdateSavedMessagesTopic(_clientService, _savedMessagesTopic);
             }
+            else if (_subtitleChat != null)
+            {
+                UpdateChatWithSubtitle(_clientService, _subtitleChat, _subtitle);
+            }
         }
 
         private void Segments_Click(object sender, RoutedEventArgs e)
@@ -268,6 +275,47 @@ namespace Telegram.Controls.Cells
             _clientService = clientService;
 
             Update(chat, chatList);
+        }
+
+        /// <summary>
+        /// Shows a chat by its title and photo, with a line of text where the last message goes:
+        /// for a chat the current user is not in.
+        /// </summary>
+        public void UpdateChatWithSubtitle(IClientService clientService, Chat chat, string subtitle)
+        {
+            // The other modes are cleared because OnApplyTemplate replays whichever is set, and
+            // this one is checked last.
+            _clientService = clientService;
+            _chat = null;
+            _message = null;
+            _savedMessagesTopic = null;
+            _subtitleChat = chat;
+            _subtitle = subtitle;
+
+            if (!_templateApplied)
+            {
+                return;
+            }
+
+            UpdateChatTitle(chat);
+            UpdateChatPhoto(chat);
+            UpdateChatEmojiStatus(chat);
+            UpdateChatChatLists(chat);
+
+            MutedIcon.Visibility = Visibility.Collapsed;
+            PinnedIcon.Visibility = Visibility.Collapsed;
+            UnreadBadge.Visibility = Visibility.Collapsed;
+            UnreadMentionsBadge.Visibility = Visibility.Collapsed;
+            BotOpen.Visibility = Visibility.Collapsed;
+
+            _draft = false;
+            FromLabel.Text = string.Empty;
+            DraftLabel.Text = string.Empty;
+            TimeLabel.Text = string.Empty;
+            UpdateTicks(false, MessageTicksState.None);
+
+            UpdateBriefLabel(chat, subtitle.AsFormattedText());
+            UpdateMinithumbnail(null);
         }
 
         public void UpdateSavedMessagesTopic(IClientService clientService, SavedMessagesTopic savedMessagesTopic)

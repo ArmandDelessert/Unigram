@@ -503,6 +503,9 @@
     <Compile Include="Controls\Messages\Service\MessagePhotoContent.xaml.cs">
       <DependentUpon>MessagePhotoContent.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Messages\Service\MessageChatAddedToCommunityContent.xaml.cs">
+      <DependentUpon>MessageChatAddedToCommunityContent.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\Messages\Service\MessageSuggestBirthdateContent.xaml.cs">
       <DependentUpon>MessageSuggestBirthdateContent.xaml</DependentUpon>
     </Compile>
@@ -1687,6 +1690,9 @@
     <Compile Include="Views\Popups\ChooseCapturePopup.xaml.cs">
       <DependentUpon>ChooseCapturePopup.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\Popups\CommunityPopup.xaml.cs">
+      <DependentUpon>CommunityPopup.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\Popups\ContactsPopup.xaml.cs">
       <DependentUpon>ContactsPopup.xaml</DependentUpon>
     </Compile>
@@ -2671,6 +2677,7 @@
     <Compile Include="Themes\Messages.xaml.cs">
       <DependentUpon>Messages.xaml</DependentUpon>
     </Compile>
+    <Compile Include="ViewModels\Communities\CommunityViewModel.cs" />
     <Compile Include="ViewModels\ContactsViewModel.cs" />
     <Compile Include="ViewModels\DialogViewModel.cs" />
     <Compile Include="ViewModels\DialogViewModel.Handle.cs" />
@@ -3834,6 +3841,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Controls\Messages\Service\MessageChatAddedToCommunityContent.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Controls\Messages\Service\MessageSuggestBirthdateContent.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -4353,6 +4364,10 @@
     <Page Include="Views\Popups\ChooseCapturePopup.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Popups\CommunityPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\Popups\ContactsPopup.xaml">
       <Generator>MSBuild:Compile</Generator>

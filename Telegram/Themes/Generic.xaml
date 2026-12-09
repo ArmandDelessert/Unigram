@@ -70,6 +70,7 @@
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageHeaderMessageTopicContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessagePhotoContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageSuggestBirthdateContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageChatAddedToCommunityContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageTonWalletTransferContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageUnsupportedContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageUpgradedGiftContent.xaml" />

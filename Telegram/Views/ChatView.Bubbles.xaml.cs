@@ -1771,6 +1771,7 @@ namespace Telegram.Views
                     MessageChatHasProtectedContentDisableRequested => ChatHistoryViewItemType.ServiceChatHasProtectedContentDisableRequested,
                     MessageChatChangePhoto or MessageSuggestProfilePhoto or MessageAsyncStory => ChatHistoryViewItemType.ServicePhoto,
                     MessageSuggestBirthdate => ChatHistoryViewItemType.ServiceBirthdate,
+                    MessageChatAddedToCommunity => ChatHistoryViewItemType.ServiceChatAddedToCommunity,
                     MessageChatSetBackground { OldBackgroundMessageId: 0 } or MessageChatEvent { Action: ChatEventBackgroundChanged { NewBackground: not null } } => ChatHistoryViewItemType.ServiceBackground,
                     MessageHeaderUnread => ChatHistoryViewItemType.ServiceUnread,
                     MessageHeaderMessageTopic => ChatHistoryViewItemType.ServiceForumTopic,

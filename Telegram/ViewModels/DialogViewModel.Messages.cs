@@ -2374,6 +2374,10 @@ namespace Telegram.ViewModels
                     }
                 }
             }
+            else if (message.Content is MessageChatAddedToCommunity chatAddedToCommunity)
+            {
+                ShowPopup(new CommunityPopup(), chatAddedToCommunity.CommunityId);
+            }
             else if (message.Content is MessageSuggestBirthdate suggestBirthdate && !message.IsOutgoing)
             {
                 var popup = new SettingsBirthdatePopup(suggestBirthdate.Birthdate, suggested: true);

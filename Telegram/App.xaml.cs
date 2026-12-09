@@ -17,6 +17,7 @@ using Telegram.ViewModels;
 using Telegram.ViewModels.Authorization;
 using Telegram.ViewModels.Business;
 using Telegram.ViewModels.Chats;
+using Telegram.ViewModels.Communities;
 using Telegram.ViewModels.Create;
 using Telegram.ViewModels.Delegates;
 using Telegram.ViewModels.Folders;
@@ -515,6 +516,7 @@ namespace Telegram
                 ChooseChatsPopup => session.Resolve<ChooseChatsViewModel>(),
                 ChooseSoundPopup => session.Resolve<ChooseSoundViewModel>(),
                 ChatNotificationsPopup => session.Resolve<ChatNotificationsViewModel>(),
+                CommunityPopup => session.Resolve<CommunityViewModel>(),
                 CreateChatPhotoPopup => session.Resolve<CreateChatPhotoViewModel>(),
                 PromoPopup => session.Resolve<PromoViewModel>(),
                 StarsPage => session.Resolve<StarsViewModel>(),

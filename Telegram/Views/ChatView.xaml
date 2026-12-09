@@ -258,6 +258,10 @@
             <service:MessageSuggestBirthdateContent />
         </DataTemplate>
 
+        <DataTemplate x:Name="ServiceMessageChatAddedToCommunityTemplate">
+            <service:MessageChatAddedToCommunityContent />
+        </DataTemplate>
+
         <DataTemplate x:Name="ServiceMessageBackgroundTemplate">
             <service:MessageChatSetBackgroundContent />
         </DataTemplate>
