@@ -21,6 +21,7 @@ using Telegram.ViewModels.Create;
 using Telegram.ViewModels.Delegates;
 using Telegram.ViewModels.Folders;
 using Telegram.ViewModels.Grams;
+using Telegram.ViewModels.News;
 using Telegram.ViewModels.Payments;
 using Telegram.ViewModels.Premium;
 using Telegram.ViewModels.Settings;
@@ -37,6 +38,7 @@ using Telegram.Views.Folders;
 using Telegram.Views.Folders.Popups;
 using Telegram.Views.Grams;
 using Telegram.Views.Host;
+using Telegram.Views.News;
 using Telegram.Views.Payments;
 using Telegram.Views.Popups;
 using Telegram.Views.Premium.Popups;
@@ -495,6 +497,7 @@ namespace Telegram
                 BusinessChatLinksPage businessChatLinksPage => session.Resolve<BusinessChatLinksViewModel, IBusinessChatLinksDelegate>(businessChatLinksPage),
 
                 RevenuePage => session.Resolve<RevenueViewModel>(),
+                NewsPage => session.Resolve<NewsViewModel>(),
 
                 PaymentFormPage => session.Resolve<PaymentFormViewModel>(),
                 MessageStatisticsPage => session.Resolve<MessageStatisticsViewModel>(),

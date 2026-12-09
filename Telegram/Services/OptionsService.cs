@@ -547,6 +547,12 @@ namespace Telegram.Services
         bool IgnoreSensitiveContentRestrictions { get; set; }
 
         /// <summary>
+        /// If true, then the newsfeed can be used by the current user
+        /// </summary>
+        /// <value>is_newsfeed_available</value>
+        bool IsNewsfeedAvailable { get; }
+
+        /// <summary>
         /// If true, then the current user subscribed to Telegram Premium
         /// </summary>
         /// <value>is_premium</value>
@@ -623,6 +629,12 @@ namespace Telegram.Services
         /// </summary>
         /// <value>my_id</value>
         long MyId { get; }
+
+        /// <summary>
+        /// If true, then the newsfeed can be used only by Telegram Premium users
+        /// </summary>
+        /// <value>need_premium_for_newsfeed</value>
+        bool NeedPremiumForNewsfeed { get; }
 
         /// <summary>
         /// The maximum number of notification groups to be shown simultaneously, 0-25
@@ -1482,6 +1494,9 @@ namespace Telegram.Services
                 case "ignore_sensitive_content_restrictions":
                     _ignoreSensitiveContentRestrictions = GetValue<bool>(value);
                     break;
+                case "is_newsfeed_available":
+                    _isNewsfeedAvailable = GetValue<bool>(value);
+                    break;
                 case "is_premium":
                     _isPremium = GetValue<bool>(value);
                     break;
@@ -1520,6 +1535,9 @@ namespace Telegram.Services
                     break;
                 case "my_id":
                     _myId = GetValue<long>(value);
+                    break;
+                case "need_premium_for_newsfeed":
+                    _needPremiumForNewsfeed = GetValue<bool>(value);
                     break;
                 case "notification_group_count_max":
                     _notificationGroupCountMax = GetValue<long>(value);
@@ -2275,6 +2293,9 @@ namespace Telegram.Services
             }
         }
 
+        private bool _isNewsfeedAvailable;
+        public bool IsNewsfeedAvailable => _isNewsfeedAvailable;
+
         private bool _isPremium;
         public bool IsPremium => _isPremium;
 
@@ -2366,6 +2387,9 @@ namespace Telegram.Services
 
         private long _myId;
         public long MyId => _myId;
+
+        private bool _needPremiumForNewsfeed;
+        public bool NeedPremiumForNewsfeed => _needPremiumForNewsfeed;
 
         private long _notificationGroupCountMax;
         public long NotificationGroupCountMax
@@ -2835,6 +2859,7 @@ namespace Telegram.Services
             public const string IgnoreInlineThumbnails = "ignore_inline_thumbnails";
             public const string IgnorePlatformRestrictions = "ignore_platform_restrictions";
             public const string IgnoreSensitiveContentRestrictions = "ignore_sensitive_content_restrictions";
+            public const string IsNewsfeedAvailable = "is_newsfeed_available";
             public const string IsPremium = "is_premium";
             public const string IsPremiumAvailable = "is_premium_available";
             public const string LanguagePackDatabasePath = "language_pack_database_path";
@@ -2848,6 +2873,7 @@ namespace Telegram.Services
             public const string MillionGramToUsdRate = "million_gram_to_usd_rate";
             public const string MonthlySentStoryCountMax = "monthly_sent_story_count_max";
             public const string MyId = "my_id";
+            public const string NeedPremiumForNewsfeed = "need_premium_for_newsfeed";
             public const string NotificationGroupCountMax = "notification_group_count_max";
             public const string NotificationGroupSizeMax = "notification_group_size_max";
             public const string NotificationSoundCountMax = "notification_sound_count_max";

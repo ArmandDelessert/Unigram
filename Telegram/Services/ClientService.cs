@@ -4417,8 +4417,15 @@ namespace Telegram.Services
                     {
                         if (_supergroups.TryGetValue(updateSupergroup.Supergroup.Id, out Supergroup value))
                         {
+                            var isMember = value.IsMember();
+
                             value.Update(updateSupergroup.Supergroup);
                             updateSupergroup.Supergroup = value;
+
+                            if (isMember != value.IsMember())
+                            {
+                                _aggregator.Publish(new UpdateSupergroupIsMember(value.Id, !isMember));
+                            }
                         }
                         else
                         {

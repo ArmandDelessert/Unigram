@@ -1,0 +1,567 @@
+//
+// Copyright (c) Fela Ameghino 2015-2026
+//
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Telegram.Collections;
+using Telegram.Services;
+using Telegram.Td.Api;
+
+namespace Telegram.ViewModels.News
+{
+    public abstract partial class NewsFeedCollection : IncrementalCollection<NewsFeedEntry>
+    {
+        protected const int PageSize = 30;
+
+        protected readonly IClientService _clientService;
+
+        // Bumped on Restart. A load compares it after its await: rows it would add belong to the
+        // list that was restarted away.
+        private int _generation;
+
+        protected NewsFeedCollection(IClientService clientService)
+        {
+            _clientService = clientService;
+        }
+
+        protected int Generation => _generation;
+
+        public override void Restart()
+        {
+            _generation++;
+            base.Restart();
+        }
+
+        /// <summary>
+        /// Gives the message its new content and replaces its row, which renders it again.
+        /// </summary>
+        public void UpdateContent(long chatId, long messageId, MessageContent content)
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                var message = this[i].Find(chatId, messageId);
+                if (message != null)
+                {
+                    message.Content = content;
+                    this[i] = this[i].Rebuild();
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Returns the row holding the message, for the list to refresh its counters, or null.
+        /// </summary>
+        public NewsFeedEntry UpdateInteractionInfo(long chatId, long messageId, MessageInteractionInfo interactionInfo)
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                var entry = this[i];
+
+                var message = entry.Find(chatId, messageId);
+                if (message != null)
+                {
+                    message.InteractionInfo = interactionInfo;
+
+                    if (entry.ViewModel != null && entry.Message == message)
+                    {
+                        entry.ViewModel.InteractionInfo = interactionInfo;
+                    }
+
+                    return entry;
+                }
+            }
+
+            return null;
+        }
+
+        public void Delete(long chatId, ISet<long> messageIds)
+        {
+            for (int i = Count - 1; i >= 0; i--)
+            {
+                var entry = this[i];
+
+                var left = entry.Without(chatId, messageIds);
+                if (left == null)
+                {
+                    RemoveAt(i);
+                }
+                else if (left != entry)
+                {
+                    this[i] = left;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// For you: pages of recommendations. Every request hands out new ones, so a page is just the next
+    /// request, deduplicated against what is listed.
+    /// </summary>
+    public partial class NewsForYouCollection : NewsFeedCollection
+    {
+        // On coming back, the list is topped up with new recommendations at most this often.
+        private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(10);
+
+        private readonly HashSet<MessageKey> _listed = new();
+
+        private bool _refresh;
+        private bool _refreshingTop;
+
+        private DateTime _refreshed;
+
+        public NewsForYouCollection(IClientService clientService)
+            : base(clientService)
+        {
+        }
+
+        public void Reload()
+        {
+            _refresh = true;
+            Restart();
+        }
+
+        public override void Restart()
+        {
+            _listed.Clear();
+            _refreshingTop = false;
+            base.Restart();
+        }
+
+        protected override async Task<IncrementalLoadResult> OnLoadMoreItemsAsync(uint count)
+        {
+            var refresh = _refresh;
+            _refresh = false;
+
+            var initial = Count == 0;
+            var generation = Generation;
+
+            var response = await _clientService.SendAsync(new GetRecommendedNewsfeed(PageSize, refresh));
+            if (generation != Generation || response is not NewsfeedRecommendations recommendations)
+            {
+                return new IncrementalLoadResult(0, false);
+            }
+
+            if (initial)
+            {
+                _refreshed = DateTime.Now;
+            }
+
+            var added = 0u;
+
+            foreach (var item in recommendations.Items)
+            {
+                var entry = CreateEntry(recommendations.RecommendationId, item);
+                if (entry != null)
+                {
+                    Add(entry);
+                    added++;
+                }
+
+                // The interests block (part F) is kept only from the first page.
+            }
+
+            return new IncrementalLoadResult(added, recommendations.Items.Count > 0);
+        }
+
+        /// <summary>
+        /// Puts new recommendations above the listed ones, if the list was last refreshed long enough
+        /// ago. The rows on screen stay where they are.
+        /// </summary>
+        public async Task RefreshTopAsync()
+        {
+            if (Count == 0 || _refreshingTop || DateTime.Now - _refreshed < RefreshInterval)
+            {
+                return;
+            }
+
+            _refreshingTop = true;
+
+            var generation = Generation;
+            var response = await _clientService.SendAsync(new GetRecommendedNewsfeed(PageSize, false));
+
+            if (generation != Generation)
+            {
+                return;
+            }
+
+            _refreshingTop = false;
+
+            if (response is not NewsfeedRecommendations recommendations)
+            {
+                return;
+            }
+
+            _refreshed = DateTime.Now;
+
+            var index = 0;
+
+            foreach (var item in recommendations.Items)
+            {
+                var entry = CreateEntry(recommendations.RecommendationId, item);
+                if (entry != null)
+                {
+                    Insert(index++, entry);
+                }
+            }
+        }
+
+        // Null for an item already listed, or one with no row.
+        private NewsFeedEntry CreateEntry(long recommendationId, NewsfeedItem item)
+        {
+            if (item is NewsfeedItemMessage message)
+            {
+                if (_listed.Add(new MessageKey(message.Message.ChatId, message.Message.Id)))
+                {
+                    return new NewsFeedEntry(message, new NewsfeedRecommendation(recommendationId, message.RecommendationRank));
+                }
+            }
+            else if (item is NewsfeedItemMessageAlbum album && album.Messages.Count > 0)
+            {
+                if (_listed.Add(new MessageKey(album.Messages[0].ChatId, album.Messages[0].Id)))
+                {
+                    return new NewsFeedEntry(album, new NewsfeedRecommendation(recommendationId, album.FirstRecommendationRank));
+                }
+            }
+
+            return null;
+        }
+
+        private readonly record struct MessageKey(long ChatId, long MessageId);
+    }
+
+    /// <summary>
+    /// Added: the channels' posts newest first, opened at the read position and paged both ways
+    /// from there. Older pages come through incremental loading, newer ones through
+    /// <see cref="LoadNewerAsync"/> as the list nears its top.
+    /// </summary>
+    public partial class NewsAddedCollection : NewsFeedCollection
+    {
+        private readonly int _chatFolderId;
+
+        private bool _hasNewer;
+        private bool _loadingNewer;
+
+        public NewsAddedCollection(IClientService clientService, int chatFolderId)
+            : base(clientService)
+        {
+            _chatFolderId = chatFolderId;
+        }
+
+        public int ChatFolderId => _chatFolderId;
+
+        /// <summary>
+        /// Whether there are posts newer than the top row that the list does not hold yet.
+        /// </summary>
+        public bool HasNewer => _hasNewer;
+
+        /// <summary>
+        /// Raised with the entry at the read position once the first page holds it.
+        /// </summary>
+        public event EventHandler<NewsFeedEntry> ReadPositionLoaded;
+
+        public override void Restart()
+        {
+            _hasNewer = false;
+            _loadingNewer = false;
+            base.Restart();
+        }
+
+        protected override async Task<IncrementalLoadResult> OnLoadMoreItemsAsync(uint count)
+        {
+            var initial = Count == 0;
+            var generation = Generation;
+
+            // The first page starts at the read post, which offset 0 includes, so the read post is
+            // its first row; the newer ones above it come through LoadNewerAsync. Every later page
+            // continues from the oldest post held, which the response repeats.
+            Td.Api.Object response;
+            if (initial)
+            {
+                response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, null, true, 0, PageSize));
+            }
+            else
+            {
+                response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, this[Count - 1].OldestPosition, false, 0, PageSize));
+            }
+
+            if (generation != Generation || response is not Td.Api.Messages messages)
+            {
+                return new IncrementalLoadResult(0, false);
+            }
+
+            var oldest = initial ? null : this[Count - 1].OldestPosition;
+            var older = new List<Message>(messages.MessagesValue.Count);
+
+            foreach (var message in messages.MessagesValue)
+            {
+                if (message != null && (oldest == null || Compare(message, oldest) > 0))
+                {
+                    older.Add(message);
+                }
+            }
+
+            var groups = Group(older);
+            var added = 0u;
+
+            foreach (var group in groups)
+            {
+                if (Count > 0 && TryMerge(Count - 1, group))
+                {
+                    continue;
+                }
+
+                Add(CreateEntry(group));
+                added++;
+            }
+
+            if (initial && Count > 0)
+            {
+                _hasNewer = true;
+                ReadPositionLoaded?.Invoke(this, this[0]);
+            }
+
+            return new IncrementalLoadResult(added, older.Count > 0);
+        }
+
+        public async Task LoadNewerAsync()
+        {
+            if (!_hasNewer || _loadingNewer || Count == 0)
+            {
+                return;
+            }
+
+            _loadingNewer = true;
+
+            var generation = Generation;
+            var newest = this[0].NewestPosition;
+
+            // A negative offset asks for that many posts newer than the position, ahead of the
+            // position itself; anything not newer than the newest held is dropped below.
+            var response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, newest, false, -PageSize, PageSize));
+
+            // Restarted while this was in flight: the list it was loading for is gone.
+            if (generation != Generation)
+            {
+                return;
+            }
+
+            _loadingNewer = false;
+
+            if (response is not Td.Api.Messages messages)
+            {
+                _hasNewer = false;
+                return;
+            }
+
+            _hasNewer = InsertNewer(messages.MessagesValue, this[0].NewestPosition) > 0;
+        }
+
+        /// <summary>
+        /// Asks for the newest posts and puts the ones the list lacks above the rows on screen, which
+        /// stay where they are. A full page that doesn't reach the top row only marks that there are
+        /// newer posts: inserting it would leave a hole below it.
+        /// </summary>
+        public async Task RefreshTopAsync()
+        {
+            if (_loadingNewer || Count == 0)
+            {
+                return;
+            }
+
+            _loadingNewer = true;
+
+            var generation = Generation;
+            var newest = this[0].NewestPosition;
+
+            var response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, null, false, 0, PageSize));
+
+            if (generation != Generation)
+            {
+                return;
+            }
+
+            _loadingNewer = false;
+
+            if (response is not Td.Api.Messages messages || Count == 0)
+            {
+                return;
+            }
+
+            var reached = false;
+
+            foreach (var message in messages.MessagesValue)
+            {
+                if (message != null && Compare(message, newest) >= 0)
+                {
+                    reached = true;
+                    break;
+                }
+            }
+
+            if (reached || messages.MessagesValue.Count < PageSize)
+            {
+                InsertNewer(messages.MessagesValue, this[0].NewestPosition);
+                _hasNewer = false;
+            }
+            else
+            {
+                _hasNewer = true;
+            }
+        }
+
+        /// <summary>
+        /// A post that has just arrived. It goes on top only when the list holds everything newer than
+        /// its top row; otherwise loading the newer pages brings it.
+        /// </summary>
+        public void InsertNew(Message message)
+        {
+            if (_hasNewer || _loadingNewer || Count == 0 || Compare(message, this[0].NewestPosition) >= 0)
+            {
+                return;
+            }
+
+            var group = new List<Message>(1) { message };
+
+            if (TryMerge(0, group) is false)
+            {
+                Insert(0, CreateEntry(group));
+            }
+        }
+
+        /// <summary>
+        /// Removes the posts of a channel the user left.
+        /// </summary>
+        public void RemoveSupergroup(long supergroupId)
+        {
+            for (int i = Count - 1; i >= 0; i--)
+            {
+                if (_clientService.TryGetChat(this[i].Message.ChatId, out Chat chat) && chat.Type is ChatTypeSupergroup supergroup && supergroup.SupergroupId == supergroupId)
+                {
+                    RemoveAt(i);
+                }
+            }
+        }
+
+        // Returns how many of the messages were newer than the position.
+        private int InsertNewer(IReadOnlyList<Message> messages, NewsfeedPosition newest)
+        {
+            var newer = new List<Message>(messages.Count);
+
+            foreach (var message in messages)
+            {
+                if (message != null && Compare(message, newest) < 0)
+                {
+                    newer.Add(message);
+                }
+            }
+
+            var groups = Group(newer);
+
+            // Inserted from the oldest up, each at the top, one notification per row.
+            for (int i = groups.Count - 1; i >= 0; i--)
+            {
+                if (Count > 0 && TryMerge(0, groups[i]))
+                {
+                    continue;
+                }
+
+                Insert(0, CreateEntry(groups[i]));
+            }
+
+            return newer.Count;
+        }
+
+        // Consecutive posts of one album become one group. The feed is newest first, so a group
+        // collects its album in decreasing identifier order.
+        private static List<List<Message>> Group(List<Message> messages)
+        {
+            var groups = new List<List<Message>>(messages.Count);
+
+            foreach (var message in messages)
+            {
+                var last = groups.Count > 0 ? groups[^1][0] : null;
+                if (last != null && message.MediaAlbumId != 0 && last.MediaAlbumId == message.MediaAlbumId && last.ChatId == message.ChatId)
+                {
+                    groups[^1].Add(message);
+                }
+                else
+                {
+                    groups.Add(new List<Message>(1) { message });
+                }
+            }
+
+            return groups;
+        }
+
+        private static NewsFeedEntry CreateEntry(List<Message> group)
+        {
+            if (group.Count == 1)
+            {
+                return new NewsFeedEntry(new NewsfeedItemMessage(group[0], 0), null);
+            }
+
+            group.Reverse();
+            return new NewsFeedEntry(new NewsfeedItemMessageAlbum(new Vector<Message>(group), 0), null);
+        }
+
+        // An album can straddle two pages: its rest joins the entry already holding the other part,
+        // which is replaced in place.
+        private bool TryMerge(int index, List<Message> group)
+        {
+            var entry = this[index];
+            var first = group[0];
+
+            if (first.MediaAlbumId == 0 || entry.Message.MediaAlbumId != first.MediaAlbumId || entry.Message.ChatId != first.ChatId)
+            {
+                return false;
+            }
+
+            var messages = new List<Message>();
+
+            if (entry.Item is NewsfeedItemMessageAlbum album)
+            {
+                messages.AddRange(album.Messages);
+            }
+            else
+            {
+                messages.Add(entry.Message);
+            }
+
+            foreach (var message in group)
+            {
+                messages.Add(message);
+            }
+
+            messages.Sort(CompareIds);
+
+            this[index] = new NewsFeedEntry(new NewsfeedItemMessageAlbum(new Vector<Message>(messages), 0), null);
+            return true;
+        }
+
+        private static int CompareIds(Message x, Message y)
+        {
+            return x.Id.CompareTo(y.Id);
+        }
+
+        // Negative when the message comes before the position in the feed, i.e. is newer.
+        private static int Compare(Message message, NewsfeedPosition position)
+        {
+            if (message.Date != position.Date)
+            {
+                return position.Date.CompareTo(message.Date);
+            }
+            else if (message.ChatId != position.ChatId)
+            {
+                return position.ChatId.CompareTo(message.ChatId);
+            }
+
+            return position.MessageId.CompareTo(message.Id);
+        }
+    }
+}

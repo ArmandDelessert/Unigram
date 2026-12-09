@@ -38,6 +38,7 @@ using Telegram.ViewModels.Delegates;
 using Telegram.ViewModels.Drawers;
 using Telegram.Views.Create;
 using Telegram.Views.Host;
+using Telegram.Views.News;
 using Telegram.Views.Popups;
 using Telegram.Views.Settings;
 using Windows.ApplicationModel.DataTransfer;
@@ -3691,6 +3692,13 @@ namespace Telegram.Views
 
             flyout.CreateFlyoutItem(MenuItemSavedMessages, Strings.SavedMessages, Icons.Bookmark);
 
+            // There is no Premium feature to promote it with, so without Premium it isn't offered.
+            var options = ViewModel.ClientService.Options;
+            if (options.IsNewsfeedAvailable && (options.IsPremium || !options.NeedPremiumForNewsfeed))
+            {
+                flyout.CreateFlyoutItem(MenuItemNews, Strings.NewsTitle, Icons.News);
+            }
+
             if (ViewModel.ClientService.Options.CanUseTonWallet)
             {
                 flyout.CreateFlyoutItem(MenuItemWallet, Strings.WalletAttachMoney, Icons.Gram);
@@ -3810,6 +3818,11 @@ namespace Telegram.Views
         private void MenuItemSavedMessages()
         {
             ViewModel.NavigateToMyProfile(true);
+        }
+
+        private void MenuItemNews()
+        {
+            MasterDetail.NavigationService.Navigate(typeof(NewsPage));
         }
 
         private void MenuItemWallet()

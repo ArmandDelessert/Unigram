@@ -1,0 +1,398 @@
+//
+// Copyright (c) Fela Ameghino 2015-2026
+//
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Telegram.Common;
+using Telegram.Navigation;
+using Telegram.Navigation.Services;
+using Telegram.Services;
+using Telegram.Services.Settings;
+using Telegram.Td.Api;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Navigation;
+
+namespace Telegram.ViewModels.News
+{
+    public enum NewsFeedTab
+    {
+        ForYou,
+        Added
+    }
+
+    public partial class NewsViewModel : ViewModelBase, IHandle
+    {
+        private readonly IStorageService _storageService;
+
+        // The newest post known to be read in Added, and the one still to be sent as read. Reading
+        // goes as far as the list is scrolled and is sent once scrolling settles.
+        private NewsfeedPosition _readPosition;
+        private NewsfeedPosition _pendingRead;
+
+        private DispatcherTimer _readTimer;
+
+        public NewsViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator, IStorageService storageService)
+            : base(clientService, settingsService, aggregator)
+        {
+            _storageService = storageService;
+
+            ForYou = new NewsForYouCollection(clientService);
+            Added = new NewsAddedCollection(clientService, 0);
+            Added.ReadPositionLoaded += OnReadPositionLoaded;
+        }
+
+        public IStorageService StorageService => _storageService;
+
+        public NewsForYouCollection ForYou { get; }
+
+        public NewsAddedCollection Added { get; }
+
+        public NewsFeedCollection Items => _selectedTab == NewsFeedTab.Added ? Added : ForYou;
+
+        /// <summary>
+        /// Raised with a row whose counters changed, for the list to refresh it in place.
+        /// </summary>
+        public event EventHandler<NewsFeedEntry> InteractionInfoChanged;
+
+        private NewsFeedTab _selectedTab;
+        public NewsFeedTab SelectedTab
+        {
+            get => _selectedTab;
+            set
+            {
+                if (_selectedTab != value)
+                {
+                    if (_selectedTab == NewsFeedTab.Added)
+                    {
+                        SendRead();
+                    }
+
+                    _selectedTab = value;
+                    RaisePropertyChanged();
+                    RaisePropertyChanged(nameof(Items));
+
+                    RefreshTop();
+                }
+            }
+        }
+
+        public NewsLayout Layout
+        {
+            get => Settings.News.Layout;
+            set
+            {
+                if (Settings.News.Layout != value)
+                {
+                    Settings.News.Layout = value;
+                    RaisePropertyChanged();
+                }
+            }
+        }
+
+        protected override Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
+        {
+            // The page is cached, so coming back, or opening News again, finds the lists as they
+            // were left: only what is new goes on top.
+            RefreshTop();
+
+            return Task.CompletedTask;
+        }
+
+        // Not the base, which unsubscribes: the page stays cached while a post is open, and what
+        // happens meanwhile, a channel joined from it above all, must reach the lists. The aggregator
+        // holds subscribers weakly, so this ends with the page leaving the cache.
+        public override void NavigatedFrom(NavigationState suspensionState, bool suspending)
+        {
+            OnNavigatedFrom(suspensionState, suspending);
+        }
+
+        protected override void OnNavigatedFrom(NavigationState suspensionState, bool suspending)
+        {
+            SendRead();
+        }
+
+        public override void Subscribe()
+        {
+            Aggregator.Subscribe<UpdateNewMessage>(this, Handle)
+                .Subscribe<UpdateDeleteMessages>(Handle)
+                .Subscribe<UpdateMessageContent>(Handle)
+                .Subscribe<UpdateMessageInteractionInfo>(Handle)
+                .Subscribe<UpdateNewsfeedReadPosition>(Handle)
+                .Subscribe<UpdateSupergroupIsMember>(Handle);
+        }
+
+        public void Reload()
+        {
+            if (_selectedTab == NewsFeedTab.ForYou)
+            {
+                ForYou.Reload();
+            }
+            else
+            {
+                Added.Restart();
+            }
+        }
+
+        private void RefreshTop()
+        {
+            if (_selectedTab == NewsFeedTab.ForYou)
+            {
+                _ = ForYou.RefreshTopAsync();
+            }
+            else
+            {
+                _ = Added.RefreshTopAsync();
+            }
+        }
+
+        #region Read position
+
+        private void OnReadPositionLoaded(object sender, NewsFeedEntry entry)
+        {
+            var position = entry.NewestPosition;
+            if (_readPosition == null || NewsFeedEntry.Compare(position, _readPosition) < 0)
+            {
+                _readPosition = position;
+            }
+        }
+
+        /// <summary>
+        /// Called with the top visible row of Added on every view change: a row newer than the read
+        /// position moves it there.
+        /// </summary>
+        public void SetTopEntry(NewsFeedEntry entry)
+        {
+            var position = entry.NewestPosition;
+            if (_readPosition != null && NewsFeedEntry.Compare(position, _readPosition) >= 0)
+            {
+                return;
+            }
+
+            _readPosition = position;
+            _pendingRead = position;
+
+            if (_readTimer == null)
+            {
+                _readTimer = new DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(500)
+                };
+
+                _readTimer.Tick += OnReadTimerTick;
+            }
+
+            _readTimer.Stop();
+            _readTimer.Start();
+        }
+
+        private void OnReadTimerTick(object sender, object e)
+        {
+            SendRead();
+        }
+
+        private void SendRead()
+        {
+            _readTimer?.Stop();
+
+            if (_pendingRead != null)
+            {
+                ClientService.Send(new ReadNewsfeed(Added.ChatFolderId, _pendingRead));
+                _pendingRead = null;
+            }
+        }
+
+        #endregion
+
+        #region Updates
+
+        public void Handle(UpdateNewsfeedReadPosition update)
+        {
+            if (update.ChatFolderId != Added.ChatFolderId || update.ReadPosition == null)
+            {
+                return;
+            }
+
+            BeginOnUIThread(() =>
+            {
+                if (_readPosition == null || NewsFeedEntry.Compare(update.ReadPosition, _readPosition) < 0)
+                {
+                    _readPosition = update.ReadPosition;
+                }
+            });
+        }
+
+        public void Handle(UpdateNewMessage update)
+        {
+            var message = update.Message;
+            if (message.SchedulingState != null || message.SendingState != null || !IsJoinedChannel(message.ChatId))
+            {
+                return;
+            }
+
+            BeginOnUIThread(() => Added.InsertNew(message));
+        }
+
+        public void Handle(UpdateDeleteMessages update)
+        {
+            if (update.FromCache || !update.IsPermanent || !IsChannel(update.ChatId))
+            {
+                return;
+            }
+
+            var messageIds = new HashSet<long>(update.MessageIds);
+
+            BeginOnUIThread(() =>
+            {
+                ForYou.Delete(update.ChatId, messageIds);
+                Added.Delete(update.ChatId, messageIds);
+            });
+        }
+
+        public void Handle(UpdateMessageContent update)
+        {
+            if (!IsChannel(update.ChatId))
+            {
+                return;
+            }
+
+            BeginOnUIThread(() =>
+            {
+                ForYou.UpdateContent(update.ChatId, update.MessageId, update.NewContent);
+                Added.UpdateContent(update.ChatId, update.MessageId, update.NewContent);
+            });
+        }
+
+        public void Handle(UpdateMessageInteractionInfo update)
+        {
+            if (!IsChannel(update.ChatId))
+            {
+                return;
+            }
+
+            BeginOnUIThread(() =>
+            {
+                var forYou = ForYou.UpdateInteractionInfo(update.ChatId, update.MessageId, update.InteractionInfo);
+                if (forYou != null)
+                {
+                    InteractionInfoChanged?.Invoke(this, forYou);
+                }
+
+                var added = Added.UpdateInteractionInfo(update.ChatId, update.MessageId, update.InteractionInfo);
+                if (added != null)
+                {
+                    InteractionInfoChanged?.Invoke(this, added);
+                }
+            });
+        }
+
+        public void Handle(UpdateSupergroupIsMember update)
+        {
+            if (!ClientService.TryGetSupergroup(update.SupergroupId, out Supergroup supergroup) || !supergroup.IsChannel)
+            {
+                return;
+            }
+
+            BeginOnUIThread(() =>
+            {
+                // Left: its posts go. Joined: they belong all through the feed, not only on top.
+                if (update.IsMember)
+                {
+                    if (Added.Count > 0)
+                    {
+                        Added.Restart();
+                    }
+                }
+                else
+                {
+                    Added.RemoveSupergroup(update.SupergroupId);
+                }
+            });
+        }
+
+        private bool IsChannel(long chatId)
+        {
+            return ClientService.TryGetChat(chatId, out Chat chat)
+                && chat.Type is ChatTypeSupergroup { IsChannel: true };
+        }
+
+        private bool IsJoinedChannel(long chatId)
+        {
+            return ClientService.TryGetChat(chatId, out Chat chat)
+                && chat.Type is ChatTypeSupergroup { IsChannel: true }
+                && ClientService.TryGetSupergroup(chat, out Supergroup supergroup)
+                && supergroup.IsMember();
+        }
+
+        #endregion
+
+        public void Open(NewsFeedEntry entry)
+        {
+            var message = entry.Message;
+
+            SendEvent(entry, message.ChatId, message.Id, new NewsfeedActionOpenMessage());
+            NavigationService.NavigateToChat(message.ChatId, message: message.Id);
+        }
+
+        public void SendEvent(NewsFeedEntry entry, long chatId, long messageId, NewsfeedAction action)
+        {
+            ClientService.Send(new SendNewsfeedEvent(chatId, messageId, action, 0, new MessageSourceNewsfeed(), entry.Recommendation));
+        }
+
+        /// <summary>
+        /// The message an expanded row renders, built the first time the entry is shown expanded and
+        /// kept with it. An album becomes one <see cref="MessageAlbum"/> holding its messages, as in
+        /// chat history.
+        /// </summary>
+        public MessageViewModel GetMessage(NewsFeedEntry entry)
+        {
+            if (entry.ViewModel != null)
+            {
+                return entry.ViewModel;
+            }
+
+            var chat = ClientService.GetChat(entry.Message.ChatId);
+
+            // Held by the entry: a message keeps its delegate only through a weak reference.
+            var delegato = new NewsMessageDelegate(this, entry, chat);
+
+            MessageViewModel message;
+
+            if (entry.Item is NewsfeedItemMessageAlbum album)
+            {
+                var first = album.Messages[0];
+                var content = new MessageAlbum(first.Content is MessagePhoto or MessageVideo);
+
+                message = new MessageViewModel(ClientService, delegato, chat, null, null, new Message
+                {
+                    ChatId = first.ChatId,
+                    Content = content,
+                    Date = first.Date,
+                    SenderId = first.SenderId,
+                    ForwardInfo = first.ForwardInfo
+                });
+
+                foreach (var child in album.Messages)
+                {
+                    content.Messages.Add(new MessageViewModel(ClientService, delegato, chat, null, null, child, true));
+                }
+
+                content.Invalidate();
+                message.UpdateAlbum(content.Messages[0]);
+            }
+            else
+            {
+                message = new MessageViewModel(ClientService, delegato, chat, null, null, entry.Message, true);
+            }
+
+            entry.Delegate = delegato;
+            entry.ViewModel = message;
+
+            return message;
+        }
+    }
+}

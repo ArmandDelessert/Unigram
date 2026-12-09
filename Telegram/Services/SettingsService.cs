@@ -24,6 +24,7 @@ namespace Telegram.Services
         AutoDownloadSettings AutoDownload { get; set; }
         VideoSettings Video { get; }
         StorySettings Stories { get; }
+        NewsSettings News { get; }
 
         bool HideArchivedChats { get; set; }
         bool HideRichPasteToast { get; set; }
@@ -130,6 +131,9 @@ namespace Telegram.Services
 
         private StorySettings _stories;
         public StorySettings Stories => _stories ??= new StorySettings(_own);
+
+        private NewsSettings _news;
+        public NewsSettings News => _news ??= new NewsSettings(_own);
 
         private bool? _useTestDC;
         public bool UseTestDC

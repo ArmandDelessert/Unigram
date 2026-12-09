@@ -13746,4 +13746,27 @@
     <string name="LandingTipsClosed">Closed</string>
     <string name="LandingTipsChatsEmpty">Nothing here yet.</string>
     <string name="LandingTipsChatsInfo">Use {0} to enter **search** mode.</string>
+    <string name="NewsTitle">News</string>
+    <string name="NewsForYou">For you</string>
+    <string name="NewsReloadFeed">Reload Feed</string>
+    <string name="NewsInteresting">Interesting</string>
+    <string name="NewsNotInterested">Not Interested</string>
+    <string name="NewsInterestingDone">You will see more posts like this.</string>
+    <string name="NewsNotInterestedDone">You will see fewer posts like this.</string>
+    <string name="NewsCompact">Compact</string>
+    <string name="NewsExpanded">Expanded</string>
+    <string name="NewsExpandPost">Expand</string>
+    <string name="NewsCollapsePost">Collapse</string>
+    <string name="NewsInterests">What are you interested in?</string>
+    <string name="NewsEmpty">No news yet</string>
+    <string name="NewsCaughtUpTitle">You\'re all caught up!</string>
+    <string name="NewsCaughtUpSubtitle">The world can wait. Go live a little.</string>
+    <string name="NewsCaughtUpTitleScroll">Nothing left to scroll.</string>
+    <string name="NewsCaughtUpSubtitleScroll">Go make some news of your own.</string>
+    <string name="NewsCaughtUpTitleHeadlines">No more headlines!</string>
+    <string name="NewsCaughtUpSubtitleHeadlines">Your brain deserves a little vacation.</string>
+    <string name="NewsAddedEmpty">Posts from channels you add will appear here.</string>
+    <string name="NewsSaveInterests">Save Interests</string>
+    <string name="NewsInterestsSaved">Interests saved</string>
+    <string name="NewsInterestsError">Could not save your interests. Please try again.</string>
 </resources>

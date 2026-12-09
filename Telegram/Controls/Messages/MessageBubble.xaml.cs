@@ -2097,11 +2097,23 @@ namespace Telegram.Controls.Messages
             //    UpdateAttach(message);
             //}
 
-            Media.Child = content switch
+            Media.Child = CreateContent(message, content, _contentRecyclePool);
+
+            _trackPointerAllowed = Media.Child is StickerContent or AnimationContent;
+            UpdateTrackPointer();
+        }
+
+        /// <summary>
+        /// Builds the control that renders <paramref name="content"/>, which is either the message's
+        /// content or the content generated for it. An album takes its children from the pool.
+        /// </summary>
+        public static UIElement CreateContent(MessageViewModel message, MessageContent content, MessageContentRecyclePool recyclePool)
+        {
+            return content switch
             {
                 MessageText textMessage when textMessage.LinkPreview != null => /*textMessage.LinkPreview.InstantViewVersion != 0 ? new InstantContent(message) :*/ new WebPageContent(message),
                 MessageRichMessage => new InstantContent(message),
-                MessageAlbum => new AlbumContent(message, _contentRecyclePool),
+                MessageAlbum => new AlbumContent(message, recyclePool),
                 MessagePaidAlbum => new PaidMediaContent(message),
                 MessageAnimation => new AnimationContent(message),
                 MessageAudio => new AudioContent(message),
@@ -2136,9 +2148,6 @@ namespace Telegram.Controls.Messages
                 MessageWidget => new WidgetContent(message),
                 _ => null
             };
-
-            _trackPointerAllowed = Media.Child is StickerContent or AnimationContent;
-            UpdateTrackPointer();
         }
 
         private bool _trackPointerAllowed;
