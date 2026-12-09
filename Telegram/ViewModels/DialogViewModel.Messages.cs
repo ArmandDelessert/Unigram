@@ -271,11 +271,7 @@ namespace Telegram.ViewModels
 
                 ClearComposer();
 
-                // In another chat the server quotes a rich message itself, from its start, and
-                // takes no quote of one from the client.
-                var input = quote.RichTexts.Count > 0 ? null : quote.ToInput();
-
-                var confirm = await ShowPopupAsync(new ChooseChatsPopup(), new ChooseChatsConfigurationReplyToMessage(message, input));
+                var confirm = await ShowPopupAsync(new ChooseChatsPopup(), new ChooseChatsConfigurationReplyToMessage(message, quote.ToInput()));
                 if (confirm != ModalPopupResult.Primary)
                 {
                     ComposerHeader = header;
