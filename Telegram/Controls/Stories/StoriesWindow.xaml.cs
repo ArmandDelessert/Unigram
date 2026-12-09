@@ -403,13 +403,18 @@ namespace Telegram.Controls.Stories
                 return;
             }
 
-            if (ChannelInteractions.Visibility == Visibility.Visible)
+            if (Interactions.Visibility == Visibility.Visible)
+            {
+                Interactions.Update(story, _viewModel.Items[_index].IsFromList);
+            }
+            else if (ChannelInteractions.Visibility == Visibility.Visible)
             {
                 ChannelInteractions.Update(story);
             }
             else if (TextArea.Visibility == Visibility.Visible)
             {
                 ButtonReact.SetReaction(story);
+                UpdateShareButton(story);
             }
 
             ActiveCard?.UpdateSuggestedReactions(story);
@@ -495,7 +500,7 @@ namespace Telegram.Controls.Stories
                             ChannelInteractions.Visibility = Visibility.Collapsed;
                             TextArea.Visibility = Visibility.Collapsed;
 
-                            Interactions.Update(selectedItem);
+                            Interactions.Update(selectedItem, viewModel.Items[real].IsFromList);
                             LiveInteractions.Unload();
                         }
                         else if (selectedItem.Chat.Type is ChatTypeSupergroup || !selectedItem.CanBeReplied)
@@ -516,6 +521,7 @@ namespace Telegram.Controls.Stories
                             TextArea.Visibility = Visibility.Visible;
 
                             ButtonReact.SetReaction(selectedItem);
+                            UpdateShareButton(selectedItem);
                             LiveInteractions.Unload();
                         }
                         else
@@ -1734,6 +1740,13 @@ namespace Telegram.Controls.Stories
 
         private bool _oldEmpty = true;
 
+        private void UpdateShareButton(StoryViewModel story)
+        {
+            ButtonShare.Visibility = story is { CanBeForwarded: true } && TextField.IsEmpty
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
         private void CheckButtonsVisibility()
         {
             var empty = TextField.IsEmpty;
@@ -1747,6 +1760,8 @@ namespace Telegram.Controls.Stories
                 ButtonReact.Visibility = empty
                     ? Visibility.Visible
                     : Visibility.Collapsed;
+
+                UpdateShareButton(GetSelectedStory());
             }
 
             FrameworkElement elementHide = null;

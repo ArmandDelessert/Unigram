@@ -6149,6 +6149,7 @@
     <string name="DeleteStoriesSubtitle_other">Are you sure you want to delete {0} stories?</string>
 
     <string name="NobodyViews">No views yet</string>
+    <string name="NobodyViewsArchived">No views available</string>
 
 
     <string name="MyStory">My Story</string>
