@@ -36,6 +36,13 @@ namespace Telegram.ViewModels.News
 
         private DispatcherTimer _readTimer;
 
+        // The query typed, and whether its results are what the list shows: they replace the tab
+        // only once the first search is sent, and the tab comes back as soon as the field is empty.
+        private string _query = string.Empty;
+        private bool _searching;
+
+        private DispatcherTimer _searchTimer;
+
         public NewsViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator, IStorageService storageService)
             : base(clientService, settingsService, aggregator)
         {
@@ -44,6 +51,7 @@ namespace Telegram.ViewModels.News
             ForYou = new NewsForYouCollection(clientService);
             Added = new NewsAddedCollection(clientService, 0);
             Added.ReadPositionLoaded += OnReadPositionLoaded;
+            Search = new NewsSearchCollection(clientService);
         }
 
         public IStorageService StorageService => _storageService;
@@ -52,7 +60,11 @@ namespace Telegram.ViewModels.News
 
         public NewsAddedCollection Added { get; }
 
-        public NewsFeedCollection Items => _selectedTab == NewsFeedTab.Added ? Added : ForYou;
+        public NewsSearchCollection Search { get; }
+
+        public NewsFeedCollection Items => _searching ? Search : _selectedTab == NewsFeedTab.Added ? Added : ForYou;
+
+        public bool IsSearching => _searching;
 
         /// <summary>
         /// Raised with a row whose counters changed, for the list to refresh it in place.
@@ -126,9 +138,65 @@ namespace Telegram.ViewModels.News
                 .Subscribe<UpdateSupergroupIsMember>(Handle);
         }
 
+        public string Query
+        {
+            get => _query;
+            set
+            {
+                var query = value?.Trim() ?? string.Empty;
+                if (query == _query)
+                {
+                    return;
+                }
+
+                _query = query;
+                _searchTimer?.Stop();
+
+                if (query.Length == 0)
+                {
+                    if (_searching)
+                    {
+                        _searching = false;
+                        RaisePropertyChanged(nameof(Items));
+                    }
+
+                    Search.Search(null);
+                    return;
+                }
+
+                if (_searchTimer == null)
+                {
+                    _searchTimer = new DispatcherTimer
+                    {
+                        Interval = TimeSpan.FromMilliseconds(500)
+                    };
+
+                    _searchTimer.Tick += OnSearchTimerTick;
+                }
+
+                _searchTimer.Start();
+            }
+        }
+
+        private void OnSearchTimerTick(object sender, object e)
+        {
+            _searchTimer.Stop();
+            Search.Search(_query);
+
+            if (!_searching)
+            {
+                _searching = true;
+                RaisePropertyChanged(nameof(Items));
+            }
+        }
+
         public void Reload()
         {
-            if (_selectedTab == NewsFeedTab.ForYou)
+            if (_searching)
+            {
+                Search.Search(_query);
+            }
+            else if (_selectedTab == NewsFeedTab.ForYou)
             {
                 ForYou.Reload();
             }
@@ -250,6 +318,7 @@ namespace Telegram.ViewModels.News
             {
                 ForYou.Delete(update.ChatId, messageIds);
                 Added.Delete(update.ChatId, messageIds);
+                Search.Delete(update.ChatId, messageIds);
             });
         }
 
@@ -264,6 +333,7 @@ namespace Telegram.ViewModels.News
             {
                 ForYou.UpdateContent(update.ChatId, update.MessageId, update.NewContent);
                 Added.UpdateContent(update.ChatId, update.MessageId, update.NewContent);
+                Search.UpdateContent(update.ChatId, update.MessageId, update.NewContent);
             });
         }
 
@@ -286,6 +356,12 @@ namespace Telegram.ViewModels.News
                 if (added != null)
                 {
                     InteractionInfoChanged?.Invoke(this, added);
+                }
+
+                var search = Search.UpdateInteractionInfo(update.ChatId, update.MessageId, update.InteractionInfo);
+                if (search != null)
+                {
+                    InteractionInfoChanged?.Invoke(this, search);
                 }
             });
         }

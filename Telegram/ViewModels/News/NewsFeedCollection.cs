@@ -14,6 +14,15 @@ using Telegram.Td.Api;
 
 namespace Telegram.ViewModels.News
 {
+    public enum NewsFeedState
+    {
+        Loading,
+        Loaded,
+        Ended,
+        Empty,
+        Failed
+    }
+
     public abstract partial class NewsFeedCollection : IncrementalCollection<NewsFeedEntry>
     {
         protected const int PageSize = 30;
@@ -31,11 +40,64 @@ namespace Telegram.ViewModels.News
 
         protected int Generation => _generation;
 
+        private NewsFeedState _state;
+        public NewsFeedState State
+        {
+            get => _state;
+            private set
+            {
+                Set(ref _state, value);
+            }
+        }
+
         public override void Restart()
         {
             _generation++;
+            State = NewsFeedState.Loading;
             base.Restart();
         }
+
+        protected IncrementalLoadResult Loaded(uint added, bool hasMoreItems)
+        {
+            State = Count == 0
+                ? NewsFeedState.Empty
+                : hasMoreItems ? NewsFeedState.Loaded : NewsFeedState.Ended;
+
+            return new IncrementalLoadResult(added, hasMoreItems);
+        }
+
+        // A failed later page keeps the rows there are, and the list just stops.
+        protected IncrementalLoadResult Failed()
+        {
+            State = Count == 0
+                ? NewsFeedState.Failed
+                : NewsFeedState.Ended;
+
+            return new IncrementalLoadResult(0, false);
+        }
+
+        // Null for an item already in listed, or one with no row.
+        protected static NewsFeedEntry CreateEntry(long recommendationId, NewsfeedItem item, HashSet<MessageKey> listed)
+        {
+            if (item is NewsfeedItemMessage message)
+            {
+                if (listed.Add(new MessageKey(message.Message.ChatId, message.Message.Id)))
+                {
+                    return new NewsFeedEntry(message, new NewsfeedRecommendation(recommendationId, message.RecommendationRank));
+                }
+            }
+            else if (item is NewsfeedItemMessageAlbum album && album.Messages.Count > 0)
+            {
+                if (listed.Add(new MessageKey(album.Messages[0].ChatId, album.Messages[0].Id)))
+                {
+                    return new NewsFeedEntry(album, new NewsfeedRecommendation(recommendationId, album.FirstRecommendationRank));
+                }
+            }
+
+            return null;
+        }
+
+        protected readonly record struct MessageKey(long ChatId, long MessageId);
 
         /// <summary>
         /// Gives the message its new content and replaces its row, which renders it again.
@@ -142,9 +204,14 @@ namespace Telegram.ViewModels.News
             var generation = Generation;
 
             var response = await _clientService.SendAsync(new GetRecommendedNewsfeed(PageSize, refresh));
-            if (generation != Generation || response is not NewsfeedRecommendations recommendations)
+            if (generation != Generation)
             {
                 return new IncrementalLoadResult(0, false);
+            }
+
+            if (response is not NewsfeedRecommendations recommendations)
+            {
+                return Failed();
             }
 
             if (initial)
@@ -156,7 +223,7 @@ namespace Telegram.ViewModels.News
 
             foreach (var item in recommendations.Items)
             {
-                var entry = CreateEntry(recommendations.RecommendationId, item);
+                var entry = CreateEntry(recommendations.RecommendationId, item, _listed);
                 if (entry != null)
                 {
                     Add(entry);
@@ -166,7 +233,7 @@ namespace Telegram.ViewModels.News
                 // The interests block (part F) is kept only from the first page.
             }
 
-            return new IncrementalLoadResult(added, recommendations.Items.Count > 0);
+            return Loaded(added, recommendations.Items.Count > 0);
         }
 
         /// <summary>
@@ -203,7 +270,7 @@ namespace Telegram.ViewModels.News
 
             foreach (var item in recommendations.Items)
             {
-                var entry = CreateEntry(recommendations.RecommendationId, item);
+                var entry = CreateEntry(recommendations.RecommendationId, item, _listed);
                 if (entry != null)
                 {
                     Insert(index++, entry);
@@ -211,28 +278,72 @@ namespace Telegram.ViewModels.News
             }
         }
 
-        // Null for an item already listed, or one with no row.
-        private NewsFeedEntry CreateEntry(long recommendationId, NewsfeedItem item)
-        {
-            if (item is NewsfeedItemMessage message)
-            {
-                if (_listed.Add(new MessageKey(message.Message.ChatId, message.Message.Id)))
-                {
-                    return new NewsFeedEntry(message, new NewsfeedRecommendation(recommendationId, message.RecommendationRank));
-                }
-            }
-            else if (item is NewsfeedItemMessageAlbum album && album.Messages.Count > 0)
-            {
-                if (_listed.Add(new MessageKey(album.Messages[0].ChatId, album.Messages[0].Id)))
-                {
-                    return new NewsFeedEntry(album, new NewsfeedRecommendation(recommendationId, album.FirstRecommendationRank));
-                }
-            }
+    }
 
-            return null;
+    /// <summary>
+    /// Recommendations relevant to a query, from either tab. One page: the search is not paged.
+    /// </summary>
+    public partial class NewsSearchCollection : NewsFeedCollection
+    {
+        private const int SearchLimit = 50;
+
+        private readonly HashSet<MessageKey> _listed = new();
+
+        private string _query;
+
+        public NewsSearchCollection(IClientService clientService)
+            : base(clientService)
+        {
         }
 
-        private readonly record struct MessageKey(long ChatId, long MessageId);
+        public string Query => _query;
+
+        public void Search(string query)
+        {
+            _query = query;
+            Restart();
+        }
+
+        public override void Restart()
+        {
+            _listed.Clear();
+            base.Restart();
+        }
+
+        protected override async Task<IncrementalLoadResult> OnLoadMoreItemsAsync(uint count)
+        {
+            if (string.IsNullOrEmpty(_query))
+            {
+                return new IncrementalLoadResult(0, false);
+            }
+
+            var generation = Generation;
+
+            var response = await _clientService.SendAsync(new SearchRecommendedNewsfeed(_query, SearchLimit));
+            if (generation != Generation)
+            {
+                return new IncrementalLoadResult(0, false);
+            }
+
+            if (response is not NewsfeedRecommendations recommendations)
+            {
+                return Failed();
+            }
+
+            var added = 0u;
+
+            foreach (var item in recommendations.Items)
+            {
+                var entry = CreateEntry(recommendations.RecommendationId, item, _listed);
+                if (entry != null)
+                {
+                    Add(entry);
+                    added++;
+                }
+            }
+
+            return Loaded(added, false);
+        }
     }
 
     /// <summary>
@@ -290,9 +401,14 @@ namespace Telegram.ViewModels.News
                 response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, this[Count - 1].OldestPosition, false, 0, PageSize));
             }
 
-            if (generation != Generation || response is not Td.Api.Messages messages)
+            if (generation != Generation)
             {
                 return new IncrementalLoadResult(0, false);
+            }
+
+            if (response is not Td.Api.Messages messages)
+            {
+                return Failed();
             }
 
             var oldest = initial ? null : this[Count - 1].OldestPosition;
@@ -326,7 +442,7 @@ namespace Telegram.ViewModels.News
                 ReadPositionLoaded?.Invoke(this, this[0]);
             }
 
-            return new IncrementalLoadResult(added, older.Count > 0);
+            return Loaded(added, older.Count > 0);
         }
 
         public async Task LoadNewerAsync()

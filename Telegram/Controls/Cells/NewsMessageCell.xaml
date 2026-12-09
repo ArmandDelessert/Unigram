@@ -9,50 +9,45 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:NewsMessageCell">
-                    <Border Background="{ThemeResource SettingsItemBackground}"
-                            BorderBrush="{ThemeResource SettingsItemBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12,8">
-                        <local:NewsMessagePanel x:Name="Panel">
-                            <controls:ProfilePicture x:Name="Photo"
-                                                     Size="48" />
-                            <TextBlock x:Name="TitleLabel"
-                                       MaxLines="1"
-                                       TextWrapping="NoWrap"
-                                       TextTrimming="CharacterEllipsis"
-                                       Style="{StaticResource BaseTextBlockStyle}"
-                                       FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}" />
-                            <TextBlock x:Name="DateLabel"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
-                                       Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}" />
-                            <controls:FormattedTextBlock x:Name="BriefText"
-                                                         Style="{StaticResource InfoBodyFormattedTextBlockStyle}"
-                                                         FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
-                                                         IsTextSelectionEnabled="False"
-                                                         TextTrimming="CharacterEllipsis"
-                                                         TextWrapping="Wrap"
-                                                         TextAlignment="Left"
-                                                         AutoFontSize="False"
-                                                         MaxLines="3">
-                                <!-- Text set into a template span gets no hyperlinks: the preview's links
-                                     are not clickable. -->
-                                <Paragraph>
-                                    <Span x:Name="BriefLabel" />
-                                </Paragraph>
-                            </controls:FormattedTextBlock>
-                            <Border x:Name="ThumbnailPanel"
-                                    Visibility="Collapsed"
-                                    CornerRadius="4">
-                                <Border.Background>
-                                    <ImageBrush Stretch="UniformToFill"
-                                                AlignmentX="Center"
-                                                AlignmentY="Center" />
-                                </Border.Background>
-                            </Border>
-                        </local:NewsMessagePanel>
-                    </Border>
+                    <local:NewsMessagePanel x:Name="Panel"
+                                            Margin="12,8">
+                        <controls:ProfilePicture x:Name="Photo"
+                                                 Size="48" />
+                        <TextBlock x:Name="TitleLabel"
+                                   MaxLines="1"
+                                   TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   Style="{StaticResource BaseTextBlockStyle}"
+                                   FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}" />
+                        <TextBlock x:Name="DateLabel"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
+                                   Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}" />
+                        <controls:FormattedTextBlock x:Name="BriefText"
+                                                     Style="{StaticResource InfoBodyFormattedTextBlockStyle}"
+                                                     FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
+                                                     IsTextSelectionEnabled="False"
+                                                     TextTrimming="CharacterEllipsis"
+                                                     TextWrapping="Wrap"
+                                                     TextAlignment="Left"
+                                                     AutoFontSize="False"
+                                                     MaxLines="3">
+                            <!-- Text set into a template span gets no hyperlinks: the preview's links
+                                 are not clickable. -->
+                            <Paragraph>
+                                <Span x:Name="BriefLabel" />
+                            </Paragraph>
+                        </controls:FormattedTextBlock>
+                        <Border x:Name="ThumbnailPanel"
+                                Visibility="Collapsed"
+                                CornerRadius="4">
+                            <Border.Background>
+                                <ImageBrush Stretch="UniformToFill"
+                                            AlignmentX="Center"
+                                            AlignmentY="Center" />
+                            </Border.Background>
+                        </Border>
+                </local:NewsMessagePanel>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

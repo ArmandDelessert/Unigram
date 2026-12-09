@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.ComponentModel;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Telegram.Common;
@@ -17,6 +18,7 @@ using Telegram.Services.Settings;
 using Telegram.ViewModels.News;
 using Windows.Foundation;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 #if CSWINRT3_0
@@ -30,14 +32,24 @@ namespace Telegram.Views.News
         // How close to the top of Added the list gets before the next newer page is asked for.
         private const double NewerThreshold = 400;
 
+        private static readonly Random _random = new();
+
         public NewsViewModel ViewModel => DataContext as NewsViewModel;
 
         private ScrollViewer _scrollViewer;
 
         private readonly MessageContentRecyclePool _contentRecyclePool = new();
 
-        // Each tab's scroll position while the other one is shown.
+        // Each tab's scroll position while the other one, or a search, is shown.
         private readonly string[] _positions = new string[2];
+
+        // The list whose state the page shows, and whether that list is the search's.
+        private NewsFeedCollection _items;
+        private bool _showsSearch;
+
+        // Which caught-up pair is shown, picked again each time a list reaches its end.
+        private int _caughtUp;
+        private bool _ended;
 
         public NewsPage()
         {
@@ -63,6 +75,10 @@ namespace Telegram.Views.News
 
             ViewModel.Added.ReadPositionLoaded += OnReadPositionLoaded;
             ViewModel.InteractionInfoChanged += OnInteractionInfoChanged;
+            ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+            UpdateLayoutButton();
+            UpdateItems();
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -77,14 +93,165 @@ namespace Telegram.Views.News
             {
                 ViewModel.Added.ReadPositionLoaded -= OnReadPositionLoaded;
                 ViewModel.InteractionInfoChanged -= OnInteractionInfoChanged;
+                ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             }
+
+            if (_items is INotifyPropertyChanged items)
+            {
+                items.PropertyChanged -= OnItemsPropertyChanged;
+            }
+
+            _items = null;
 
             _contentRecyclePool.Clear();
         }
 
+        private void OnViewModelPropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(NewsViewModel.Items))
+            {
+                UpdateItems();
+            }
+        }
+
+        private void OnItemsPropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(NewsFeedCollection.State) or nameof(NewsFeedCollection.Count))
+            {
+                UpdateState();
+            }
+        }
+
+        // The binding has already put the new list in place: this follows it with the state, and
+        // brings a tab back where it was left when a search ends.
+        private void UpdateItems()
+        {
+            var items = ViewModel.Items;
+            if (items != _items)
+            {
+                if (_items is INotifyPropertyChanged previous)
+                {
+                    previous.PropertyChanged -= OnItemsPropertyChanged;
+                }
+
+                if (items is INotifyPropertyChanged next)
+                {
+                    next.PropertyChanged += OnItemsPropertyChanged;
+                }
+
+                _items = items;
+
+                _ended = false;
+            }
+
+            var showsSearch = ViewModel.IsSearching;
+            if (_showsSearch && !showsSearch)
+            {
+                RestorePosition(ViewModel.SelectedTab);
+            }
+
+            _showsSearch = showsSearch;
+
+            UpdateState();
+        }
+
+        private void UpdateState()
+        {
+            var state = _items.State;
+
+            var loading = state == NewsFeedState.Loading && _items.Count == 0;
+            LoadingRing.IsActive = loading;
+            LoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
+
+            var ended = state is NewsFeedState.Ended or NewsFeedState.Empty;
+            if (ended && !_ended)
+            {
+                _caughtUp = _random.Next(3);
+            }
+
+            _ended = ended;
+
+            if (state is NewsFeedState.Empty or NewsFeedState.Failed)
+            {
+                EmptyState.Visibility = Visibility.Visible;
+                CaughtUp.Visibility = Visibility.Collapsed;
+
+                if (state == NewsFeedState.Failed)
+                {
+                    ShowEmpty(Strings.ErrorOccurred, null, false, true);
+                }
+                else if (_showsSearch)
+                {
+                    ShowEmpty(Strings.SearchEmptyViewTitle2, Strings.SearchEmptyViewFilteredSubtitle2, true, false);
+                }
+                else if (ViewModel.SelectedTab == NewsFeedTab.Added)
+                {
+                    ShowEmpty(Strings.NewsEmpty, Strings.NewsAddedEmpty, false, false);
+                }
+                else
+                {
+                    ShowEmpty(CaughtUpTitleText(), CaughtUpSubtitleText(), false, false);
+                }
+            }
+            else
+            {
+                EmptyState.Visibility = Visibility.Collapsed;
+
+                // Search results are one page, with nothing to be caught up on below them.
+                if (state == NewsFeedState.Ended && !_showsSearch)
+                {
+                    CaughtUpTitle.Text = CaughtUpTitleText();
+                    CaughtUpSubtitle.Text = CaughtUpSubtitleText();
+                    CaughtUp.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    CaughtUp.Visibility = Visibility.Collapsed;
+                }
+            }
+        }
+
+        private void ShowEmpty(string title, string subtitle, bool image, bool retry)
+        {
+            if (image)
+            {
+                FindName(nameof(EmptyImage));
+            }
+
+            if (EmptyImage != null)
+            {
+                EmptyImage.Visibility = image ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            EmptyTitle.Text = title;
+            EmptySubtitle.Text = subtitle ?? string.Empty;
+            EmptySubtitle.Visibility = subtitle != null ? Visibility.Visible : Visibility.Collapsed;
+            RetryButton.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private string CaughtUpTitleText()
+        {
+            return _caughtUp switch
+            {
+                1 => Strings.NewsCaughtUpTitleScroll,
+                2 => Strings.NewsCaughtUpTitleHeadlines,
+                _ => Strings.NewsCaughtUpTitle
+            };
+        }
+
+        private string CaughtUpSubtitleText()
+        {
+            return _caughtUp switch
+            {
+                1 => Strings.NewsCaughtUpSubtitleScroll,
+                2 => Strings.NewsCaughtUpSubtitleHeadlines,
+                _ => Strings.NewsCaughtUpSubtitle
+            };
+        }
+
         private void OnViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
         {
-            if (ViewModel.SelectedTab != NewsFeedTab.Added)
+            if (ViewModel.SelectedTab != NewsFeedTab.Added || ViewModel.IsSearching)
             {
                 return;
             }
@@ -103,7 +270,11 @@ namespace Telegram.Views.News
         private void OnReadPositionLoaded(object sender, NewsFeedEntry entry)
         {
             ViewModel.SetTopEntry(entry);
-            ScrollingHost.ScrollIntoView(entry, ScrollIntoViewAlignment.Leading);
+
+            if (ViewModel.Items == ViewModel.Added)
+            {
+                ScrollingHost.ScrollIntoView(entry, ScrollIntoViewAlignment.Leading);
+            }
 
             // The read post opens at the top, with nothing above it to scroll up into yet.
             _ = ViewModel.Added.LoadNewerAsync();
@@ -159,11 +330,40 @@ namespace Telegram.Views.News
                 return;
             }
 
-            _positions[(int)ViewModel.SelectedTab] = ListViewPersistenceHelper.GetRelativeScrollPosition(ScrollingHost, ItemToKey);
+            // A search shows the same results from either tab: each tab keeps the position it had
+            // when the search began.
+            if (ViewModel.IsSearching)
+            {
+                ViewModel.SelectedTab = tab;
+                return;
+            }
+
+            SavePosition(ViewModel.SelectedTab);
 
             // Swaps ItemsSource through the binding before returning.
             ViewModel.SelectedTab = tab;
 
+            RestorePosition(tab);
+        }
+
+        private void SearchField_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            // The tab is still the list shown until the search is sent.
+            if (!ViewModel.IsSearching && ViewModel.Query.Length == 0)
+            {
+                SavePosition(ViewModel.SelectedTab);
+            }
+
+            ViewModel.Query = SearchField.Text;
+        }
+
+        private void SavePosition(NewsFeedTab tab)
+        {
+            _positions[(int)tab] = ListViewPersistenceHelper.GetRelativeScrollPosition(ScrollingHost, ItemToKey);
+        }
+
+        private void RestorePosition(NewsFeedTab tab)
+        {
             var position = _positions[(int)tab];
             if (position != null)
             {
@@ -191,32 +391,30 @@ namespace Telegram.Views.News
             });
         }
 
-        private void More_Click(object sender, RoutedEventArgs e)
+        private void Reload_Click(object sender, RoutedEventArgs e)
         {
-            var flyout = new MenuFlyout();
-
-            flyout.CreateFlyoutItem(ViewModel.Reload, Strings.NewsReloadFeed, Icons.ArrowClockwise);
-
-            if (ViewModel.Layout == NewsLayout.Compact)
-            {
-                flyout.CreateFlyoutItem(ShowExpanded, Strings.NewsExpanded, Icons.ArrowMaximize);
-            }
-            else
-            {
-                flyout.CreateFlyoutItem(ShowCompact, Strings.NewsCompact, Icons.ArrowMinimize);
-            }
-
-            flyout.ShowAt(sender as UIElement, FlyoutPlacementMode.BottomEdgeAlignedRight);
+            ViewModel.Reload();
         }
 
-        private void ShowExpanded()
+        private void Layout_Click(object sender, RoutedEventArgs e)
         {
-            SwitchLayout(NewsLayout.Expanded);
+            SwitchLayout(ViewModel.Layout == NewsLayout.Compact ? NewsLayout.Expanded : NewsLayout.Compact);
+            UpdateLayoutButton();
         }
 
-        private void ShowCompact()
+        // Shows the layout a click switches to.
+        private void UpdateLayoutButton()
         {
-            SwitchLayout(NewsLayout.Compact);
+            var label = ViewModel.Layout == NewsLayout.Compact
+                ? Strings.NewsExpanded
+                : Strings.NewsCompact;
+
+            LayoutButton.Glyph = ViewModel.Layout == NewsLayout.Compact
+                ? Icons.ArrowMaximize
+                : Icons.ArrowMinimize;
+
+            AutomationProperties.SetName(LayoutButton, label);
+            ToolTipService.SetToolTip(LayoutButton, label);
         }
 
         // Every realized row is captured where it is, the new layout is applied and arranged at once,
@@ -274,7 +472,7 @@ namespace Telegram.Views.News
             {
                 if (child is SelectorItem container && container.ContentTemplateRoot is NewsMessageCell cell)
                 {
-                    cell.AnimateLayout(container.ActualOffset.Y - offset);
+                    cell.AnimateLayout(container, container.ActualOffset.Y - offset);
                 }
             }
         }

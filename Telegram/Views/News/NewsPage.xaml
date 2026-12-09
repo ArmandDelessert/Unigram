@@ -4,6 +4,7 @@
                   xmlns:local="using:Telegram.Views"
                   xmlns:controls="using:Telegram.Controls"
                   xmlns:cells="using:Telegram.Controls.Cells"
+                  xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
                   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                   mc:Ignorable="d"
@@ -13,12 +14,12 @@
     <Grid Background="{ThemeResource SettingsPageBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition />
         </Grid.RowDefinitions>
 
-        <Grid>
+        <Grid Padding="0,0,8,0">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
@@ -30,49 +31,130 @@
                                  Padding="8,0,8,4">
                 <controls:TopNavView.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal"
-                                    Margin="0,0,8,0" />
+                        <StackPanel Orientation="Horizontal" />
                     </ItemsPanelTemplate>
                 </controls:TopNavView.ItemsPanel>
                 <controls:TopNavViewItem Content="{CustomResource NewsForYou}" />
                 <controls:TopNavViewItem Content="{CustomResource Added}" />
             </controls:TopNavView>
 
-            <controls:MoreButton Click="More_Click"
-                                 AutomationProperties.Name="{CustomResource AccDescrMoreOptions}"
-                                 ToolTipService.ToolTip="{CustomResource AccDescrMoreOptions}"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,8,0"
-                                 Grid.Column="1" />
+            <TextBox x:Name="SearchField"
+                     PlaceholderText="{CustomResource Search}"
+                     Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                     BorderBrush="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                     Style="{StaticResource NoDeleteTextBoxStyle}"
+                     AutomationProperties.LandmarkType="Search"
+                     TextChanged="SearchField_TextChanged"
+                     Padding="10,5,36,6"
+                     CornerRadius="16"
+                     VerticalAlignment="Center"
+                     Margin="4,0,4,0"
+                     Grid.Column="1">
+                <TextBox.Resources>
+                    <!-- A well deepens on hover; the stock brushes turn it into an outlined light box. -->
+                    <ResourceDictionary>
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Default">
+                                <StaticResource x:Key="TextControlBackgroundPointerOver"
+                                                ResourceKey="ControlAltFillColorQuarternaryBrush" />
+                                <StaticResource x:Key="TextControlBorderBrushPointerOver"
+                                                ResourceKey="ControlAltFillColorQuarternaryBrush" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="Light">
+                                <StaticResource x:Key="TextControlBackgroundPointerOver"
+                                                ResourceKey="ControlAltFillColorQuarternaryBrush" />
+                                <StaticResource x:Key="TextControlBorderBrushPointerOver"
+                                                ResourceKey="ControlAltFillColorQuarternaryBrush" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="HighContrast" />
+                        </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>
+                </TextBox.Resources>
+            </TextBox>
+
+            <controls:GlyphButton Click="Reload_Click"
+                                  Glyph="&#xE72C;"
+                                  AutomationProperties.Name="{CustomResource NewsReloadFeed}"
+                                  ToolTipService.ToolTip="{CustomResource NewsReloadFeed}"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  Width="32"
+                                  Height="32"
+                                  CornerRadius="14"
+                                  Margin="0,0,6,0"
+                                  Grid.Column="1">
+                <controls:GlyphButton.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="F5" />
+                </controls:GlyphButton.KeyboardAccelerators>
+            </controls:GlyphButton>
+
+            <controls:GlyphButton x:Name="LayoutButton"
+                                  Click="Layout_Click"
+                                  VerticalAlignment="Center"
+                                  Grid.Column="2" />
         </Grid>
 
-        <TextBox x:Name="SearchField"
-                 PlaceholderText="{CustomResource Search}"
-                 CornerRadius="16"
-                 Margin="12,0,12,8"
-                 Grid.Row="1" />
-
-        <controls:ListViewEx x:Name="ScrollingHost"
-                             ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
-                             ContainerContentChanging="OnContainerContentChanging"
-                             ItemClick="OnItemClick"
-                             IsItemClickEnabled="True"
-                             SelectionMode="None"
-                             Padding="0,0,0,8"
-                             Grid.Row="2">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="Padding"
-                            Value="12,4" />
-                    <Setter Property="HorizontalContentAlignment"
-                            Value="Stretch" />
-                </Style>
-            </ListView.ItemContainerStyle>
+        <controls:TableListView x:Name="ScrollingHost"
+                                ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
+                                ContainerContentChanging="OnContainerContentChanging"
+                                ItemClick="OnItemClick"
+                                IsItemClickEnabled="True"
+                                SelectionMode="None"
+                                Padding="0,4,0,16"
+                                Grid.Row="1">
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <cells:NewsMessageCell />
                 </DataTemplate>
             </ListView.ItemTemplate>
-        </controls:ListViewEx>
+            <ListView.Footer>
+                <StackPanel x:Name="CaughtUp"
+                            Visibility="Collapsed"
+                            Margin="24,24,24,8">
+                    <TextBlock x:Name="CaughtUpTitle"
+                               Style="{StaticResource BodyStrongTextBlockStyle}"
+                               TextAlignment="Center" />
+                    <TextBlock x:Name="CaughtUpSubtitle"
+                               Style="{StaticResource InfoCaptionTextBlockStyle}"
+                               TextAlignment="Center" />
+                </StackPanel>
+            </ListView.Footer>
+        </controls:TableListView>
+
+        <muxc:ProgressRing x:Name="LoadingRing"
+                           IsActive="False"
+                           Visibility="Collapsed"
+                           Width="32"
+                           Height="32"
+                           Grid.Row="1" />
+
+        <StackPanel x:Name="EmptyState"
+                    Visibility="Collapsed"
+                    VerticalAlignment="Center"
+                    MaxWidth="1000"
+                    Margin="24,0,24,48"
+                    Grid.Row="1">
+            <controls:AnimatedImage x:Name="EmptyImage"
+                                    x:Load="False"
+                                    Source="ms-appx:///Assets/Animations/NoResults.tgs"
+                                    IsCachingEnabled="False"
+                                    AutoPlay="True"
+                                    FrameSize="128,128"
+                                    DecodeFrameType="Logical"
+                                    Width="128"
+                                    Height="128"
+                                    Margin="0,0,0,12" />
+            <TextBlock x:Name="EmptyTitle"
+                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                       TextAlignment="Center" />
+            <TextBlock x:Name="EmptySubtitle"
+                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                       TextAlignment="Center" />
+            <Button x:Name="RetryButton"
+                    Click="Reload_Click"
+                    Content="{CustomResource Retry}"
+                    HorizontalAlignment="Center"
+                    Margin="0,12,0,0" />
+        </StackPanel>
     </Grid>
 </local:HostedPage>

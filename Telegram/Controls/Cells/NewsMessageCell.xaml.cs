@@ -48,6 +48,10 @@ namespace Telegram.Controls.Cells
         // nor written.
         private bool _translationEnabled;
 
+        // The list's container, which draws the card: the switch moves it, not this, so the card
+        // and its content travel together.
+        private UIElement _host;
+
         private ThumbnailController _thumbnailController;
         private long _thumbnailToken;
         private int _thumbnailWidth;
@@ -175,18 +179,24 @@ namespace Telegram.Controls.Cells
         /// <summary>
         /// Called once the new layout is arranged, with the row's new top in the viewport. A captured
         /// row slides from its old place and moves its parts; one that was not realized before the
-        /// switch fades in where it is.
+        /// switch fades in where it is. <paramref name="host"/> is the row's container.
         /// </summary>
-        public void AnimateLayout(double top)
+        public void AnimateLayout(UIElement host, double top)
         {
             if (!_templateApplied || _rendered == null)
             {
                 return;
             }
 
+            if (_host != host)
+            {
+                _host = host;
+                _translationEnabled = false;
+            }
+
             _animated = true;
 
-            var visual = ElementComposition.GetElementVisual(this);
+            var visual = ElementComposition.GetElementVisual(host);
 
             if (_captured)
             {
@@ -194,7 +204,7 @@ namespace Telegram.Controls.Cells
 
                 if (!_translationEnabled)
                 {
-                    ElementCompositionPreview.SetIsTranslationEnabled(this, true);
+                    ElementCompositionPreview.SetIsTranslationEnabled(host, true);
                     _translationEnabled = true;
                 }
 
@@ -280,7 +290,7 @@ namespace Telegram.Controls.Cells
 
             _animated = false;
 
-            var visual = ElementComposition.GetElementVisual(this);
+            var visual = ElementComposition.GetElementVisual(_host);
 
             if (_translationEnabled)
             {
