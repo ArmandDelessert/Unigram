@@ -987,7 +987,7 @@ namespace Telegram.Controls.Cells
                 var file = thumbnail.File;
                 if (file.Local.IsDownloadingCompleted)
                 {
-                    UpdateManager.Unsubscribe(this, ref _token);
+                    UpdateManager.Unsubscribe(_root, ref _token);
                     Load(file.Local.Path);
                     return;
                 }
@@ -1002,7 +1002,8 @@ namespace Telegram.Controls.Cells
                     _controller.Recycle();
                 }
 
-                UpdateManager.Subscribe(this, clientService, file, ref _token, UpdateFile, true);
+                // The element and not this tile: only an element is called back on its own thread.
+                UpdateManager.Subscribe(_root, clientService, file, ref _token, UpdateFile, true);
 
                 if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
                 {
@@ -1036,12 +1037,12 @@ namespace Telegram.Controls.Cells
 
             public void CancelUpdates()
             {
-                UpdateManager.Unsubscribe(this, ref _token);
+                UpdateManager.Unsubscribe(_root, ref _token);
             }
 
             public void Recycle()
             {
-                UpdateManager.Unsubscribe(this, ref _token);
+                UpdateManager.Unsubscribe(_root, ref _token);
                 _controller.Recycle();
             }
 
