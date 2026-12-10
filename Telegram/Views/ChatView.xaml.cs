@@ -6615,54 +6615,21 @@ namespace Telegram.Views
             if (ViewModel.ForumTopic is ForumTopic topic)
             {
                 Photo.Source = null;
-
-                if (topic.Info.Icon.CustomEmojiId != 0)
-                {
-                    Icon.Source = new CustomEmojiFileSource(ViewModel.ClientService, topic.Info.Icon.CustomEmojiId);
-                    TopicIconRoot.Visibility = Visibility.Collapsed;
-                    TopicIconGeneral.Visibility = Visibility.Collapsed;
-                }
-                else if (topic.Info.IsGeneral)
-                {
-                    Icon.Source = null;
-                    TopicIconRoot.Visibility = Visibility.Collapsed;
-                    TopicIconGeneral.Visibility = Visibility.Visible;
-                }
-                else
-                {
-                    Icon.Source = null;
-                    TopicIconRoot.Visibility = Visibility.Visible;
-                    TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                    var brush = ForumTopicCell.GetIconGradient(topic.Info.Icon);
-
-                    TopicIconPath.Fill = brush;
-                    TopicIconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-                    TopicIconText.Text = InitialNameStringConverter.Convert(topic.Info.Name);
-                }
+                Icon.SetTopic(ViewModel.ClientService, topic.Info);
             }
             else if (ViewModel.DirectMessagesChatTopic != null)
             {
-                TopicIconRoot.Visibility = Visibility.Collapsed;
-                TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                Icon.Source = null;
+                Icon.Clear();
                 Photo.Source = ProfilePictureSource.MessageSender(ViewModel.ClientService, ViewModel.DirectMessagesChatTopic.SenderId);
             }
             else if (ViewModel.Thread != null)
             {
-                TopicIconRoot.Visibility = Visibility.Collapsed;
-                TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                Icon.Source = null;
+                Icon.Clear();
                 Photo.Source = ProfilePictureSourceText.GetGlyph(Icons.ArrowReplyFilled, 5);
             }
             else if (ViewModel.SavedMessagesTopic != null)
             {
-                TopicIconRoot.Visibility = Visibility.Collapsed;
-                TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                Icon.Source = null;
+                Icon.Clear();
 
                 if (ViewModel.SavedMessagesTopic?.Type is SavedMessagesTopicTypeMyNotes)
                 {
@@ -6679,10 +6646,7 @@ namespace Telegram.Views
             }
             else
             {
-                TopicIconRoot.Visibility = Visibility.Collapsed;
-                TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                Icon.Source = null;
+                Icon.Clear();
                 Photo.Source = ProfilePictureSource.Chat(ViewModel.ClientService, chat);
             }
         }

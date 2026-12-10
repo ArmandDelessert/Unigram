@@ -762,49 +762,16 @@ namespace Telegram.Controls
             }
             else if (ViewModel.ForumTopic != null)
             {
-                if (ViewModel.ForumTopic.Info.Icon.CustomEmojiId != 0)
+                if (Icon == null)
                 {
-                    if (Icon == null)
-                    {
-                        FindName(nameof(Icon));
-                    }
-
-                    Icon.Source = new CustomEmojiFileSource(ViewModel.ClientService, ViewModel.ForumTopic.Info.Icon.CustomEmojiId);
-                    TopicIconRoot?.Visibility = Visibility.Collapsed;
-                    TopicIconGeneral?.Visibility = Visibility.Collapsed;
+                    FindName(nameof(Icon));
                 }
-                else if (ViewModel.ForumTopic.Info.IsGeneral)
-                {
-                    if (TopicIconGeneral == null)
-                    {
-                        FindName(nameof(TopicIconGeneral));
-                    }
 
-                    Icon?.Source = null;
-                    TopicIconRoot?.Visibility = Visibility.Collapsed;
-                    TopicIconGeneral.Visibility = Visibility.Visible;
-                }
-                else
-                {
-                    if (TopicIconRoot == null)
-                    {
-                        FindName(nameof(TopicIconRoot));
-                    }
-
-                    Icon?.Source = null;
-                    TopicIconRoot.Visibility = Visibility.Visible;
-                    TopicIconGeneral?.Visibility = Visibility.Collapsed;
-
-                    var brush = ForumTopicCell.GetIconGradient(ViewModel.ForumTopic.Info.Icon);
-
-                    TopicIconPath.Fill = brush;
-                    TopicIconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-                    TopicIconText.Text = InitialNameStringConverter.Convert(ViewModel.ForumTopic.Info.Name);
-                }
+                Icon.SetTopic(ViewModel.ClientService, ViewModel.ForumTopic.Info);
             }
             else
             {
-                Icon?.Source = null;
+                Icon?.Clear();
 
                 if (chat.Id == ViewModel.ClientService.Options.MyId && !ViewModel.IsSavedMessages && ViewModel.ClientService.TryGetUser(chat, out User user))
                 {

@@ -1180,6 +1180,7 @@
     <Compile Include="Controls\HeaderGrid.cs" />
     <Compile Include="Controls\HeaderedControl.cs" />
     <Compile Include="Controls\IdentityIcon.cs" />
+    <Compile Include="Controls\TopicIcon.cs" />
     <Compile Include="Controls\CropRotationWheel.cs" />
     <Compile Include="Controls\ImageCropper.cs" />
     <Compile Include="Controls\InlineBotResultsView.xaml.cs">
