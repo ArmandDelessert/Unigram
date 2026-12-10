@@ -263,9 +263,11 @@ namespace Telegram.Controls.Media
 
         public const string AlertOff = "\uE7ED";
         public const string AlertOffFilled = "\uEA53";
+        public const string AlertOffFilled14 = "\uF7C5";
         public const string AlertOn = "\uE9A4";
         public const string Alert = "\uEA8F";
         public const string AlertFilled = "\uEA54";
+        public const string AlertFilled14 = "\uF7C4";
         public const string AlertSnooze = "\uE99C";
 
         public const string StealthLocked = "\uEA29";
@@ -469,6 +471,7 @@ namespace Telegram.Controls.Media
         public const string ChevronUp16 = "\uEAF3";
         public const string ChevronDown = "\uE0E5";
         public const string ChevronDown16 = "\uEA16";
+        public const string ChevronDownFilled14 = "\uF7C6";
         public const string ChevronUpDown14 = "\uF7BE";
         public const string ChevronRight = "\uE0E3";
         public const string ChevronRight16 = "\uEAF4";

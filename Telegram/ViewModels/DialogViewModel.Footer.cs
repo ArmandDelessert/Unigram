@@ -599,11 +599,11 @@ namespace Telegram.ViewModels
         {
             if (group.IsHiddenFromChatLists)
             {
-                return Strings.ChannelAddedToNews + Icons.Spacing + Icons.ChevronDown;
+                return Strings.ChannelAddedToNews + Icons.Spacing + Icons.ChevronDownFilled14;
             }
 
-            var bell = ClientService.Notifications.IsMuted(chat) ? Icons.AlertOff : Icons.Alert;
-            return bell + Icons.Spacing + Strings.ChannelAddedToChats + Icons.Spacing + Icons.ChevronDown;
+            var bell = ClientService.Notifications.IsMuted(chat) ? Icons.AlertOffFilled14 : Icons.AlertFilled14;
+            return bell + Icons.Spacing + Strings.ChannelAddedToChats + Icons.Spacing + Icons.ChevronDownFilled14;
         }
 
         public bool IsChannelArchived
