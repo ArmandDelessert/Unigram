@@ -596,7 +596,16 @@ namespace Telegram.Services
                 _client.Send(new SetOption("online", new OptionValueBoolean(false)));
                 _client.Send(new SetOption("use_pfs", new OptionValueBoolean(true)));
                 _client.Send(new SetOption("notification_group_count_max", new OptionValueInteger(25)));
+
+                // Keep Media is one setting for every account. Both halves have to be set: the time is
+                // zero for Forever, and a cleanup left on would then delete everything.
+                _client.Send(new SetOption("use_storage_optimizer", new OptionValueBoolean(AppSettings.Diagnostics.UseStorageOptimizer)));
                 _client.Send(new SetOption("storage_max_time_from_last_access", new OptionValueInteger(AppSettings.Diagnostics.StorageMaxTimeFromLastAccess)));
+
+                // The cleanup also keeps the cache under 100 MB and 40000 files unless told otherwise.
+                _client.Send(new SetOption("storage_max_files_size", new OptionValueInteger(int.MaxValue)));
+                _client.Send(new SetOption("storage_max_file_count", new OptionValueInteger(int.MaxValue)));
+
                 _client.Send(new SetTdlibParameters(
                     useTestDc: _settings.UseTestDC,
                     databaseDirectory: System.IO.Path.Combine(AppPaths.LocalPath, $"{_session.Id}"),

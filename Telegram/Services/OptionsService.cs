@@ -921,6 +921,18 @@ namespace Telegram.Services
         /// <summary>
         /// TBD
         /// </summary>
+        /// <value>storage_max_file_count</value>
+        long StorageMaxFileCount { get; set; }
+
+        /// <summary>
+        /// TBD
+        /// </summary>
+        /// <value>storage_max_files_size</value>
+        long StorageMaxFilesSize { get; set; }
+
+        /// <summary>
+        /// TBD
+        /// </summary>
         /// <value>storage_max_time_from_last_access</value>
         long StorageMaxTimeFromLastAccess { get; set; }
 
@@ -1679,6 +1691,12 @@ namespace Telegram.Services
                     break;
                 case "star_withdrawal_count_min":
                     _starWithdrawalCountMin = GetValue<long>(value);
+                    break;
+                case "storage_max_file_count":
+                    _storageMaxFileCount = GetValue<long>(value);
+                    break;
+                case "storage_max_files_size":
+                    _storageMaxFilesSize = GetValue<long>(value);
                     break;
                 case "storage_max_time_from_last_access":
                     _storageMaxTimeFromLastAccess = GetValue<long>(value);
@@ -2572,6 +2590,28 @@ namespace Telegram.Services
         private long _starWithdrawalCountMin;
         public long StarWithdrawalCountMin => _starWithdrawalCountMin;
 
+        private long _storageMaxFileCount;
+        public long StorageMaxFileCount
+        {
+            get => _storageMaxFileCount;
+            set
+            {
+                _storageMaxFileCount = value;
+                _clientService.Send(new SetOption("storage_max_file_count", new OptionValueInteger(value)));
+            }
+        }
+
+        private long _storageMaxFilesSize;
+        public long StorageMaxFilesSize
+        {
+            get => _storageMaxFilesSize;
+            set
+            {
+                _storageMaxFilesSize = value;
+                _clientService.Send(new SetOption("storage_max_files_size", new OptionValueInteger(value)));
+            }
+        }
+
         private long _storageMaxTimeFromLastAccess;
         public long StorageMaxTimeFromLastAccess
         {
@@ -2921,6 +2961,8 @@ namespace Telegram.Services
             public const string StarTopUpDisabled = "star_top_up_disabled";
             public const string StarWithdrawalCountMax = "star_withdrawal_count_max";
             public const string StarWithdrawalCountMin = "star_withdrawal_count_min";
+            public const string StorageMaxFileCount = "storage_max_file_count";
+            public const string StorageMaxFilesSize = "storage_max_files_size";
             public const string StorageMaxTimeFromLastAccess = "storage_max_time_from_last_access";
             public const string StoryAlbumCountMax = "story_album_count_max";
             public const string StoryAlbumSizeMax = "story_album_size_max";
