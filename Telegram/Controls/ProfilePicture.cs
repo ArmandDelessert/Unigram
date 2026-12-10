@@ -855,7 +855,25 @@ namespace Telegram.Controls
         : ProfilePictureSource(Shape);
 
     public record ProfilePictureSourcePhoto(IClientService ClientService, long Id, File Photo, Minithumbnail Minithumbnail, ProfilePictureSourceText Text = null, ProfilePictureShape Shape = ProfilePictureShape.Ellipse)
-        : ProfilePictureSource(Shape);
+        : ProfilePictureSource(Shape)
+    {
+        // Minithumbnail is left out: every update of the owner brings a new instance of the same one,
+        // and comparing it would reload a photo that hasn't changed. Files are shared instances.
+        public virtual bool Equals(ProfilePictureSourcePhoto other)
+        {
+            return ReferenceEquals(this, other)
+                || (base.Equals(other)
+                    && ClientService == other.ClientService
+                    && Id == other.Id
+                    && Photo == other.Photo
+                    && Text == other.Text);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(Shape, Id, Photo);
+        }
+    }
 
     public record ProfilePictureSourceText(string Initials, bool IsGlyph, Color TopColor, Color BottomColor, ProfilePictureShape Shape = ProfilePictureShape.Ellipse)
         : ProfilePictureSource(Shape)
