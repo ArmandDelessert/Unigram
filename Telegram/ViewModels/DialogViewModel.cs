@@ -1572,6 +1572,78 @@ namespace Telegram.ViewModels
             await AddSponsoredMessagesAsync();
         }
 
+        /// <summary>
+        /// Opens the chat on a post already at hand, which is shown at once, and loads the history
+        /// around it: the first slice of a chat never opened before can be a long time coming.
+        /// </summary>
+        /// <param name="preview">The post's messages in increasing identifier order.</param>
+        private async Task LoadPreviewAsync(long messageId, IReadOnlyList<Message> preview)
+        {
+            var chat = _chat;
+
+            _loadingSlice = true;
+            IsOldestSliceLoaded = null;
+            IsNewestSliceLoaded = null;
+            IsLoading = true;
+
+            var messages = await Task.Run(() => new MessageCollection(this, null, preview.Reverse(), false, Type));
+            if (_chat?.Id != chat.Id || _navigatedFrom)
+            {
+                _loadingSlice = false;
+                return;
+            }
+
+            _groupedMessages.Clear();
+
+            SetFollowingEnd(false);
+            ProcessMessages(chat, messages);
+
+            HistoryField?.ReleaseAnchor();
+            Items.ReplaceSlice(messages);
+
+            NotifyInitialized();
+
+            IsNewestSliceLoaded = IsEndReached();
+
+            // The first chat opened finds the list without its template, and so unable to scroll.
+            if (HistoryField is { ScrollingHost: null } field)
+            {
+                await Task.WhenAny(field.UpdateLayoutAsync(), Task.Delay(200));
+            }
+
+            if (HistoryField != null && Items.TryGetValue(GetKey(chat.Id, messageId), out MessageViewModel message))
+            {
+                // Scrolling asks for the place it found the post at: nothing may join the list
+                // above it meanwhile. It can wait for the panel, which the history must not.
+                var scrolled = new TaskCompletionSource<bool>();
+                HistoryField.ScrollToItem(message, VerticalAlignment.Center, new MessageBubbleHighlightOptions(messageId, null, 0, string.Empty), disableAnimation: true, tsc: scrolled);
+
+                await Task.WhenAny(scrolled.Task, Task.Delay(200));
+            }
+            else
+            {
+                HistoryField?.Resume();
+            }
+
+            _loadingSlice = false;
+            IsLoading = false;
+            MessagesLoaded?.Invoke(this, new MessagesLoadedEventArgs(PanelScrollingDirection.None));
+
+            ShowBroadcastGroupSuggestion(chat);
+            PinnedMessages.LoadSlice(messageId);
+
+            await LoadNextSliceAsync(PanelScrollingDirection.Backward);
+
+            if (IsNewestSliceLoaded is not true)
+            {
+                await LoadNextSliceAsync(PanelScrollingDirection.Forward);
+            }
+
+            UpdateDetectedLanguage();
+
+            await AddSponsoredMessagesAsync();
+        }
+
         protected void RaiseMessagesLoaded(PanelScrollingDirection direction)
         {
             MessagesLoaded?.Invoke(this, new MessagesLoadedEventArgs(direction));
@@ -2670,7 +2742,15 @@ namespace Telegram.ViewModels
                 state.TryRemove("highlight", out TextQuote quote);
                 state.TryRemove("checklist_task_id", out int checklistTaskId);
                 state.TryRemove("poll_option_id", out string pollOptionId);
-                LoadMessageSliceAsync(null, navigation, highlight: quote, checklistTaskId: checklistTaskId, pollOptionId: pollOptionId);
+
+                if (Type == DialogType.History && state.TryRemove("preview", out IReadOnlyList<Message> preview) && preview.Count > 0)
+                {
+                    LoadPreviewAsync(navigation, preview);
+                }
+                else
+                {
+                    LoadMessageSliceAsync(null, navigation, highlight: quote, checklistTaskId: checklistTaskId, pollOptionId: pollOptionId);
+                }
             }
             else if (state.TryRemove("prepared_message", out Function preparedMessage))
             {

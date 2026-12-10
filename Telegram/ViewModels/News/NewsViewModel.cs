@@ -746,8 +746,12 @@ namespace Telegram.ViewModels.News
 
             SendEvent(entry, message.ChatId, message.Id, new NewsfeedActionOpenMessage());
 
-            // Read by the chat's footer: joining from there adds the channel to News.
-            NavigationService.NavigateToChat(message.ChatId, message: message.Id, state: new NavigationState { { "from_news", true } });
+            NavigationService.NavigateToChat(message.ChatId, message: message.Id, state: new NavigationState
+            {
+                // Read by the chat's footer: joining from there adds the channel to News.
+                { "from_news", true },
+                { "preview", entry.Messages }
+            });
         }
 
         public void SendEvent(NewsFeedEntry entry, long chatId, long messageId, NewsfeedAction action)
