@@ -10,6 +10,7 @@ using Telegram.Controls.Gallery;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
+using Telegram.Services.Settings;
 using Telegram.Td.Api;
 using Telegram.ViewModels.Chats;
 using Telegram.ViewModels.Gallery;
@@ -39,18 +40,44 @@ namespace Telegram.ViewModels.News
 
         public override Chat Chat => _chat;
 
+        // An ad has no chat, without which nothing would play: it is taken for a channel's post.
+        public override bool CanBeDownloaded(object content, File file)
+        {
+            if (_entry.IsSponsored)
+            {
+                return content is Animation or Video
+                    && !ClientService.IsDownloadFileCanceled(file.Id)
+                    && Settings.AutoDownload.ShouldDownloadVideo(AutoDownloadChat.Channel, file.Size);
+            }
+
+            return base.CanBeDownloaded(content, file);
+        }
+
+        // An ad is no post of the newsfeed: it reports its clicks, and no event.
         public void SendEvent(MessageViewModel message, NewsfeedAction action)
         {
-            _viewModel.SendEvent(_entry, message.ChatId, message.Id, action);
+            if (!_entry.IsSponsored)
+            {
+                _viewModel.SendEvent(_entry, message.ChatId, message.Id, action);
+            }
         }
 
         public void BeginTimed(MessageViewModel message, NewsfeedAction action, string url)
         {
-            _viewModel.BeginTimed(_entry, message.ChatId, message.Id, action, false, url);
+            if (!_entry.IsSponsored)
+            {
+                _viewModel.BeginTimed(_entry, message.ChatId, message.Id, action, false, url);
+            }
         }
 
         public override void OpenWebPage(MessageViewModel message)
         {
+            if (_entry.IsSponsored)
+            {
+                _viewModel.OpenAd(_entry, false);
+                return;
+            }
+
             if (message.Content is not MessageText text || text.LinkPreview == null)
             {
                 return;
@@ -92,6 +119,12 @@ namespace Telegram.ViewModels.News
 
         public override void OpenMedia(MessageViewModel message, FrameworkElement target, double timestamp = 0)
         {
+            if (_entry.IsSponsored)
+            {
+                _viewModel.OpenAd(_entry, true);
+                return;
+            }
+
             if (message.Content is MessagePhoto or MessageVideo)
             {
                 OpenGallery(message, target, timestamp);

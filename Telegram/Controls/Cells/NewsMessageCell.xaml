@@ -23,6 +23,12 @@
                                    Style="{StaticResource CaptionTextBlockStyle}"
                                    FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
                                    Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}" />
+                        <controls:SettingsButton x:Name="AdLabel"
+                                                 x:Load="False"
+                                                 Style="{StaticResource SmallButtonStyle}"
+                                                 FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
+                                                 UseSystemFocusVisuals="True"
+                                                 Padding="8,0" />
                         <controls:FormattedTextBlock x:Name="BriefText"
                                                      Style="{StaticResource InfoBodyFormattedTextBlockStyle}"
                                                      FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"

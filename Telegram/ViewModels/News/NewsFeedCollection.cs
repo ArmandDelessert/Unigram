@@ -61,11 +61,51 @@ namespace Telegram.ViewModels.News
             }
         }
 
+        /// <summary>
+        /// Raised when the list starts over, taking the ads placed in it along.
+        /// </summary>
+        public event EventHandler Restarted;
+
         public override void Restart()
         {
             _generation++;
             State = NewsFeedState.Loading;
             base.Restart();
+
+            Restarted?.Invoke(this, EventArgs.Empty);
+        }
+
+        // Either end of the list can be an ad, which has no position to page from.
+        protected NewsFeedEntry FirstPost
+        {
+            get
+            {
+                for (int i = 0; i < Count; i++)
+                {
+                    if (!this[i].IsSponsored)
+                    {
+                        return this[i];
+                    }
+                }
+
+                return null;
+            }
+        }
+
+        protected int LastPostIndex
+        {
+            get
+            {
+                for (int i = Count - 1; i >= 0; i--)
+                {
+                    if (!this[i].IsSponsored)
+                    {
+                        return i;
+                    }
+                }
+
+                return -1;
+            }
         }
 
         protected IncrementalLoadResult Loaded(uint added, bool hasMoreItems)
@@ -480,7 +520,8 @@ namespace Telegram.ViewModels.News
 
         protected override async Task<IncrementalLoadResult> OnLoadMoreItemsAsync(uint count)
         {
-            var initial = Count == 0;
+            var last = LastPostIndex;
+            var initial = last < 0;
             var generation = Generation;
 
             // The first page starts at the read post, which offset 0 includes, so the read post is
@@ -496,7 +537,7 @@ namespace Telegram.ViewModels.News
             }
             else
             {
-                response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, this[Count - 1].OldestPosition, false, 0, PageSize));
+                response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, this[last].OldestPosition, false, 0, PageSize));
             }
 
             if (generation != Generation)
@@ -509,7 +550,9 @@ namespace Telegram.ViewModels.News
                 return Failed();
             }
 
-            var oldest = initial ? null : this[Count - 1].OldestPosition;
+            last = LastPostIndex;
+
+            var oldest = last < 0 ? null : this[last].OldestPosition;
             var older = new List<Message>(messages.MessagesValue.Count);
 
             foreach (var message in messages.MessagesValue)
@@ -525,7 +568,9 @@ namespace Telegram.ViewModels.News
 
             foreach (var group in groups)
             {
-                if (Count > 0 && TryMerge(Count - 1, group))
+                last = LastPostIndex;
+
+                if (last >= 0 && TryMerge(last, group))
                 {
                     continue;
                 }
@@ -534,10 +579,10 @@ namespace Telegram.ViewModels.News
                 added++;
             }
 
-            if (initial && Count > 0)
+            if (initial && FirstPost is NewsFeedEntry first)
             {
                 _hasNewer = !fromNewest;
-                ReadPositionLoaded?.Invoke(this, this[0]);
+                ReadPositionLoaded?.Invoke(this, first);
             }
 
             return Loaded(added, older.Count > 0);
@@ -545,7 +590,8 @@ namespace Telegram.ViewModels.News
 
         public async Task LoadNewerAsync()
         {
-            if (!_hasNewer || _loadingNewer || Count == 0)
+            var first = FirstPost;
+            if (!_hasNewer || _loadingNewer || first == null)
             {
                 return;
             }
@@ -553,7 +599,7 @@ namespace Telegram.ViewModels.News
             _loadingNewer = true;
 
             var generation = Generation;
-            var newest = this[0].NewestPosition;
+            var newest = first.NewestPosition;
 
             // A negative offset asks for that many posts newer than the position, ahead of the
             // position itself; anything not newer than the newest held is dropped below.
@@ -573,7 +619,7 @@ namespace Telegram.ViewModels.News
                 return;
             }
 
-            _hasNewer = InsertNewer(messages.MessagesValue, this[0].NewestPosition) > 0;
+            _hasNewer = InsertNewer(messages.MessagesValue, FirstPost?.NewestPosition ?? newest) > 0;
         }
 
         /// <summary>
@@ -583,7 +629,8 @@ namespace Telegram.ViewModels.News
         /// </summary>
         public async Task RefreshTopAsync()
         {
-            if (_loadingNewer || Count == 0)
+            var first = FirstPost;
+            if (_loadingNewer || first == null)
             {
                 return;
             }
@@ -591,7 +638,7 @@ namespace Telegram.ViewModels.News
             _loadingNewer = true;
 
             var generation = Generation;
-            var newest = this[0].NewestPosition;
+            var newest = first.NewestPosition;
 
             var response = await _clientService.SendAsync(new GetNewsfeed(_chatFolderId, null, false, 0, PageSize));
 
@@ -620,7 +667,7 @@ namespace Telegram.ViewModels.News
 
             if (reached || messages.MessagesValue.Count < PageSize)
             {
-                InsertNewer(messages.MessagesValue, this[0].NewestPosition);
+                InsertNewer(messages.MessagesValue, FirstPost?.NewestPosition ?? newest);
                 _hasNewer = false;
             }
             else
@@ -635,7 +682,8 @@ namespace Telegram.ViewModels.News
         /// </summary>
         public void InsertNew(Message message)
         {
-            if (_hasNewer || _loadingNewer || Count == 0 || Compare(message, this[0].NewestPosition) >= 0)
+            var first = FirstPost;
+            if (_hasNewer || _loadingNewer || first == null || Compare(message, first.NewestPosition) >= 0)
             {
                 return;
             }

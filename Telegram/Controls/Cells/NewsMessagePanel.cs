@@ -24,6 +24,7 @@ namespace Telegram.Controls.Cells
     /// preview text below, and on the right a thumbnail as tall as four lines of text.
     /// Expanded: the photo on the left, the title with the views and date at the right edge, then
     /// the full text and the media below the title.
+    /// An ad's label takes the date's place, and follows the title in both.
     /// </summary>
     public partial class NewsMessagePanel : Panel
     {
@@ -42,13 +43,15 @@ namespace Telegram.Controls.Cells
             Brief = 8,
             Thumbnail = 16,
             Text = 32,
-            Media = 64
+            Media = 64,
+            Ad = 128
         }
 
         // Set by the cell. The expanded parts stay null until the first expanded render.
         public UIElement Photo { get; set; }
-        public UIElement Title { get; set; }
-        public UIElement Date { get; set; }
+        public TextBlock Title { get; set; }
+        public TextBlock Date { get; set; }
+        public UIElement Ad { get; set; }
         public UIElement Brief { get; set; }
         public NewsThumbnailPanel Thumbnail { get; set; }
         public UIElement Text { get; set; }
@@ -177,7 +180,7 @@ namespace Telegram.Controls.Cells
             var thumbnail = IsVisible(Thumbnail);
 
             Photo.Measure(CreateSize(ExpandedPhotoSize, ExpandedPhotoSize));
-            Date.Measure(CreateSize(double.PositiveInfinity, double.PositiveInfinity));
+            Label.Measure(CreateSize(double.PositiveInfinity, double.PositiveInfinity));
 
             var headerWidth = MeasureCompactTitle(width, thumbnail);
 
@@ -187,7 +190,7 @@ namespace Telegram.Controls.Cells
                 headerWidth = MeasureCompactTitle(width, thumbnail);
             }
 
-            _headerHeight = Math.Max(CompactPhotoSize, Math.Max(Title.DesiredSize.Height, Date.DesiredSize.Height));
+            _headerHeight = Math.Max(CompactPhotoSize, Math.Max(Title.DesiredSize.Height, Label.DesiredSize.Height));
 
             Brief.Measure(CreateSize(headerWidth, double.PositiveInfinity));
 
@@ -208,7 +211,7 @@ namespace Telegram.Controls.Cells
             _thumbnailWidth = thumbnail ? Thumbnail.GetWidth(_thumbnailSide) : 0;
 
             var headerWidth = Math.Max(0, width - (thumbnail ? _thumbnailWidth + ColumnSpacing : 0));
-            Title.Measure(CreateSize(Math.Max(0, headerWidth - CompactPhotoSize - Spacing - Spacing - Date.DesiredSize.Width), double.PositiveInfinity));
+            Title.Measure(CreateSize(Math.Max(0, headerWidth - CompactPhotoSize - Spacing - Spacing - Label.DesiredSize.Width), double.PositiveInfinity));
 
             return headerWidth;
         }
@@ -223,10 +226,7 @@ namespace Telegram.Controls.Cells
             ApplyPhotoScale((float)(CompactPhotoSize / ExpandedPhotoSize));
 
             var x = CompactPhotoSize + Spacing;
-            Title.Arrange(_titleRect = CreateRect(x, (_headerHeight - Title.DesiredSize.Height) / 2, Title.DesiredSize.Width, Title.DesiredSize.Height));
-
-            x += Title.DesiredSize.Width + Spacing;
-            Date.Arrange(_dateRect = CreateRect(x, (_headerHeight - Date.DesiredSize.Height) / 2, Date.DesiredSize.Width, Date.DesiredSize.Height));
+            ArrangeHeader(x, x + Title.DesiredSize.Width + Spacing);
 
             Brief.Arrange(_briefRect = CreateRect(0, _headerHeight + 4, headerWidth, Brief.DesiredSize.Height));
 
@@ -236,16 +236,38 @@ namespace Telegram.Controls.Cells
             }
         }
 
+        // What stands beside the title.
+        private UIElement Label => IsVisible(Ad) ? Ad : Date;
+
+        private void ArrangeHeader(double titleX, double labelX)
+        {
+            var title = Title.DesiredSize;
+            var titleY = (_headerHeight - title.Height) / 2;
+
+            Title.Arrange(_titleRect = CreateRect(titleX, titleY, title.Width, title.Height));
+
+            var label = Label;
+            var size = label.DesiredSize;
+
+            // The date is of a smaller size than the title: the two share a baseline, as centring
+            // each on the line would leave it higher. The ad's pill has none to share.
+            var labelY = label == Date
+                ? titleY + Title.BaselineOffset - Date.BaselineOffset
+                : (_headerHeight - size.Height) / 2;
+
+            label.Arrange(_dateRect = CreateRect(labelX, labelY, size.Width, size.Height));
+        }
+
         private Size MeasureExpanded(double width)
         {
             var left = ExpandedPhotoSize + ColumnSpacing;
             var contentWidth = Math.Max(0, width - left);
 
             Photo.Measure(CreateSize(ExpandedPhotoSize, ExpandedPhotoSize));
-            Date.Measure(CreateSize(double.PositiveInfinity, double.PositiveInfinity));
-            Title.Measure(CreateSize(Math.Max(0, contentWidth - Spacing - Date.DesiredSize.Width), double.PositiveInfinity));
+            Label.Measure(CreateSize(double.PositiveInfinity, double.PositiveInfinity));
+            Title.Measure(CreateSize(Math.Max(0, contentWidth - Spacing - Label.DesiredSize.Width), double.PositiveInfinity));
 
-            _headerHeight = Math.Max(Title.DesiredSize.Height, Date.DesiredSize.Height);
+            _headerHeight = Math.Max(Title.DesiredSize.Height, Label.DesiredSize.Height);
 
             var height = _headerHeight;
 
@@ -296,8 +318,9 @@ namespace Telegram.Controls.Cells
             Photo.Arrange(_photoRect = CreateRect(0, 0, ExpandedPhotoSize, ExpandedPhotoSize));
             ApplyPhotoScale(1);
 
-            Title.Arrange(_titleRect = CreateRect(left, (_headerHeight - Title.DesiredSize.Height) / 2, Title.DesiredSize.Width, Title.DesiredSize.Height));
-            Date.Arrange(_dateRect = CreateRect(width - Date.DesiredSize.Width, (_headerHeight - Date.DesiredSize.Height) / 2, Date.DesiredSize.Width, Date.DesiredSize.Height));
+            ArrangeHeader(left, IsVisible(Ad)
+                ? left + Title.DesiredSize.Width + Spacing
+                : width - Date.DesiredSize.Width);
 
             var y = _headerHeight;
 
@@ -418,7 +441,7 @@ namespace Telegram.Controls.Cells
 
             AnimatePhoto(_photoFrom, _photoRect);
             AnimatePart(Title, Part.Title, _titleFrom, _titleRect);
-            AnimatePart(Date, Part.Date, _dateFrom, _dateRect);
+            AnimatePart(Label, IsVisible(Ad) ? Part.Ad : Part.Date, _dateFrom, _dateRect);
 
             var expanded = _layout == NewsLayout.Expanded;
 
@@ -522,6 +545,7 @@ namespace Telegram.Controls.Cells
             ResetPart(Photo, Part.Photo);
             ResetPart(Title, Part.Title);
             ResetPart(Date, Part.Date);
+            ResetPart(Ad, Part.Ad);
             ResetPart(Brief, Part.Brief);
             ResetPart(Thumbnail, Part.Thumbnail);
             ResetPart(Text, Part.Text);

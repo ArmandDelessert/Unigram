@@ -18,8 +18,8 @@
             <RowDefinition />
         </Grid.RowDefinitions>
 
-        <!-- An island over the list, shaped like the chat header's and from the same settings
-             (UpdateIsland): the list scrolls under it. -->
+        <!-- An island above the list, shaped like the chat header's and from the same settings
+             (UpdateIsland): the list's rows render under it, outside the list's bounds. -->
         <Grid x:Name="Header"
               Height="{StaticResource NavigationViewTopPaneHeight}"
               Margin="8,8,8,0"
@@ -139,8 +139,9 @@
                                 ItemClick="OnItemClick"
                                 IsItemClickEnabled="True"
                                 SelectionMode="None"
-                                Padding="0,60,0,16"
-                                Grid.RowSpan="2">
+                                Padding="0,0,0,16"
+                                ScrollViewer.CanContentRenderOutsideBounds="True"
+                                Grid.Row="1">
             <!-- A first page has its own reveal, and an edited post or one inserted above the screen
                  is not animated in: only the moves around a removed row are left to the list. -->
             <ListView.ItemContainerTransitions>

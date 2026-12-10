@@ -8,6 +8,7 @@
 using System;
 using System.Numerics;
 using Telegram.Common;
+using Telegram.Controls.Media;
 using Telegram.Controls.Messages;
 using Telegram.Controls.Messages.Content;
 using Telegram.Converters;
@@ -21,6 +22,7 @@ using Telegram.ViewModels.News;
 using Windows.System;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Input;
@@ -74,6 +76,7 @@ namespace Telegram.Controls.Cells
         private ProfilePicture Photo;
         private TextBlock TitleLabel;
         private TextBlock DateLabel;
+        private SettingsButton AdLabel;
         private FormattedTextBlock BriefText;
         private NewsThumbnailPanel ThumbnailPanel;
         private bool _templateApplied;
@@ -125,6 +128,12 @@ namespace Telegram.Controls.Cells
 
         protected override void OnLoaded()
         {
+            if (AdLabel != null)
+            {
+                AdLabel.Click -= AdLabel_Click;
+                AdLabel.Click += AdLabel_Click;
+            }
+
             if (Message != null)
             {
                 Message.TextEntityClick -= Message_TextEntityClick;
@@ -145,6 +154,11 @@ namespace Telegram.Controls.Cells
 
         protected override void OnUnloaded()
         {
+            if (AdLabel != null)
+            {
+                AdLabel.Click -= AdLabel_Click;
+            }
+
             if (Message != null)
             {
                 Message.TextEntityClick -= Message_TextEntityClick;
@@ -431,12 +445,18 @@ namespace Telegram.Controls.Cells
 
             var clientService = _viewModel.ClientService;
             var message = _entry.Message;
-            var chat = clientService.GetChat(message.ChatId);
+            var sponsored = _entry.Sponsored;
+            var chat = sponsored == null ? clientService.GetChat(message.ChatId) : null;
             var expanded = _layout == NewsLayout.Expanded;
 
             Panel.Layout = _layout;
 
-            if (entryChanged && chat != null)
+            if (entryChanged && sponsored != null)
+            {
+                Photo.Source = GetSponsorPhoto(clientService, sponsored);
+                TitleLabel.Text = sponsored.Title;
+            }
+            else if (entryChanged && chat != null)
             {
                 Photo.Source = ProfilePictureSource.Chat(clientService, chat);
                 TitleLabel.Text = clientService.GetTitle(chat);
@@ -444,7 +464,11 @@ namespace Telegram.Controls.Cells
 
             if (expanded)
             {
-                if (chat != null)
+                if (sponsored != null)
+                {
+                    TitleLabel.Foreground = clientService.GetAccentBrush(sponsored.AccentColorId, ActualTheme);
+                }
+                else if (chat != null)
                 {
                     TitleLabel.Foreground = clientService.GetAccentBrush(chat, ActualTheme);
                 }
@@ -498,8 +522,63 @@ namespace Telegram.Controls.Cells
             }
         }
 
+        private static ProfilePictureSource GetSponsorPhoto(IClientService clientService, SponsoredMessage sponsored)
+        {
+            var small = sponsored.Sponsor.Photo?.GetSmall();
+            if (small != null)
+            {
+                return new ProfilePictureSourcePhoto(clientService, small.Photo.Id, small.Photo, sponsored.Sponsor.Photo.Minithumbnail);
+            }
+
+            return ProfilePictureSourceText.GetNameForChat(sponsored.Title, sponsored.AccentColorId);
+        }
+
+        /// <summary>
+        /// Raised by the ad's label, the sender, whose dots promise its menu.
+        /// </summary>
+        public event EventHandler<NewsFeedEntry> AdLabelClick;
+
+        private void AdLabel_Click(object sender, RoutedEventArgs e)
+        {
+            AdLabelClick?.Invoke(AdLabel, _entry);
+        }
+
+        private void UpdateAdLabel(SponsoredMessage sponsored)
+        {
+            if (AdLabel == null)
+            {
+                AdLabel = GetTemplateChild(nameof(AdLabel)) as SettingsButton;
+                AdLabel.Click += AdLabel_Click;
+
+                Panel.Ad = AdLabel;
+            }
+
+            var text = sponsored.IsRecommended
+                ? Strings.SponsoredMessage2Recommended
+                : Strings.SponsoredMessage2;
+
+            AdLabel.Glyph = text + "\u00A0" + Icons.MoreHorizontal;
+            AdLabel.Visibility = Visibility.Visible;
+            DateLabel.Visibility = Visibility.Collapsed;
+
+            AutomationProperties.SetName(AdLabel, text);
+        }
+
         private void UpdateDateLabel()
         {
+            if (_rendered.Sponsored is SponsoredMessage sponsored)
+            {
+                UpdateAdLabel(sponsored);
+                return;
+            }
+
+            // Only a row that has shown an ad has one to hide.
+            if (AdLabel != null)
+            {
+                AdLabel.Visibility = Visibility.Collapsed;
+                DateLabel.Visibility = Visibility.Visible;
+            }
+
             var message = _rendered.Message;
             var date = Formatter.ShortRelativeDate(message.Date);
 
@@ -899,6 +978,13 @@ namespace Telegram.Controls.Cells
         {
             if (_message == null || _entry?.Delegate == null)
             {
+                return;
+            }
+
+            // A click anywhere on an ad opens it.
+            if (_entry.IsSponsored)
+            {
+                _viewModel.OpenAd(_entry);
                 return;
             }
 

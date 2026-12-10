@@ -13,7 +13,7 @@ namespace Telegram.ViewModels.News
 {
     /// <summary>
     /// One row of a feed: a message or an album, and the recommendation that put it there, if any,
-    /// or the interests block, which has no message.
+    /// the interests block, which has no message, or a sponsored message.
     /// </summary>
     public partial class NewsFeedEntry
     {
@@ -50,6 +50,36 @@ namespace Telegram.ViewModels.News
         {
             Item = item;
         }
+
+        // The message is a stand-in with the ad's content and no chat, so that the row renders
+        // through the post's own layouts.
+        public NewsFeedEntry(SponsoredMessage sponsored)
+        {
+            Sponsored = sponsored;
+            Message = new Message
+            {
+                Id = sponsored.MessageId,
+                Content = sponsored.Content
+            };
+            Oldest = Message;
+            Newest = Message;
+        }
+
+        public SponsoredMessage Sponsored { get; }
+
+        public bool IsSponsored => Sponsored != null;
+
+        /// <summary>
+        /// The post a placed ad stands after.
+        /// </summary>
+        public NewsFeedEntry After { get; set; }
+
+        public bool IsViewed { get; set; }
+
+        /// <summary>
+        /// The row's height the last time it was laid out, which spaces the ads.
+        /// </summary>
+        public double Height { get; set; }
 
         public NewsfeedItem Item { get; }
 

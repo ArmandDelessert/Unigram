@@ -16,6 +16,7 @@ using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Services.Settings;
 using Telegram.Td.Api;
+using Telegram.Views.Monetization.Popups;
 using Telegram.Views.Popups;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Navigation;
@@ -53,8 +54,15 @@ namespace Telegram.ViewModels.News
 
             ForYou = new NewsForYouCollection(clientService);
             ForYou.InterestsChanged += OnForYouInterestsChanged;
+            ForYou.Restarted += OnForYouRestarted;
             Added = new NewsAddedCollection(clientService, 0);
             Added.ReadPositionLoaded += OnReadPositionLoaded;
+            Added.Restarted += OnAddedRestarted;
+
+            ForYouAds = new NewsSponsoredQueue(clientService, true);
+            ForYouAds.Loaded += OnAdsLoaded;
+            AddedAds = new NewsSponsoredQueue(clientService, false);
+            AddedAds.Loaded += OnAdsLoaded;
             Search = new NewsSearchCollection(clientService);
         }
 
@@ -112,6 +120,10 @@ namespace Telegram.ViewModels.News
 
         protected override Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
         {
+            // A feed TDLib had no ads for is asked again each time it is opened.
+            ForYouAds.NewSession();
+            AddedAds.NewSession();
+
             if (!_interestsRequested)
             {
                 _interestsRequested = true;
@@ -239,6 +251,129 @@ namespace Telegram.ViewModels.News
                 _ = Added.RefreshTopAsync();
             }
         }
+
+        #region Sponsored
+
+        public NewsSponsoredQueue ForYouAds { get; }
+
+        public NewsSponsoredQueue AddedAds { get; }
+
+        /// <summary>
+        /// Raised when a feed's ads arrive, for the list to place them.
+        /// </summary>
+        public event EventHandler AdsLoaded;
+
+        /// <summary>
+        /// The ads of the list: none for a search.
+        /// </summary>
+        public NewsSponsoredQueue GetAds(NewsFeedCollection items)
+        {
+            if (items == ForYou)
+            {
+                return ForYouAds;
+            }
+            else if (items == Added)
+            {
+                return AddedAds;
+            }
+
+            return null;
+        }
+
+        private void OnAdsLoaded(object sender, EventArgs e)
+        {
+            AdsLoaded?.Invoke(this, EventArgs.Empty);
+        }
+
+        // The ads placed go with the posts they stood among; the waiting ones stay.
+        private void OnForYouRestarted(object sender, EventArgs e)
+        {
+            ForYouAds.ClearPlacements();
+        }
+
+        private void OnAddedRestarted(object sender, EventArgs e)
+        {
+            AddedAds.ClearPlacements();
+        }
+
+        public void ViewAd(NewsFeedEntry entry)
+        {
+            if (entry.IsViewed)
+            {
+                return;
+            }
+
+            entry.IsViewed = true;
+            ClientService.Send(new ViewNewsfeedSponsoredMessage(entry.Sponsored.MessageId));
+        }
+
+        public void OpenAd(NewsFeedEntry entry, bool media)
+        {
+            var url = entry.Sponsored.Sponsor.Url;
+            if (string.IsNullOrEmpty(url))
+            {
+                return;
+            }
+
+            ClientService.Send(new ClickNewsfeedSponsoredMessage(entry.Sponsored.MessageId, media, false));
+            MessageHelper.OpenUrl(ClientService, NavigationService, url);
+        }
+
+        public void OpenAd(NewsFeedEntry entry)
+        {
+            OpenAd(entry, false);
+        }
+
+        // Its place still counts towards the next ad's distance.
+        public void HideAd(NewsFeedEntry entry)
+        {
+            entry.IsViewed = true;
+
+            ForYou.Remove(entry);
+            Added.Remove(entry);
+        }
+
+        public void ReportAd(NewsFeedEntry entry)
+        {
+            ShowPopup(new ReportAdsPopup(this, option => new ReportNewsfeedSponsoredMessage(entry.Sponsored.MessageId, option), () => HideAd(entry), null));
+        }
+
+        public void CopyAd(NewsFeedEntry entry)
+        {
+            var text = entry.Sponsored.Content.GetCaption();
+            if (text != null && text.Text.Length > 0)
+            {
+                MessageHelper.CopyText(XamlRoot, text.Text);
+            }
+        }
+
+        public void CopyAdInfo(string text)
+        {
+            MessageHelper.CopyText(XamlRoot, text);
+        }
+
+        /// <summary>
+        /// Forgets how tall the rows were, as the other layout has them at other heights.
+        /// </summary>
+        public void ResetHeights()
+        {
+            foreach (var entry in ForYou)
+            {
+                entry.Height = 0;
+            }
+
+            foreach (var entry in Added)
+            {
+                entry.Height = 0;
+            }
+        }
+
+        public void ShowAboutAds()
+        {
+            ShowPopup(new AboutAdsPopup());
+        }
+
+        #endregion
 
         #region Interests
 
@@ -392,6 +527,11 @@ namespace Telegram.ViewModels.News
         /// </summary>
         public void SetTopEntry(NewsFeedEntry entry)
         {
+            if (entry.IsSponsored)
+            {
+                return;
+            }
+
             var position = entry.NewestPosition;
             if (_readPosition != null && NewsFeedEntry.Compare(position, _readPosition) >= 0)
             {
@@ -429,8 +569,19 @@ namespace Telegram.ViewModels.News
             var count = Math.Min(firstVisible, Added.Count);
             var unseen = 0;
 
-            while (unseen < count && NewsFeedEntry.Compare(Added[unseen].NewestPosition, _readPosition) < 0)
+            // Ads have no position, and are not posts to count.
+            for (int i = 0; i < count; i++)
             {
+                var entry = Added[i];
+                if (entry.IsSponsored)
+                {
+                    continue;
+                }
+                else if (NewsFeedEntry.Compare(entry.NewestPosition, _readPosition) >= 0)
+                {
+                    break;
+                }
+
                 unseen++;
             }
 

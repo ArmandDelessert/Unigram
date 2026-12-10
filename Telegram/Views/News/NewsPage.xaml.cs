@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -104,6 +105,7 @@ namespace Telegram.Views.News
             ViewModel.ForYou.InsertingAtTop += OnInsertingAtTop;
             ViewModel.Added.InsertingAtTop += OnInsertingAtTop;
             ViewModel.InterestsChanged += OnInterestsChanged;
+            ViewModel.AdsLoaded += OnAdsLoaded;
 
             // Handled or not: a click on a row or a link counts as much as one on the background.
             AddHandler(PointerPressedEvent, _pointerPressed ??= new PointerEventHandler(OnPointerPressed), true);
@@ -124,8 +126,6 @@ namespace Telegram.Views.News
         private int _islandRadius = -1;
         private bool _islandDocked;
         private bool _islandAdaptive;
-
-        private const double HeaderHeight = 48;
 
         // The chat header's rules: the composer's radius, a gap of 8 around the island and 4 to
         // what is under it, the messages' column with adaptive width. Docked, or at 0, it is a flat
@@ -165,7 +165,7 @@ namespace Telegram.Views.News
             SearchField.CornerRadius = new CornerRadius(field);
             ReloadButton.CornerRadius = new CornerRadius(Math.Max(4, field - 2));
 
-            ScrollingHost.Padding = new Thickness(0, margin + HeaderHeight + spacing, 0, ListBottom);
+            ScrollingHost.Margin = new Thickness(0, spacing, 0, 0);
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -184,6 +184,7 @@ namespace Telegram.Views.News
                 ViewModel.ForYou.InsertingAtTop -= OnInsertingAtTop;
                 ViewModel.Added.InsertingAtTop -= OnInsertingAtTop;
                 ViewModel.InterestsChanged -= OnInterestsChanged;
+                ViewModel.AdsLoaded -= OnAdsLoaded;
             }
 
             ReleaseEndAnchor();
@@ -254,6 +255,7 @@ namespace Telegram.Views.News
             {
                 UpdateState();
                 UpdateNewPosts();
+                SchedulePlaceAds();
             }
         }
 
@@ -291,6 +293,7 @@ namespace Telegram.Views.News
             UpdateState();
             UpdateNewPosts();
             UpdateSaveInterests();
+            SchedulePlaceAds();
         }
 
         private void UpdateState()
@@ -414,6 +417,13 @@ namespace Telegram.Views.News
 
             // After the read position, which it counts from.
             UpdateNewPosts();
+
+            ViewAds();
+
+            if (!e.IsIntermediate)
+            {
+                SchedulePlaceAds();
+            }
         }
 
         // Added: New posts while there are newer posts the list does not hold, otherwise how many
@@ -578,6 +588,7 @@ namespace Telegram.Views.News
 
             if (args.InRecycleQueue)
             {
+                cell.AdLabelClick -= OnAdLabelClick;
                 cell.Recycle();
                 return;
             }
@@ -588,6 +599,13 @@ namespace Telegram.Views.News
                 if (args.ItemContainer.Visibility == Visibility.Collapsed)
                 {
                     args.ItemContainer.Visibility = Visibility.Visible;
+                }
+
+                cell.AdLabelClick -= OnAdLabelClick;
+
+                if (entry.IsSponsored)
+                {
+                    cell.AdLabelClick += OnAdLabelClick;
                 }
 
                 cell.UpdateEntry(ViewModel, entry, ViewModel.Layout);
@@ -635,7 +653,11 @@ namespace Telegram.Views.News
 
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
-            if (e.ClickedItem is NewsFeedEntry { IsInterests: false } entry)
+            if (e.ClickedItem is NewsFeedEntry { IsSponsored: true } ad)
+            {
+                ViewModel.OpenAd(ad, false);
+            }
+            else if (e.ClickedItem is NewsFeedEntry { IsInterests: false } entry)
             {
                 // A cut post shows the rest of itself before it opens.
                 if (ScrollingHost.ContainerFromItem(entry) is SelectorItem { ContentTemplateRoot: NewsMessageCell cell } && cell.ShowMore())
@@ -654,6 +676,11 @@ namespace Telegram.Views.News
             {
                 return;
             }
+            else if (entry.IsSponsored)
+            {
+                CreateAdMenu(entry).ShowAt(container, args);
+                return;
+            }
 
             var flyout = new MenuFlyout();
 
@@ -670,6 +697,316 @@ namespace Telegram.Views.News
 
             flyout.ShowAt(container, args);
         }
+
+        #region Sponsored
+
+        private bool _placeAdsScheduled;
+
+        // The list's posts and their containers, filled only while ads are placed.
+        private readonly List<NewsFeedEntry> _posts = new();
+        private readonly List<SelectorItem> _postContainers = new();
+
+        private void OnAdsLoaded(object sender, EventArgs e)
+        {
+            SchedulePlaceAds();
+        }
+
+        // After the list has laid out what changed: placing reads the rows' places.
+        private void SchedulePlaceAds()
+        {
+            if (_placeAdsScheduled)
+            {
+                return;
+            }
+
+            _placeAdsScheduled = true;
+            this.PostOnUIThread(PlaceAds, true);
+        }
+
+        /// <summary>
+        /// Puts the list's waiting ads among its posts, as many as fit. The first goes after
+        /// <see cref="NewsSponsoredQueue.FirstAfter"/> posts, each next one at least
+        /// <see cref="NewsSponsoredQueue.Between"/> posts and two screens after the one before it,
+        /// and only where it cannot be seen arriving: after a post that goes on below the screen, or
+        /// one not laid out yet. A feed that ends before the first ad has it at its end. Out of ads,
+        /// more are asked for once the last one is reached.
+        /// </summary>
+        private void PlaceAds()
+        {
+            _placeAdsScheduled = false;
+
+            var viewModel = ViewModel;
+            if (viewModel == null || viewModel.IsSearching || _scrollViewer == null)
+            {
+                return;
+            }
+
+            var items = viewModel.Items;
+            var queue = viewModel.GetAds(items);
+            var screen = _scrollViewer.ViewportHeight;
+
+            if (queue == null || items.Count == 0 || items.State == NewsFeedState.Failed || screen <= 0 || ScrollingHost.ItemsPanelRoot is not ItemsStackPanel panel)
+            {
+                return;
+            }
+
+            if (queue.Pending.Count > 0 || queue.CanLoad)
+            {
+                PlaceAds(items, queue, panel, screen);
+            }
+
+            ViewAds();
+        }
+
+        private void PlaceAds(NewsFeedCollection items, NewsSponsoredQueue queue, ItemsStackPanel panel, double screen)
+        {
+            var ended = items.State == NewsFeedState.Ended;
+            var lastLaidOut = -1;
+            var known = 0d;
+            var knownCount = 0;
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                var entry = items[i];
+                if (entry.IsInterests || entry.IsSponsored)
+                {
+                    continue;
+                }
+
+                SelectorItem container = null;
+
+                // Only these have a container: asking for the others' is a call each.
+                if (i >= panel.FirstCacheIndex && i <= panel.LastCacheIndex)
+                {
+                    container = ScrollingHost.ContainerFromIndex(i) as SelectorItem;
+
+                    if (container != null && container.ActualSize.Y > 0)
+                    {
+                        entry.Height = container.ActualSize.Y;
+                        lastLaidOut = _posts.Count;
+                    }
+                    else
+                    {
+                        container = null;
+                    }
+                }
+
+                if (entry.Height > 0)
+                {
+                    known += entry.Height;
+                    knownCount++;
+                }
+
+                _posts.Add(entry);
+                _postContainers.Add(container);
+            }
+
+            // A post never laid out counts as long as an average one.
+            var estimate = knownCount > 0 ? known / knownCount : screen / 4;
+
+            while (queue.Pending.Count > 0)
+            {
+                var last = queue.LastPlaced;
+                var lastIndex = IndexOfPost(last);
+
+                // Its post left the feed: there is nothing to count from.
+                if (last != null && lastIndex < 0)
+                {
+                    break;
+                }
+
+                var from = lastIndex + (last == null ? queue.FirstAfter : queue.Between);
+
+                // After the first ad, an ad stands between posts, never at the feed's end.
+                var end = last != null && ended ? _posts.Count - 1 : _posts.Count;
+
+                var anchor = -1;
+                var gap = 0d;
+
+                for (int k = lastIndex + 1; k < end; k++)
+                {
+                    var container = _postContainers[k];
+                    var below = container == null && k > lastLaidOut;
+
+                    // The distance after an ad is measured, so it waits for its posts' layout.
+                    if (below && last != null)
+                    {
+                        break;
+                    }
+
+                    gap += _posts[k].Height > 0 ? _posts[k].Height : estimate;
+
+                    if (k < from || (last != null && gap < 2 * screen))
+                    {
+                        continue;
+                    }
+
+                    // Not where it would be seen arriving, nor behind the user.
+                    if (container != null ? GetBottom(container) < screen : !below)
+                    {
+                        continue;
+                    }
+
+                    anchor = k;
+                    break;
+                }
+
+                if (anchor < 0 && last == null && ended)
+                {
+                    anchor = Math.Min(from, _posts.Count - 1);
+                }
+
+                if (anchor < 0)
+                {
+                    break;
+                }
+
+                var ad = queue.Pending[0];
+                queue.Pending.RemoveAt(0);
+
+                ad.After = _posts[anchor];
+                queue.Placed.Add(ad);
+
+                items.Insert(items.IndexOf(ad.After) + 1, ad);
+            }
+
+            if (queue.CanLoad)
+            {
+                var last = queue.LastPlaced;
+                if (last == null || (IndexOfPost(last) <= lastLaidOut && !ended))
+                {
+                    queue.Load();
+                }
+            }
+
+            _posts.Clear();
+            _postContainers.Clear();
+        }
+
+        // The post an ad stands after, whose row is replaced when the post is edited.
+        private int IndexOfPost(NewsFeedEntry ad)
+        {
+            if (ad == null)
+            {
+                return -1;
+            }
+
+            var after = ad.After;
+
+            for (int i = 0; i < _posts.Count; i++)
+            {
+                if (_posts[i] == after || _posts[i].Contains(after.Newest.ChatId, after.Newest.Id))
+                {
+                    ad.After = _posts[i];
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private double GetBottom(UIElement container)
+        {
+            var point = container.TransformToVisual(_scrollViewer).TransformPoint(new Point(0, container.ActualSize.Y));
+            return point.Y;
+        }
+
+        // An ad at least half on screen, not counting what shows under the header, is viewed, once.
+        private void ViewAds()
+        {
+            var queue = ViewModel.IsSearching ? null : ViewModel.GetAds(ViewModel.Items);
+            if (queue == null)
+            {
+                return;
+            }
+
+            foreach (var entry in queue.Placed)
+            {
+                if (entry.IsViewed || ScrollingHost.ContainerFromItem(entry) is not SelectorItem container)
+                {
+                    continue;
+                }
+
+                var height = container.ActualSize.Y;
+                if (height <= 0)
+                {
+                    continue;
+                }
+
+                var end = GetBottom(container);
+                var visible = Math.Min(_scrollViewer.ViewportHeight, end) - Math.Max(0, end - height);
+
+                if (visible * 2 >= height)
+                {
+                    ViewModel.ViewAd(entry);
+                }
+            }
+        }
+
+        private void OnAdLabelClick(object sender, NewsFeedEntry entry)
+        {
+            CreateAdMenu(entry).ShowAt(sender as FrameworkElement);
+        }
+
+        private MenuFlyout CreateAdMenu(NewsFeedEntry entry)
+        {
+            var sponsored = entry.Sponsored;
+            var flyout = new MenuFlyout();
+
+            var info = new MenuFlyoutSubItem
+            {
+                Text = Strings.SponsoredMessageSponsorReportable,
+                Icon = MenuFlyoutHelper.CreateIcon(Icons.Megaphone)
+            };
+
+            if (!string.IsNullOrEmpty(sponsored.Sponsor.Url))
+            {
+                info.CreateFlyoutItem(ViewModel.OpenAd, entry, GetDisplayUrl(sponsored.Sponsor.Url), Icons.Link);
+            }
+
+            if (!string.IsNullOrEmpty(sponsored.Sponsor.Info))
+            {
+                info.CreateFlyoutItem(ViewModel.CopyAdInfo, sponsored.Sponsor.Info, sponsored.Sponsor.Info, Icons.Megaphone);
+            }
+
+            if (!string.IsNullOrEmpty(sponsored.AdditionalInfo))
+            {
+                info.CreateFlyoutItem(ViewModel.CopyAdInfo, sponsored.AdditionalInfo, sponsored.AdditionalInfo, Icons.Info);
+            }
+
+            if (info.Items.Count > 0)
+            {
+                flyout.Items.Add(info);
+                flyout.CreateFlyoutSeparator();
+            }
+
+            flyout.CreateFlyoutItem(ViewModel.CopyAd, entry, Strings.Copy, Icons.Copy);
+            flyout.CreateFlyoutItem(ViewModel.ShowAboutAds, Strings.AboutRevenueSharingAds, Icons.Info);
+
+            if (sponsored.CanBeReported)
+            {
+                flyout.CreateFlyoutItem(ViewModel.ReportAd, entry, Strings.ReportAd, Icons.HandRight);
+            }
+
+            return flyout;
+        }
+
+        // The whole link, without its scheme.
+        private static string GetDisplayUrl(string url)
+        {
+            if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return url.Substring(8);
+            }
+            else if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                return url.Substring(7);
+            }
+
+            return url;
+        }
+
+        #endregion
 
         #region Interests
 
@@ -884,6 +1221,7 @@ namespace Telegram.Views.News
 
         private void Layout_Click(object sender, RoutedEventArgs e)
         {
+            ViewModel.ResetHeights();
             SwitchLayout(ViewModel.Layout == NewsLayout.Compact ? NewsLayout.Expanded : NewsLayout.Compact);
             UpdateLayoutButton();
         }
