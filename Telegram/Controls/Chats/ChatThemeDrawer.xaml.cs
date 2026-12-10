@@ -142,7 +142,7 @@ namespace Telegram.Controls.Chats
         {
             if (args.ItemContainer == null)
             {
-                args.ItemContainer = new MultipleListViewItem(sender, false);
+                args.ItemContainer = new MultipleListViewItem(sender);
                 args.ItemContainer.Style = sender.ItemContainerStyle;
                 args.ItemContainer.ContentTemplate = sender.ItemTemplate;
             }
