@@ -372,7 +372,7 @@ namespace Telegram.Controls.Cells
             {
                 TimeLabel.Text = Formatter.DateExtended(message.Date);
 
-                UpdateBriefLabel(null, UpdateBriefLabel(message.Content, message.IsOutgoing, false, out MinithumbnailId thumbnail));
+                UpdateBriefLabel(null, UpdateBriefLabel(message.Content, message.IsOutgoing, false, out MinithumbnailId thumbnail, true));
                 UpdateMinithumbnail(thumbnail);
             }
         }
@@ -426,7 +426,7 @@ namespace Telegram.Controls.Cells
 
             TimeLabel.Text = Formatter.DateExtended(message.Date);
 
-            UpdateBriefLabel(chat, UpdateBriefLabel(message.Content, message.IsOutgoing, false, out MinithumbnailId thumbnail));
+            UpdateBriefLabel(chat, UpdateBriefLabel(message.Content, message.IsOutgoing, false, out MinithumbnailId thumbnail, true));
             UpdateMinithumbnail(thumbnail);
         }
 
@@ -1801,7 +1801,7 @@ namespace Telegram.Controls.Cells
             {
                 return draft.Content switch
                 {
-                    DraftMessageContentText draftText => draftText.Text,
+                    DraftMessageContentText draftText => TrimBriefLabel(draftText.Text),
                     DraftMessageContentRichMessage draftRichMessage => PageBlockHelper.GetPreviewText(draftRichMessage.Message, false),
                     _ => string.Empty.AsFormattedText()
                 };
@@ -1811,11 +1811,11 @@ namespace Telegram.Controls.Cells
                 FormattedText text;
                 if (_clientService.TryGetMediaAlbum(chat.Id, topMessage.MediaAlbumId, out MessageAlbumLastMessage album))
                 {
-                    text = UpdateBriefLabel(album, topMessage.IsOutgoing, false, out thumbnail);
+                    text = UpdateBriefLabel(album, topMessage.IsOutgoing, false, out thumbnail, true);
                 }
                 else
                 {
-                    text = UpdateBriefLabel(topMessage.Content, topMessage.IsOutgoing, false, out thumbnail);
+                    text = UpdateBriefLabel(topMessage.Content, topMessage.IsOutgoing, false, out thumbnail, true);
                 }
 
                 // TODO: this is better than nothing, although it's not the best 
@@ -1853,7 +1853,46 @@ namespace Telegram.Controls.Cells
             return string.Empty.AsFormattedText();
         }
 
-        public static FormattedText UpdateBriefLabel(MessageContent content, bool outgoing, bool forceEmoji, out MinithumbnailId thumbnail)
+        // Enough to fill the line at the widest the chat list gets, where 181 dots fit.
+        private const int BriefLabelLength = 200;
+
+        /// <summary>
+        /// Cuts a text to what a single line can show: the text block lays out all it's given,
+        /// including what doesn't fit, which takes milliseconds for a long message.
+        /// </summary>
+        public static FormattedText TrimBriefLabel(FormattedText text)
+        {
+            if (text == null || text.Text.Length <= BriefLabelLength)
+            {
+                return text;
+            }
+
+            var length = BriefLabelLength;
+            if (char.IsHighSurrogate(text.Text[length - 1]))
+            {
+                length--;
+            }
+
+            for (int i = 0; i < text.Entities.Count; i++)
+            {
+                // Part of an emoji's alternative text would still draw as the emoji.
+                var entity = text.Entities[i];
+                if (entity.Type is TextEntityTypeCustomEmoji && entity.Offset < length && entity.Offset + entity.Length > length)
+                {
+                    length = entity.Offset;
+                }
+            }
+
+            return text.Substring(0, length);
+        }
+
+        public static FormattedText UpdateBriefLabel(MessageContent content, bool outgoing, bool forceEmoji, out MinithumbnailId thumbnail, bool trim = false)
+        {
+            var text = GetBriefLabel(content, outgoing, forceEmoji, out thumbnail);
+            return trim ? TrimBriefLabel(text) : text;
+        }
+
+        private static FormattedText GetBriefLabel(MessageContent content, bool outgoing, bool forceEmoji, out MinithumbnailId thumbnail)
         {
             thumbnail = null;
 

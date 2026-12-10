@@ -536,7 +536,7 @@ namespace Telegram.Controls.Cells
                         : null;
 
                     FromLabel.Text = ChatCell.UpdateFromLabel(_viewModel.ClientService, from, message);
-                    UpdateBriefLabel(ChatCell.UpdateBriefLabel(message.Content, message.IsOutgoing, false, out thumbnail));
+                    UpdateBriefLabel(ChatCell.UpdateBriefLabel(message.Content, message.IsOutgoing, false, out thumbnail, true));
                 }
                 else
                 {
@@ -646,7 +646,7 @@ namespace Telegram.Controls.Cells
                         ? ChatCell.UpdateFromLabel(_viewModel.ClientService, _chat, message)
                         : string.Empty;
 
-                    UpdateBriefLabel(ChatCell.UpdateBriefLabel(message.Content, message.IsOutgoing, false, out thumbnail));
+                    UpdateBriefLabel(ChatCell.UpdateBriefLabel(message.Content, message.IsOutgoing, false, out thumbnail, true));
                 }
                 else
                 {
@@ -791,7 +791,7 @@ namespace Telegram.Controls.Cells
             }
             else if (topMessage != null)
             {
-                return ChatCell.UpdateBriefLabel(topMessage.Content, topMessage.IsOutgoing, false, out thumbnail);
+                return ChatCell.UpdateBriefLabel(topMessage.Content, topMessage.IsOutgoing, false, out thumbnail, true);
             }
 
             return string.Empty.AsFormattedText();
@@ -826,7 +826,7 @@ namespace Telegram.Controls.Cells
         {
             return draft.Content switch
             {
-                DraftMessageContentText draftText => draftText.Text,
+                DraftMessageContentText draftText => ChatCell.TrimBriefLabel(draftText.Text),
                 DraftMessageContentRichMessage draftRichMessage => PageBlockHelper.GetPreviewText(draftRichMessage.Message, false),
                 _ => string.Empty.AsFormattedText()
             };
