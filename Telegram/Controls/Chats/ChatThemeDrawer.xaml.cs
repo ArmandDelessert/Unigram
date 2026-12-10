@@ -84,10 +84,7 @@ namespace Telegram.Controls.Chats
                 _ => _items[0]
             };
 
-            if (ScrollingHost.SelectedItem != null)
-            {
-                ScrollingHost.SelectionChanged += OnSelectionChanged;
-            }
+            ScrollingHost.SelectionChanged += OnSelectionChanged;
 
             ApplyButton.Visibility = Visibility.Collapsed;
 
@@ -124,10 +121,9 @@ namespace Telegram.Controls.Chats
                     _items.Insert(_nextInsert++, viewModel);
                     totalCount++;
 
-                    if (_selectedTheme.AreTheSame(new ChatThemeGift(theme)))
+                    if (ScrollingHost.SelectedItem == null && _selectedTheme.AreTheSame(new ChatThemeGift(theme)))
                     {
                         ScrollingHost.SelectedItem = viewModel;
-                        ScrollingHost.SelectionChanged += OnSelectionChanged;
                     }
                 }
 
@@ -197,24 +193,21 @@ namespace Telegram.Controls.Chats
 
         private async void Close_Click(object sender, RoutedEventArgs e)
         {
-            if (ScrollingHost.SelectedItem is ChatThemeViewModel theme)
+            if (ScrollingHost.SelectedItem is ChatThemeViewModel theme && !_selectedTheme.AreTheSame(theme.Type))
             {
-                if (!_selectedTheme.AreTheSame(theme.Type))
+                var confirm = await _viewModel.ShowPopupAsync(Strings.SaveChangesAlertText, Strings.SaveChangesAlertTitle, Strings.ApplyTheme, Strings.Discard);
+                if (confirm == ModalPopupResult.None)
                 {
-                    var confirm = await _viewModel.ShowPopupAsync(Strings.SaveChangesAlertText, Strings.SaveChangesAlertTitle, Strings.ApplyTheme, Strings.Discard);
-                    if (confirm == ModalPopupResult.None)
-                    {
-                        return;
-                    }
-                    else if (confirm == ModalPopupResult.Primary)
-                    {
-                        Apply_Click(null, null);
-                        return;
-                    }
+                    return;
                 }
-
-                ThemeSelected?.Invoke(this, new ChatThemeSelectedEventArgs(false));
+                else if (confirm == ModalPopupResult.Primary)
+                {
+                    Apply_Click(null, null);
+                    return;
+                }
             }
+
+            ThemeSelected?.Invoke(this, new ChatThemeSelectedEventArgs(false));
         }
 
         private async void Apply_Click(object sender, RoutedEventArgs e)
