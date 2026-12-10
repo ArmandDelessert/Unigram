@@ -14,8 +14,8 @@ using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.Foundation;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
 
@@ -24,9 +24,9 @@ namespace Telegram.Controls.Cells
     /// <summary>
     /// One picture of an expanded post's gallery: a photo, a video's or a document's preview, or a
     /// link preview's photo. Videos and animations play muted in place under the autoplay settings;
-    /// a photo or a video opens in the viewer.
+    /// a photo or a video opens in the viewer, the others leave the click to the row.
     /// </summary>
-    public sealed partial class NewsGalleryItem : Control
+    public sealed partial class NewsGalleryItem : HyperlinkButton
     {
         // Large enough for the gallery's tallest picture, as an album's pictures are decoded.
         private const double DecodeSize = 432;
@@ -46,7 +46,6 @@ namespace Telegram.Controls.Cells
         private int _height;
         private long _hash;
         private bool _spoiler;
-        private bool _opens;
 
         private int _durationSeconds;
         private long _remaining = -1;
@@ -54,6 +53,8 @@ namespace Telegram.Controls.Cells
         public NewsGalleryItem()
         {
             DefaultStyleKey = typeof(NewsGalleryItem);
+
+            Click += OnClick;
         }
 
         /// <summary>
@@ -101,6 +102,9 @@ namespace Telegram.Controls.Cells
                 ? (double)picture.Width / picture.Height
                 : 1;
 
+            IsEnabled = message.Content is MessagePhoto or MessageVideo;
+            AutomationProperties.SetName(this, message.Content is MessageVideo ? Strings.AttachVideo : Strings.AttachPhoto);
+
             if (Root == null)
             {
                 return;
@@ -110,7 +114,6 @@ namespace Telegram.Controls.Cells
             _height = picture.Height;
             _hash = HashCode.Combine(message.ChatId, message.Id);
             _spoiler = picture.Spoiler;
-            _opens = message.Content is MessagePhoto or MessageVideo;
 
             var clientService = message.ClientService;
             var file = picture.File;
@@ -243,25 +246,11 @@ namespace Telegram.Controls.Cells
             _controller.Bitmap(path, width, height, _hash, XamlRoot);
         }
 
-        // A press that opens the viewer is this picture's: the row would otherwise take it as a click.
-        protected override void OnPointerPressed(PointerRoutedEventArgs e)
+        private void OnClick(object sender, RoutedEventArgs e)
         {
-            base.OnPointerPressed(e);
-
-            if (_opens)
+            if (_message?.Delegate is { } delegato)
             {
-                e.Handled = true;
-            }
-        }
-
-        protected override void OnTapped(TappedRoutedEventArgs e)
-        {
-            base.OnTapped(e);
-
-            if (_opens && _message?.Delegate != null)
-            {
-                e.Handled = true;
-                _message.Delegate.OpenMedia(_message, this);
+                delegato.OpenMedia(_message, this);
             }
         }
 

@@ -144,13 +144,15 @@
     </Style>
 
     <Style TargetType="local:NewsGalleryItem">
-        <Setter Property="IsTabStop"
-                Value="False" />
+        <Setter Property="CornerRadius"
+                Value="4" />
+        <Setter Property="UseSystemFocusVisuals"
+                Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:NewsGalleryItem">
                     <Border x:Name="Root"
-                            CornerRadius="4">
+                            CornerRadius="{TemplateBinding CornerRadius}">
                         <Border.Background>
                             <ImageBrush Stretch="UniformToFill"
                                         AlignmentX="Center"
