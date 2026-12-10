@@ -450,14 +450,35 @@ namespace Telegram.Controls.Chats
         {
             HasBeenScrolled = true;
             SetFollowingEnd(!IsReversed);
-            ScrollingHost?.TryChangeView(null, ScrollingHost.ScrollableHeight, null);
+
+            var jumped = RealizeRow(Items.Count - 1);
+            ScrollingHost?.TryChangeView(null, ScrollingHost.ScrollableHeight, null, jumped);
         }
 
         public void ScrollToTop()
         {
             HasBeenScrolled = true;
             SetFollowingEnd(IsReversed);
-            ScrollingHost?.TryChangeView(null, 0, null);
+
+            var jumped = RealizeRow(0);
+            ScrollingHost?.TryChangeView(null, 0, null, jumped);
+        }
+
+        private bool RealizeRow(int index)
+        {
+            // The cache range is -1 from a reset until the layout that follows it.
+            ScrollingHost?.UpdateLayout();
+
+            var panel = _itemsPanelRoot;
+            if (panel == null || index < 0 || index >= Items.Count || (index >= panel.FirstCacheIndex && index <= panel.LastCacheIndex))
+            {
+                return false;
+            }
+
+            // ScrollIntoView only queues the scroll, and ScrollableHeight is an estimate until the row is realized.
+            ScrollIntoView(Items[index]);
+            panel.UpdateLayout();
+            return true;
         }
 
         public bool IsSuspended => !_raiseViewChanged;
