@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using Microsoft.Graphics.Canvas.Geometry;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -12,6 +13,7 @@ using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Telegram.Common;
+using Telegram.Composition;
 using Telegram.Controls.Cells;
 using Telegram.Controls.Messages;
 using Telegram.Controls.Media;
@@ -20,8 +22,12 @@ using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Services.Settings;
 using Telegram.ViewModels.News;
+using Windows.Devices.Input;
 using Windows.Foundation;
+using Windows.System;
+using Windows.UI;
 using Windows.UI.Composition;
+using Windows.UI.Composition.Interactions;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
@@ -34,7 +40,7 @@ using WindowsRuntime.InteropServices;
 
 namespace Telegram.Views.News
 {
-    public sealed partial class NewsPage : HostedPage, IActivablePage
+    public sealed partial class NewsPage : HostedPage, ISearchablePage, IActivablePage
     {
         // How close to the top of Added the list gets before the next newer page is asked for.
         private const double NewerThreshold = 400;
@@ -74,7 +80,6 @@ namespace Telegram.Views.News
         // places them is done.
         private bool _anchoredToEnd;
 
-        private readonly ThemeShadowEx _headerShadow;
         private readonly ThemeShadowEx _newPostsShadow;
         private readonly ThemeShadowEx _saveInterestsShadow;
 
@@ -84,7 +89,6 @@ namespace Telegram.Views.News
             Transition = PageTransition.Entrance;
             Title = Strings.NewsTitle;
 
-            _headerShadow = new ThemeShadowEx(HeaderShadow, Constants.BubbleElevation);
             _newPostsShadow = new ThemeShadowEx(NewPostsShadow, Constants.BubbleElevation);
             _saveInterestsShadow = new ThemeShadowEx(SaveInterestsShadow, Constants.BubbleElevation);
 
@@ -119,6 +123,8 @@ namespace Telegram.Views.News
             AddHandler(PointerWheelChangedEvent, _pointerWheelChanged ??= new PointerEventHandler(OnPointerWheelChanged), true);
             AddHandler(KeyDownEvent, _keyDown ??= new KeyEventHandler(OnKeyDown), true);
 
+            AttachPinch();
+
             _window = ViewModel.NavigationService?.Window;
 
             if (_window != null)
@@ -129,7 +135,7 @@ namespace Telegram.Views.News
             _covered = false;
             UpdateReading();
 
-            UpdateIsland();
+            UpdateIslands();
             UpdateLayoutButton();
             UpdateItems();
         }
@@ -142,51 +148,21 @@ namespace Telegram.Views.News
             ViewModel?.Reads.OnInput();
         }
 
-        // The settings only change on another page, so reading them as this one loads is enough.
+        // The setting only changes on another page, so reading it as this one loads is enough.
         private int _islandRadius = -1;
-        private bool _islandDocked;
-        private bool _islandAdaptive;
 
-        // The chat header's rules: the composer's radius, a gap of 8 around the island and 4 to
-        // what is under it, the messages' column with adaptive width. Docked, or at 0, it is a flat
-        // bar across the page with a line under it, no gaps and no shadow, and only its buttons
-        // keep the radius.
-        private void UpdateIsland()
+        // The floating buttons take the composer's radius, with their accent fill inset 4 from their
+        // edges. New posts is 36 tall, and Save 48.
+        private void UpdateIslands()
         {
             var radius = AppSettings.Appearance.CornerRadius;
-            var adaptive = AppSettings.IsAdaptiveWideEnabled;
-            var merged = radius == 0 || AppSettings.IsDockedLayoutEnabled;
-
-            if (radius == _islandRadius && merged == _islandDocked && adaptive == _islandAdaptive)
+            if (radius == _islandRadius)
             {
                 return;
             }
 
             _islandRadius = radius;
-            _islandDocked = merged;
-            _islandAdaptive = adaptive;
 
-            var surface = merged ? 0 : radius;
-            var margin = merged ? 0 : 8;
-            var spacing = merged ? 0 : 4;
-
-            // The search field is 32 tall, 8 in from the island's edge.
-            var field = Math.Max(4, radius - 8);
-
-            Header.Margin = new Thickness(margin, margin, margin, 0);
-            Header.MaxWidth = adaptive && !merged ? 1024 - 2 * margin : double.PositiveInfinity;
-            HeaderCard.CornerRadius = new CornerRadius(surface);
-            HeaderCard.BorderThickness = merged ? new Thickness(0, 0, 0, 1) : new Thickness();
-            HeaderShadow.RadiusX = HeaderShadow.RadiusY = surface;
-            _headerShadow.IsVisible = !merged;
-            _headerShadow.Invalidate();
-
-            BackButton.CornerRadius = LayoutButton.CornerRadius = new CornerRadius(Math.Max(4, radius - 4));
-            SearchField.CornerRadius = new CornerRadius(field);
-            ReloadButton.CornerRadius = new CornerRadius(Math.Max(4, field - 2));
-
-            // Floating whatever the layout, with their accent fill inset 4 from their edges. New
-            // posts is 36 tall, and Save as tall as the header.
             var newPosts = Math.Min(radius, 18);
 
             NewPostsCard.CornerRadius = new CornerRadius(newPosts);
@@ -198,9 +174,240 @@ namespace Telegram.Views.News
             SaveInterestsButton.CornerRadius = new CornerRadius(Math.Max(0, radius - 4));
             SaveInterestsShadow.RadiusX = SaveInterestsShadow.RadiusY = radius;
             _saveInterestsShadow.Invalidate();
-
-            ScrollingHost.Margin = new Thickness(0, spacing, 0, 0);
         }
+
+        #region Header
+
+        // The same as the chat list's: the rows scroll on under the header, fading into the window's
+        // backdrop. Mica cannot be sampled, so the list is clipped at its top and what it renders
+        // above is drawn again, faded, around the tabs and the field: they are only a light tint,
+        // and the rows would show through.
+        private const float HeaderCardRadius = 20;
+
+        private SpriteVisual _scrim;
+        private CompositionVisualSurface _scrimSurface;
+        private CompositionLinearGradientBrush _scrimMask;
+        private CompositionGeometricClip _scrimClip;
+
+        private Vector2 _scrimSize;
+        private Vector4 _scrimTabs;
+        private Vector4 _scrimSearch;
+
+        private bool _scrimScheduled;
+
+        private void CreateScrim()
+        {
+            var source = ElementComposition.GetElementVisual(ListRoot);
+            var compositor = source.Compositor;
+
+            // On the parent: a clip on the source would be in the copy as well, as its slides and
+            // pinches, on its children, have to be.
+            ElementComposition.GetElementVisual(ListHost).Clip = compositor.CreateInsetClip();
+
+            _scrimSurface = compositor.CreateVisualSurface();
+            _scrimSurface.SourceVisual = source;
+
+            var rows = compositor.CreateSurfaceBrush(_scrimSurface);
+            rows.Stretch = CompositionStretch.Fill;
+
+            _scrimMask = compositor.CreateLinearGradientBrush();
+            _scrimMask.MappingMode = CompositionMappingMode.Absolute;
+            _scrimMask.ColorStops.Add(compositor.CreateColorGradientStop(0, Color.FromArgb(255, 255, 255, 255)));
+            _scrimMask.ColorStops.Add(compositor.CreateColorGradientStop(1 / 3f, Color.FromArgb(160, 255, 255, 255)));
+            _scrimMask.ColorStops.Add(compositor.CreateColorGradientStop(2 / 3f, Color.FromArgb(49, 255, 255, 255)));
+            _scrimMask.ColorStops.Add(compositor.CreateColorGradientStop(1, Color.FromArgb(24, 255, 255, 255)));
+
+            var brush = compositor.CreateMaskBrush();
+            brush.Source = rows;
+            brush.Mask = _scrimMask;
+
+            _scrimClip = compositor.CreateGeometricClip();
+
+            _scrim = compositor.CreateSpriteVisual();
+            _scrim.Brush = brush;
+
+            ElementCompositionPreview.SetElementChildVisual(HeaderScrim, _scrim);
+        }
+
+        private void UpdateScrim()
+        {
+            var size = new Vector2(ListHost.ActualSize.X, ListHost.ActualOffset.Y);
+            if (size.X <= 0 || size.Y <= 0)
+            {
+                return;
+            }
+
+            if (_scrim == null)
+            {
+                CreateScrim();
+            }
+
+            if (size != _scrimSize)
+            {
+                _scrimSize = size;
+
+                _scrim.Size = size;
+                _scrimSurface.SourceOffset = new Vector2(0, -size.Y);
+                _scrimSurface.SourceSize = size;
+
+                _scrimMask.StartPoint = new Vector2(0, size.Y);
+                _scrimMask.EndPoint = Vector2.Zero;
+            }
+
+            var tabs = GetScrimHole(NavigationRoot);
+            var search = GetScrimHole(SearchRoot);
+
+            if (tabs != _scrimTabs || search != _scrimSearch || _scrim.Clip == null)
+            {
+                _scrimTabs = tabs;
+                _scrimSearch = search;
+
+                // Large enough for any size the copy takes.
+                using var outer = CanvasGeometry.CreateRectangle(null, 0, 0, 16384, 16384);
+                using var inner = CanvasGeometry.CreateRoundedRectangle(null, tabs.X, tabs.Y, tabs.Z, tabs.W, HeaderCardRadius, HeaderCardRadius);
+                using var combined = outer.CombineWith(inner, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
+                using var inner2 = CanvasGeometry.CreateRoundedRectangle(null, search.X, search.Y, search.Z, search.W, HeaderCardRadius, HeaderCardRadius);
+                using var combined2 = combined.CombineWith(inner2, Matrix3x2.Identity, CanvasGeometryCombine.Exclude);
+
+                _scrimClip.Geometry = _scrim.Compositor.CreatePathGeometry(new CompositionPath(combined2));
+                _scrim.Clip = _scrimClip;
+            }
+        }
+
+        // Its position and size, which is none while it is hidden.
+        private Vector4 GetScrimHole(FrameworkElement element)
+        {
+            if (element.Visibility == Visibility.Collapsed)
+            {
+                return Vector4.Zero;
+            }
+
+            var origin = element.TransformToVector2(HeaderScrim);
+            var size = element.ActualSize;
+
+            return new Vector4(origin.X, origin.Y, size.X, size.Y);
+        }
+
+        private void Header_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateScrim();
+        }
+
+        // After the layout pass that brings the field or the tabs back.
+        private void ScheduleScrim()
+        {
+            if (_scrimScheduled)
+            {
+                return;
+            }
+
+            _scrimScheduled = true;
+            HeaderContent.LayoutUpdated += OnHeaderLayoutUpdated;
+        }
+
+        private void OnHeaderLayoutUpdated(object sender, object e)
+        {
+            _scrimScheduled = false;
+            HeaderContent.LayoutUpdated -= OnHeaderLayoutUpdated;
+
+            // Raised for any layout of the window, the page in it or not.
+            if (IsLoaded)
+            {
+                UpdateScrim();
+            }
+        }
+
+        #endregion
+
+        #region Search
+
+        // Narrower than this the header has no room for the field beside the tabs: it is a button
+        // until it is opened, and then takes the tabs' place.
+        private const double SearchMinWidth = 480;
+        private const double SearchWidth = 240;
+
+        private bool _searchNarrow;
+        private bool _searchOpen;
+
+        private void HeaderContent_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var narrow = e.NewSize.Width < SearchMinWidth;
+            if (narrow != _searchNarrow)
+            {
+                _searchNarrow = narrow;
+                _searchOpen = false;
+
+                UpdateSearchField();
+            }
+
+            UpdateScrim();
+        }
+
+        private void UpdateSearchField()
+        {
+            var text = SearchField.Text.Length > 0;
+            var open = !_searchNarrow || _searchOpen || text;
+
+            SearchRoot.Width = _searchNarrow ? double.NaN : SearchWidth;
+            SearchRoot.HorizontalAlignment = _searchNarrow ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+            SearchRoot.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+
+            var closable = _searchNarrow || text;
+            SearchClose.Visibility = closable ? Visibility.Visible : Visibility.Collapsed;
+            ReloadButton.Visibility = closable ? Visibility.Collapsed : Visibility.Visible;
+            SearchButtons.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+            NavigationRoot.Visibility = _searchNarrow && open ? Visibility.Collapsed : Visibility.Visible;
+
+            ScheduleScrim();
+        }
+
+        public void Search()
+        {
+            _searchOpen = _searchNarrow;
+            UpdateSearchField();
+
+            SearchField.Focus(FocusState.Keyboard);
+        }
+
+        private void CloseSearch()
+        {
+            SearchField.Text = string.Empty;
+
+            // Before the field goes, which would send the focus anywhere.
+            if (_searchNarrow)
+            {
+                SearchButtons.Visibility = Visibility.Visible;
+                SearchButton.Focus(FocusState.Programmatic);
+            }
+            else
+            {
+                SearchField.Focus(FocusState.Programmatic);
+            }
+
+            _searchOpen = false;
+            UpdateSearchField();
+        }
+
+        private void Search_Click(object sender, RoutedEventArgs e)
+        {
+            Search();
+        }
+
+        private void SearchClose_Click(object sender, RoutedEventArgs e)
+        {
+            CloseSearch();
+        }
+
+        private void SearchField_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == VirtualKey.Escape && SearchClose.Visibility == Visibility.Visible)
+            {
+                e.Handled = true;
+                CloseSearch();
+            }
+        }
+
+        #endregion
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
@@ -238,6 +445,7 @@ namespace Telegram.Views.News
             }
 
             ReleaseEndAnchor();
+            DetachPinch();
 
             if (_pointerPressed != null)
             {
@@ -1345,6 +1553,11 @@ namespace Telegram.Views.News
                 return;
             }
 
+            SlideToTab(tab);
+        }
+
+        private void SelectTab(NewsFeedTab tab)
+        {
             // A search shows the same results from either tab: each tab keeps the position it had
             // when the search began.
             if (ViewModel.IsSearching)
@@ -1361,6 +1574,142 @@ namespace Telegram.Views.News
             RestorePosition(tab);
         }
 
+        #region Slide
+
+        // The gap between the list that leaves and the one that comes in.
+        private const float SlideSpacing = 72;
+
+        private SpriteVisual _ghost;
+        private CompositionBrush _ghostBrush;
+        private CompositionScopedBatch _slideBatch;
+
+        private bool _sliding;
+
+        /// <summary>
+        /// Switches tab with the old list, as a frozen copy, and the new one moving sideways
+        /// together. The copy is only taken once a frame has been rendered: until then the list
+        /// stays as it is.
+        /// </summary>
+        private void SlideToTab(NewsFeedTab tab)
+        {
+            // The frame under way brings the tab that is selected by then.
+            if (_sliding)
+            {
+                return;
+            }
+
+            var size = ListContent.ActualSize;
+            if (size.X < 1 || size.Y < 1 || ViewModel.IsSearching || _scrollViewer == null || !PowerSavingPolicy.AreSmoothTransitionsEnabled)
+            {
+                SelectTab(tab);
+                return;
+            }
+
+            // The rows render under the header too.
+            var top = ListHost.ActualOffset.Y;
+
+            _sliding = true;
+            _ghostBrush = BootStrapper.Current.Compositor.CreateRedirectBrush(ListContent, new Vector2(0, -top), new Vector2(size.X, size.Y + top), true);
+
+            VisualUtilities.QueueCallbackForCompositionRendered(OnGhostRendered);
+        }
+
+        private void OnGhostRendered()
+        {
+            _sliding = false;
+
+            var brush = _ghostBrush;
+            _ghostBrush = null;
+
+            var tab = (NewsFeedTab)Navigation.SelectedIndex;
+            if (ViewModel == null || tab < 0 || tab == ViewModel.SelectedTab)
+            {
+                ReleaseGhost(brush);
+                return;
+            }
+
+            var searching = ViewModel.IsSearching;
+            var next = tab > ViewModel.SelectedTab;
+
+            SelectTab(tab);
+
+            if (searching || _scrollViewer == null)
+            {
+                ReleaseGhost(brush);
+                return;
+            }
+
+            var size = ListContent.ActualSize;
+            var top = ListHost.ActualOffset.Y;
+
+            var visual = ElementComposition.GetElementVisual(ListContent);
+            var compositor = visual.Compositor;
+
+            if (_ghost == null)
+            {
+                _ghost = compositor.CreateSpriteVisual();
+
+                ElementCompositionPreview.SetElementChildVisual(Ghost, _ghost);
+                ElementCompositionPreview.SetIsTranslationEnabled(ListContent, true);
+            }
+
+            ReleaseGhost(_ghost.Brush);
+
+            _ghost.Brush = brush;
+            _ghost.Size = new Vector2(size.X, size.Y + top);
+
+            var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+            var slideIn = compositor.CreateScalarKeyFrameAnimation();
+            slideIn.InsertKeyFrame(0, next ? size.X + SlideSpacing : -size.X - SlideSpacing);
+            slideIn.InsertKeyFrame(1, 0);
+            slideIn.Duration = Constants.SoftAnimation;
+
+            var slideOut = compositor.CreateVector3KeyFrameAnimation();
+            slideOut.InsertKeyFrame(0, new Vector3(0, -top, 0));
+            slideOut.InsertKeyFrame(1, new Vector3(next ? -size.X - SlideSpacing : size.X + SlideSpacing, -top, 0));
+            slideOut.Duration = Constants.SoftAnimation;
+
+            visual.StartAnimation("Translation.X", slideIn);
+            _ghost.StartAnimation("Offset", slideOut);
+
+            batch.End();
+            batch.Completed += OnSlideCompleted;
+
+            _slideBatch = batch;
+        }
+
+        private void OnSlideCompleted(object sender, CompositionBatchCompletedEventArgs args)
+        {
+            if (sender is CompositionScopedBatch batch)
+            {
+                batch.Completed -= OnSlideCompleted;
+            }
+
+            if (sender == _slideBatch)
+            {
+                _slideBatch = null;
+
+                var brush = _ghost.Brush;
+                _ghost.Brush = null;
+
+                ReleaseGhost(brush);
+            }
+        }
+
+        // The copy is a texture as large as the list.
+        private static void ReleaseGhost(CompositionBrush brush)
+        {
+            if (brush is CompositionSurfaceBrush { Surface: CompositionVisualSurface surface })
+            {
+                surface.Dispose();
+            }
+
+            brush?.Dispose();
+        }
+
+        #endregion
+
         private void SearchField_TextChanged(object sender, TextChangedEventArgs e)
         {
             // The tab is still the list shown until the search is sent.
@@ -1370,6 +1719,7 @@ namespace Telegram.Views.News
             }
 
             ViewModel.Query = SearchField.Text;
+            UpdateSearchField();
         }
 
         private void SavePosition(NewsFeedTab tab)
@@ -1411,12 +1761,185 @@ namespace Telegram.Views.News
             ViewModel.Reload();
         }
 
+        private void Reload_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            args.Handled = true;
+            ViewModel.Reload();
+        }
+
         private void Layout_Click(object sender, RoutedEventArgs e)
         {
+            SetLayout(ViewModel.Layout == NewsLayout.Compact ? NewsLayout.Expanded : NewsLayout.Compact);
+        }
+
+        private void SetLayout(NewsLayout layout)
+        {
+            if (ViewModel.Layout == layout)
+            {
+                return;
+            }
+
             ViewModel.ResetHeights();
-            SwitchLayout(ViewModel.Layout == NewsLayout.Compact ? NewsLayout.Expanded : NewsLayout.Compact);
+            SwitchLayout(layout);
             UpdateLayoutButton();
         }
+
+        #region Pinch
+
+        // A pinch out to this scale, or in to its inverse, switches the layout. The list follows the
+        // fingers that far, and gives at most this much more of it past that.
+        private const float PinchScale = 1.25f;
+        private const float PinchOvershoot = 0.0625f;
+
+        // Once it has switched, a pinch has to come back to this share of the way before it can
+        // again, so that one held there does not flicker between the layouts.
+        private const double PinchRearm = 0.5;
+
+        private InteractionTracker _pinchTracker;
+        private WeakInteractionTrackerOwner _pinchOwner;
+        private VisualInteractionSource _pinchSource;
+        private PointerEventHandler _pinchPressed;
+
+        private ExpressionAnimation _pinchAnimation;
+
+        private bool _pinching;
+        private bool _pinchArmed;
+
+        private void AttachPinch()
+        {
+            if (_pinchTracker == null)
+            {
+                var compositor = BootStrapper.Current.Compositor;
+
+                // Not the content, which the pinch scales.
+                var hitTest = compositor.CreateSpriteVisual();
+                hitTest.Brush = compositor.CreateColorBrush(Colors.Transparent);
+                hitTest.RelativeSizeAdjustment = Vector2.One;
+
+                ElementCompositionPreview.SetElementChildVisual(ListRoot, hitTest);
+
+                _pinchSource = VisualInteractionSource.Create(hitTest);
+                _pinchSource.ManipulationRedirectionMode = VisualInteractionSourceRedirectionMode.CapableTouchpadOnly;
+                _pinchSource.ScaleSourceMode = InteractionSourceMode.EnabledWithInertia;
+                _pinchSource.ScaleChainingMode = InteractionChainingMode.Never;
+
+                _pinchOwner = new WeakInteractionTrackerOwner();
+
+                _pinchTracker = InteractionTracker.CreateWithOwner(compositor, _pinchOwner);
+                _pinchTracker.InteractionSources.Add(_pinchSource);
+
+                _pinchTracker.MinScale = 0.1f;
+                _pinchTracker.MaxScale = 10;
+
+                var neutral = InteractionTrackerInertiaRestingValue.Create(compositor);
+                neutral.Condition = compositor.CreateExpressionAnimation("true");
+                neutral.RestingValue = compositor.CreateExpressionAnimation("1");
+
+                // A List, not an array, which NativeAOT cannot marshal.
+                _pinchTracker.ConfigureScaleInertiaModifiers(new List<InteractionTrackerInertiaModifier> { neutral });
+
+                _pinchAnimation = compositor.CreateExpressionAnimation("tracker.Scale > limit ? limit * (1 + give * (tracker.Scale - limit) / (tracker.Scale + limit * (limit - 2))) : tracker.Scale * limit < 1 ? 1 / (limit * (1 + give * (1 / tracker.Scale - limit) / (1 / tracker.Scale + limit * (limit - 2)))) : tracker.Scale");
+                _pinchAnimation.SetReferenceParameter("tracker", _pinchTracker);
+                _pinchAnimation.SetScalarParameter("limit", PinchScale);
+                _pinchAnimation.SetScalarParameter("give", PinchOvershoot);
+            }
+
+            _pinchOwner.InteractingStateEntered += OnPinchInteractingStateEntered;
+            _pinchOwner.InertiaStateEntered += OnPinchInertiaStateEntered;
+            _pinchOwner.IdleStateEntered += OnPinchIdleStateEntered;
+            _pinchOwner.ValuesChanged += OnPinchValuesChanged;
+
+            ListRoot.AddHandler(PointerPressedEvent, _pinchPressed ??= new PointerEventHandler(OnPinchPointerPressed), true);
+        }
+
+        private void DetachPinch()
+        {
+            if (_pinchTracker == null)
+            {
+                return;
+            }
+
+            _pinchOwner.InteractingStateEntered -= OnPinchInteractingStateEntered;
+            _pinchOwner.InertiaStateEntered -= OnPinchInertiaStateEntered;
+            _pinchOwner.IdleStateEntered -= OnPinchIdleStateEntered;
+            _pinchOwner.ValuesChanged -= OnPinchValuesChanged;
+
+            ListRoot.RemoveHandler(PointerPressedEvent, _pinchPressed);
+
+            EndPinch();
+        }
+
+        // The touchpad reaches the tracker on its own.
+        private void OnPinchPointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse)
+            {
+                try
+                {
+                    _pinchSource.TryRedirectForManipulation(e.GetCurrentPoint(ListRoot));
+                }
+                catch { }
+            }
+        }
+
+        private void OnPinchInteractingStateEntered(InteractionTracker sender, InteractionTrackerInteractingStateEnteredArgs args)
+        {
+            _pinching = true;
+            _pinchArmed = true;
+
+            ViewModel?.Reads.OnInput();
+
+            var size = ListContent.ActualSize;
+
+            var visual = ElementComposition.GetElementVisual(ListContent);
+            visual.CenterPoint = new Vector3(size.X / 2, size.Y / 2, 0);
+            visual.StartAnimation("Scale.X", _pinchAnimation);
+            visual.StartAnimation("Scale.Y", _pinchAnimation);
+        }
+
+        private void OnPinchInertiaStateEntered(InteractionTracker sender, InteractionTrackerInertiaStateEnteredArgs args)
+        {
+            _pinching = false;
+        }
+
+        private void OnPinchIdleStateEntered(InteractionTracker sender, InteractionTrackerIdleStateEnteredArgs args)
+        {
+            EndPinch();
+        }
+
+        private void EndPinch()
+        {
+            _pinching = false;
+
+            var visual = ElementComposition.GetElementVisual(ListContent);
+            visual.StopAnimation("Scale.X");
+            visual.StopAnimation("Scale.Y");
+            visual.Scale = Vector3.One;
+        }
+
+        // Out expands and in compacts: a pinch toward the layout shown only scales the list.
+        private void OnPinchValuesChanged(InteractionTracker sender, InteractionTrackerValuesChangedArgs args)
+        {
+            if (!_pinching || ViewModel == null || _scrollViewer == null)
+            {
+                return;
+            }
+
+            // As far out as in, in the ratio between the fingers.
+            var progress = Math.Log(args.Scale) / Math.Log(PinchScale);
+
+            if (!_pinchArmed)
+            {
+                _pinchArmed = Math.Abs(progress) <= PinchRearm;
+            }
+            else if (Math.Abs(progress) >= 1)
+            {
+                _pinchArmed = false;
+                SetLayout(progress > 0 ? NewsLayout.Expanded : NewsLayout.Compact);
+            }
+        }
+
+        #endregion
 
         // Shows the layout a click switches to.
         private void UpdateLayoutButton()
@@ -1452,12 +1975,27 @@ namespace Telegram.Views.News
             // read, where the first visible row is often mostly scrolled away.
             SelectorItem anchor = null;
 
+            // The interests block and what follows the last row look the same in both layouts: they
+            // only move along with the posts.
+            var interestsTop = double.NaN;
+            var caughtUpTop = CaughtUp.Visibility == Visibility.Visible
+                ? CaughtUp.TransformToPoint(panel).Y - offset
+                : double.NaN;
+
             foreach (var child in panel.Children)
             {
-                if (child is SelectorItem container && container.ContentTemplateRoot is NewsMessageCell cell)
+                if (child is SelectorItem container)
                 {
                     var top = container.ActualOffset.Y - offset;
-                    cell.CaptureLayout(top);
+
+                    if (container.ContentTemplateRoot is NewsMessageCell cell)
+                    {
+                        cell.CaptureLayout(top);
+                    }
+                    else if (container.ContentTemplateRoot is NewsInterestsCell)
+                    {
+                        interestsTop = top;
+                    }
 
                     if (top <= center && top + container.ActualSize.Y > center)
                     {
@@ -1498,11 +2036,52 @@ namespace Telegram.Views.News
 
             foreach (var child in panel.Children)
             {
-                if (child is SelectorItem container && container.ContentTemplateRoot is NewsMessageCell cell)
+                if (child is SelectorItem container)
                 {
-                    cell.AnimateLayout(container, container.ActualOffset.Y - offset);
+                    var top = container.ActualOffset.Y - offset;
+
+                    if (container.ContentTemplateRoot is NewsMessageCell cell)
+                    {
+                        cell.AnimateLayout(container, top);
+                    }
+                    else if (container.ContentTemplateRoot is NewsInterestsCell)
+                    {
+                        AnimateMove(container, interestsTop, top);
+                    }
                 }
             }
+
+            if (CaughtUp.Visibility == Visibility.Visible)
+            {
+                AnimateMove(CaughtUp, caughtUpTop, CaughtUp.TransformToPoint(panel).Y - offset);
+            }
+        }
+
+        // Slides from its old place, or fades in without one, as the posts do.
+        private static void AnimateMove(UIElement element, double from, double to)
+        {
+            var visual = ElementComposition.GetElementVisual(element);
+            var compositor = visual.Compositor;
+
+            if (double.IsNaN(from))
+            {
+                var opacity = compositor.CreateScalarKeyFrameAnimation();
+                opacity.InsertKeyFrame(0, 0);
+                opacity.InsertKeyFrame(1, 1);
+                opacity.Duration = Constants.SoftAnimation;
+
+                visual.StartAnimation("Opacity", opacity);
+                return;
+            }
+
+            ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+
+            var translation = compositor.CreateVector3KeyFrameAnimation();
+            translation.InsertKeyFrame(0, new Vector3(0, (float)(from - to), 0));
+            translation.InsertKeyFrame(1, Vector3.Zero);
+            translation.Duration = Constants.SoftAnimation;
+
+            visual.StartAnimation("Translation", translation);
         }
 
         // Containers realized later take the layout in ContainerContentChanging.
