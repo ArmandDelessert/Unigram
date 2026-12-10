@@ -283,6 +283,11 @@ namespace Telegram.Controls.Cells
             _rendered = null;
         }
 
+        /// <summary>
+        /// Whether the row shows its post in full: neither the compact preview, nor cut at Show more.
+        /// </summary>
+        public bool IsWhole => _rendered != null && _renderedLayout == NewsLayout.Expanded && (_text == null || !_textTrimmed);
+
         // Whether a picture that finished downloading is still one the row shows.
         private bool IsCompact => _entry != null && _layout == NewsLayout.Compact;
 

@@ -1403,6 +1403,7 @@
     <Compile Include="ViewModels\News\NewsFeedCollection.cs" />
     <Compile Include="ViewModels\News\NewsFeedEntry.cs" />
     <Compile Include="ViewModels\News\NewsMessageDelegate.cs" />
+    <Compile Include="ViewModels\News\NewsReadTracker.cs" />
     <Compile Include="ViewModels\News\NewsSponsoredQueue.cs" />
     <Compile Include="ViewModels\Stars\BuyViewModel.cs" />
     <Compile Include="ViewModels\Chats\ChatInviteLinksViewModel.cs" />

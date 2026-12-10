@@ -64,6 +64,8 @@ namespace Telegram.ViewModels.News
             AddedAds = new NewsSponsoredQueue(clientService, false);
             AddedAds.Loaded += OnAdsLoaded;
             Search = new NewsSearchCollection(clientService);
+
+            Reads = new NewsReadTracker(clientService);
         }
 
         public IStorageService StorageService => _storageService;
@@ -77,6 +79,8 @@ namespace Telegram.ViewModels.News
         public NewsFeedCollection Items => _searching ? Search : _selectedTab == NewsFeedTab.Added ? Added : ForYou;
 
         public bool IsSearching => _searching;
+
+        public NewsReadTracker Reads { get; }
 
         /// <summary>
         /// Raised with a row whose counters changed, for the list to refresh it in place.

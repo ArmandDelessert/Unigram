@@ -16,6 +16,7 @@ using Telegram.Controls.Cells;
 using Telegram.Controls.Messages;
 using Telegram.Controls.Media;
 using Telegram.Navigation;
+using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Services.Settings;
 using Telegram.ViewModels.News;
@@ -33,7 +34,7 @@ using WindowsRuntime.InteropServices;
 
 namespace Telegram.Views.News
 {
-    public sealed partial class NewsPage : HostedPage
+    public sealed partial class NewsPage : HostedPage, IActivablePage
     {
         // How close to the top of Added the list gets before the next newer page is asked for.
         private const double NewerThreshold = 400;
@@ -101,6 +102,8 @@ namespace Telegram.Views.News
             if (_scrollViewer != null)
             {
                 _scrollViewer.ViewChanged += OnViewChanged;
+                _scrollViewer.DirectManipulationStarted += OnDirectManipulation;
+                _scrollViewer.DirectManipulationCompleted += OnDirectManipulation;
             }
 
             ViewModel.Added.ReadPositionLoaded += OnReadPositionLoaded;
@@ -113,6 +116,18 @@ namespace Telegram.Views.News
 
             // Handled or not: a click on a row or a link counts as much as one on the background.
             AddHandler(PointerPressedEvent, _pointerPressed ??= new PointerEventHandler(OnPointerPressed), true);
+            AddHandler(PointerWheelChangedEvent, _pointerWheelChanged ??= new PointerEventHandler(OnPointerWheelChanged), true);
+            AddHandler(KeyDownEvent, _keyDown ??= new KeyEventHandler(OnKeyDown), true);
+
+            _window = ViewModel.NavigationService?.Window;
+
+            if (_window != null)
+            {
+                _window.Activated += OnWindowActivated;
+            }
+
+            _covered = false;
+            UpdateReading();
 
             UpdateIsland();
             UpdateLayoutButton();
@@ -124,6 +139,7 @@ namespace Telegram.Views.News
         private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
         {
             ViewModel?.EndTimedOnInput();
+            ViewModel?.Reads.OnInput();
         }
 
         // The settings only change on another page, so reading them as this one loads is enough.
@@ -191,6 +207,8 @@ namespace Telegram.Views.News
             if (_scrollViewer != null)
             {
                 _scrollViewer.ViewChanged -= OnViewChanged;
+                _scrollViewer.DirectManipulationStarted -= OnDirectManipulation;
+                _scrollViewer.DirectManipulationCompleted -= OnDirectManipulation;
                 _scrollViewer = null;
             }
 
@@ -205,11 +223,27 @@ namespace Telegram.Views.News
                 ViewModel.AdsLoaded -= OnAdsLoaded;
             }
 
+            if (_window != null)
+            {
+                _window.Activated -= OnWindowActivated;
+                _window = null;
+            }
+
+            UpdateReading();
+
+            if (_readPanel != null)
+            {
+                _readPanel.SizeChanged -= OnPanelSizeChanged;
+                _readPanel = null;
+            }
+
             ReleaseEndAnchor();
 
             if (_pointerPressed != null)
             {
                 RemoveHandler(PointerPressedEvent, _pointerPressed);
+                RemoveHandler(PointerWheelChangedEvent, _pointerWheelChanged);
+                RemoveHandler(KeyDownEvent, _keyDown);
             }
 
             if (_items is INotifyPropertyChanged items)
@@ -295,6 +329,8 @@ namespace Telegram.Views.News
                 }
 
                 _items = items;
+
+                ViewModel.Reads.EndAll();
 
                 _ended = false;
                 _wasEmpty = items.Count == 0;
@@ -437,6 +473,7 @@ namespace Telegram.Views.News
             UpdateNewPosts();
 
             ViewAds();
+            UpdateReads();
 
             if (!e.IsIntermediate)
             {
@@ -729,7 +766,7 @@ namespace Telegram.Views.News
             SchedulePlaceAds();
         }
 
-        // After the list has laid out what changed: placing reads the rows' places.
+        // After the list has laid out what changed: it goes by the rows' places.
         private void SchedulePlaceAds()
         {
             if (_placeAdsScheduled)
@@ -738,7 +775,15 @@ namespace Telegram.Views.News
             }
 
             _placeAdsScheduled = true;
-            this.PostOnUIThread(PlaceAds, true);
+            this.PostOnUIThread(OnListUpdated, true);
+        }
+
+        private void OnListUpdated()
+        {
+            _placeAdsScheduled = false;
+
+            PlaceAds();
+            UpdateReads();
         }
 
         /// <summary>
@@ -751,8 +796,6 @@ namespace Telegram.Views.News
         /// </summary>
         private void PlaceAds()
         {
-            _placeAdsScheduled = false;
-
             var viewModel = ViewModel;
             if (viewModel == null || viewModel.IsSearching || _scrollViewer == null)
             {
@@ -1022,6 +1065,137 @@ namespace Telegram.Views.News
             }
 
             return url;
+        }
+
+        #endregion
+
+        #region Reads
+
+        private WindowContext _window;
+        private ItemsStackPanel _readPanel;
+
+        private PointerEventHandler _pointerWheelChanged;
+        private KeyEventHandler _keyDown;
+
+        // By a popup, the viewer or anything else over the whole window.
+        private bool _covered;
+
+        public void Activate(INavigationService navigationService)
+        {
+        }
+
+        public void Deactivate(bool navigating)
+        {
+        }
+
+        public void PopupOpened()
+        {
+            _covered = true;
+            UpdateReading();
+        }
+
+        public void PopupClosed()
+        {
+            _covered = false;
+            UpdateReading();
+        }
+
+        private void OnWindowActivated(object sender, WindowActivatedEventArgs e)
+        {
+            UpdateReading();
+        }
+
+        private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+        {
+            ViewModel?.Reads.OnInput();
+        }
+
+        private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            ViewModel?.Reads.OnInput();
+        }
+
+        // Neither a pan of the touchpad nor one that goes on after its press raises pointer events.
+        private void OnDirectManipulation(object sender, object e)
+        {
+            ViewModel?.Reads.OnInput();
+        }
+
+        private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateReads();
+        }
+
+        // The posts are read while News is loaded and not covered, in the active window.
+        private void UpdateReading()
+        {
+            if (ViewModel == null)
+            {
+                return;
+            }
+
+            ViewModel.Reads.SetActive(_window != null && _window.IsActive && !_covered);
+            UpdateReads();
+        }
+
+        /// <summary>
+        /// Tells what is on screen: as the list scrolls, and as its rows come, go or change height,
+        /// all of which resize its panel.
+        /// </summary>
+        private void UpdateReads()
+        {
+            if (ViewModel is not NewsViewModel { Reads: { IsActive: true } reads } || _scrollViewer == null || ScrollingHost.ItemsPanelRoot is not ItemsStackPanel panel)
+            {
+                return;
+            }
+
+            if (_readPanel != panel)
+            {
+                if (_readPanel != null)
+                {
+                    _readPanel.SizeChanged -= OnPanelSizeChanged;
+                }
+
+                _readPanel = panel;
+                _readPanel.SizeChanged += OnPanelSizeChanged;
+            }
+
+            var items = ViewModel.Items;
+            var offset = _scrollViewer.VerticalOffset;
+            var viewport = _scrollViewer.ViewportHeight;
+
+            reads.BeginUpdate();
+
+            if (panel.FirstVisibleIndex >= 0)
+            {
+                var last = Math.Min(panel.LastVisibleIndex, items.Count - 1);
+
+                for (int i = panel.FirstVisibleIndex; i <= last; i++)
+                {
+                    var entry = items[i];
+                    if (entry.IsInterests || entry.IsSponsored)
+                    {
+                        continue;
+                    }
+
+                    if (ScrollingHost.ContainerFromIndex(i) is not SelectorItem container || container.ContentTemplateRoot is not NewsMessageCell cell)
+                    {
+                        continue;
+                    }
+
+                    var height = container.ActualSize.Y;
+                    var start = container.ActualOffset.Y - offset;
+                    var top = Math.Max(0, -start);
+                    var bottom = Math.Min(height, viewport - start);
+
+                    if (bottom > top)
+                    {
+                        reads.Show(entry, cell.IsWhole, top, bottom, height, viewport);
+                    }
+                }
+            }
+
+            reads.EndUpdate();
         }
 
         #endregion
