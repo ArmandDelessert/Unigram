@@ -196,11 +196,6 @@ namespace Telegram.ViewModels.Communities
             NavigationService.Navigate(typeof(CommunityBannedPage), CommunityId);
         }
 
-        public void OpenNotifications()
-        {
-            ShowPopup(new ChatNotificationsPopup(), Community);
-        }
-
         public async void Delete()
         {
             var confirm = await ShowPopupAsync(string.Format(Strings.CommunityDeleteAlert, Community.Name), Strings.CommunityDelete, Strings.Delete, Strings.Cancel, destructive: true);

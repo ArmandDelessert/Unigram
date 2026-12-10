@@ -122,6 +122,11 @@ namespace Telegram.ViewModels.Communities
             NavigationService.Navigate(typeof(CommunityEditPage), CommunityId);
         }
 
+        public void OpenNotifications()
+        {
+            ShowPopup(new ChatNotificationsPopup(), Community);
+        }
+
         public void OpenRequests()
         {
             ShowPopup(new CommunityRequestsPopup(), CommunityId);

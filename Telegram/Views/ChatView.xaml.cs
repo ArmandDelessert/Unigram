@@ -1380,6 +1380,10 @@ namespace Telegram.Views
                     return new Rect(point.X + 4, point.Y + 4, 28, 28);
                 });
             }
+            else if (_community != null)
+            {
+                ViewModel.ShowPopup(new CommunityPopup(), _community.Id);
+            }
             else
             {
                 if (ViewModel.ClientService.TryGetChat(ViewModel.SavedMessagesTopic?.Type, out Chat savedMessagesTopicChat))
@@ -6229,6 +6233,7 @@ namespace Telegram.Views
             UpdateChatEmojiStatus(chat);
 
             UpdateChatActiveStories(chat);
+            UpdateChatCommunity(chat);
 
             if (ViewModel.ForumTopic is ForumTopic forumTopic)
             {
@@ -6705,6 +6710,78 @@ namespace Telegram.Views
             else
             {
                 Segments.Clear();
+            }
+        }
+
+        // The community the header shows the chat as part of.
+        private Community _community;
+        private CompositionClip _communityClip;
+
+        public void UpdateChatCommunity(Chat chat)
+        {
+            Community community = null;
+            if (ViewModel.Type == DialogType.History
+                && ViewModel.ForumTopic == null
+                && ViewModel.SavedMessagesTopic == null
+                && ViewModel.DirectMessagesChatTopic == null
+                && ViewModel.ClientService.TryGetCommunity(chat, out Community value)
+                && value.HaveAccess)
+            {
+                community = value;
+            }
+
+            if ((community != null) != (_community != null))
+            {
+                ShowHideCommunityBadge(community != null);
+            }
+
+            _community = community;
+
+            if (community != null && CommunityHelper.IsHidden(ViewModel.ClientService, community, chat))
+            {
+                if (CommunityHidden == null)
+                {
+                    FindName(nameof(CommunityHidden));
+                }
+
+                CommunityHidden.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                CommunityHidden?.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void ShowHideCommunityBadge(bool show)
+        {
+            var visual = ElementComposition.GetElementVisual(Segments);
+
+            if (show)
+            {
+                if (CommunityBadge == null)
+                {
+                    FindName(nameof(CommunityBadge));
+
+                    // Cuts a ring around the badge. Larger than the photo, as the stories are
+                    // drawn outside of it.
+                    var clip = Direct2D.Current.GetEllipticalClip(44, 44, 7, 34, 34);
+                    _communityClip = visual.Compositor.CreateGeometricClip(visual.Compositor.CreatePathGeometry(clip));
+                    _communityClip.Offset = new Vector2(-4, -4);
+                }
+
+                CommunityBadge.Visibility = Visibility.Visible;
+                visual.Clip = _communityClip;
+
+                AutoDeleteBadge.VerticalAlignment = VerticalAlignment.Top;
+                AutoDeleteBadge.Margin = new Thickness(0, -2, -2, 0);
+            }
+            else
+            {
+                CommunityBadge.Visibility = Visibility.Collapsed;
+                visual.Clip = null;
+
+                AutoDeleteBadge.VerticalAlignment = VerticalAlignment.Bottom;
+                AutoDeleteBadge.Margin = new Thickness(0, 0, -2, -2);
             }
         }
 
@@ -7596,6 +7673,7 @@ namespace Telegram.Views
             UpdateChatTextPlaceholder(chat);
 
             UpdateUserStatus(chat, user);
+            UpdateChatCommunity(chat);
 
             ButtonSuggest.Visibility = Visibility.Collapsed;
 
@@ -7753,6 +7831,7 @@ namespace Telegram.Views
             }
 
             UpdateChatTextPlaceholder(chat);
+            UpdateChatCommunity(chat);
 
             if (ViewModel.Type == DialogType.History)
             {

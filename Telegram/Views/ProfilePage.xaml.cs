@@ -418,6 +418,11 @@ namespace Telegram.Views
             ProfileHeader.UpdateChatActiveStories(chat);
         }
 
+        public void UpdateChatCommunity(Chat chat)
+        {
+            ProfileHeader.UpdateChatCommunity(chat);
+        }
+
         public void UpdateChatNotificationSettings(Chat chat)
         {
             ProfileHeader.UpdateChatNotificationSettings(chat);

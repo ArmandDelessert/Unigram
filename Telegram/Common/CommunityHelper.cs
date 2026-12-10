@@ -43,6 +43,44 @@ namespace Telegram.Common
         }
 
         /// <summary>
+        /// Full info that isn't there yet is requested, and comes as an update.
+        /// </summary>
+        public static bool TryGetFullInfo(IClientService clientService, Community community, out CommunityFullInfo fullInfo)
+        {
+            if (clientService.TryGetCommunityFull(community.Id, out fullInfo))
+            {
+                return true;
+            }
+
+            if (community.HaveAccess)
+            {
+                clientService.Send(new GetCommunityFullInfo(community.Id));
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Whether the chat is hidden from the members of its community, which only the
+        /// administrators of the community are told.
+        /// </summary>
+        public static bool IsHidden(IClientService clientService, Community community, Chat chat)
+        {
+            if (community.IsAdministrator() && TryGetFullInfo(clientService, community, out CommunityFullInfo fullInfo))
+            {
+                foreach (var communityChat in fullInfo.Chats)
+                {
+                    if (communityChat.ChatId == chat.Id)
+                    {
+                        return communityChat.IsHidden;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Creates a community for the chat, after asking for its name and whether the chat is
         /// visible in it.
         /// </summary>

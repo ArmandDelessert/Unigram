@@ -71,6 +71,12 @@ namespace Telegram.Views.Popups
             return community != null && community.IsAdministrator() ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // Administrators have them in the settings.
+        private Visibility ConvertNotifications(Community community)
+        {
+            return community != null && community.HaveAccess && !community.IsAdministrator() ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         private string ConvertRequests(CommunityFullInfo fullInfo)
         {
             return Locale.Declension(Strings.R.CommunityPendingRequestsRow, fullInfo?.AddChatRequestCount ?? 0);
@@ -104,6 +110,11 @@ namespace Telegram.Views.Popups
         private void Settings_Click(object sender, RoutedEventArgs e)
         {
             ViewModel.OpenSettings();
+        }
+
+        private void Notifications_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.OpenNotifications();
         }
 
         private void Requests_Click(object sender, RoutedEventArgs e)

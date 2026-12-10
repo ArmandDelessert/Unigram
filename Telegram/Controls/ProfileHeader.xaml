@@ -616,6 +616,46 @@
                                              AutoFontSize="False" />
             </Grid>
 
+            <controls:HeaderedControl x:Name="CommunityRoot"
+                                      x:Load="False"
+                                      Visibility="Collapsed">
+                <controls:SettingsButton x:Name="CommunityButton"
+                                         Click="Community_Click"
+                                         IsChevronVisible="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <!-- Lined up with the photos of the members below. -->
+                        <controls:CommunityCards Width="36"
+                                                 Height="36"
+                                                 Margin="-4,0,10,0"
+                                                 Grid.RowSpan="2" />
+                        <controls:ProfilePicture x:Name="CommunityPhoto"
+                                                 IsHitTestVisible="False"
+                                                 Size="36"
+                                                 Margin="-4,0,10,0"
+                                                 Grid.RowSpan="2" />
+                        <TextBlock x:Name="CommunityName"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   Grid.Column="1" />
+                        <TextBlock x:Name="CommunitySubtitle"
+                                   Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                   TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   Grid.Row="1"
+                                   Grid.Column="1" />
+                    </Grid>
+                </controls:SettingsButton>
+            </controls:HeaderedControl>
+
             <controls:HeaderedControl x:Name="AffiliateProgramRoot"
                                       x:Load="False">
                 <controls:SettingsButton x:Name="AffiliateProgram"

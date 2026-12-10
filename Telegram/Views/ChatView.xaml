@@ -590,6 +590,26 @@
                                    Foreground="#FFFFFF" />
                     </Grid>
 
+                    <Border x:Name="CommunityBadge"
+                            x:Load="False"
+                            Background="{ThemeResource PageHeaderForegroundBrush}"
+                            IsHitTestVisible="False"
+                            Width="12"
+                            Height="12"
+                            CornerRadius="6"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom">
+                        <Path Data="M0,0L2.5,2.5L5,0"
+                              Stroke="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                              StrokeThickness="1.25"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Margin="0,1,0,0" />
+                    </Border>
+
                     <controls:TopicIcon x:Name="Icon"
                                         Style="{StaticResource ChatHeaderTopicIconStyle}"
                                         IsHitTestVisible="False"
@@ -622,6 +642,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <controls:CustomEmojiIcon x:Name="BotVerified"
                                                   Visibility="Collapsed"
@@ -642,6 +663,18 @@
                                                VerticalAlignment="Bottom"
                                                Margin="4,0,0,0"
                                                Grid.Column="2" />
+
+                        <TextBlock x:Name="CommunityHidden"
+                                   x:Load="False"
+                                   Text="&#xE9A6;"
+                                   Foreground="{ThemeResource PageHeaderDisabledBrush}"
+                                   FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                   FontSize="14"
+                                   AutomationProperties.Name="{CustomResource CommunityHiddenStatus}"
+                                   ToolTipService.ToolTip="{CustomResource CommunityHiddenStatus}"
+                                   VerticalAlignment="Center"
+                                   Margin="4,0,0,0"
+                                   Grid.Column="3" />
                     </Grid>
 
                     <Grid Visibility="{x:Bind ViewModel.LastSeen, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"

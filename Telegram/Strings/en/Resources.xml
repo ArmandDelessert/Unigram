@@ -13152,6 +13152,7 @@
     <string name="CommunitySectionHiddenChats">Hidden chats</string>
     <string name="CommunityHiddenGroupUnavailable">You can\'t join or view this group until an admin invites you.</string>
     <string name="CommunityHiddenChannelUnavailable">You can\'t join or view this channel until an admin invites you.</string>
+    <string name="CommunityHiddenStatus">Hidden</string>
     <string name="CommunityMenuRemoveFromCommunity">Remove from Community</string>
     <string name="CommunityMenuRemoveGroupFromCommunityConfirm">Are you sure you want to remove this group from the community?</string>
     <string name="CommunityMenuRemoveChannelFromCommunityConfirm">Are you sure you want to remove this channel from the community?</string>

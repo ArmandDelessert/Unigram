@@ -241,6 +241,8 @@ namespace Telegram.ViewModels
                 .Subscribe<UpdateBasicGroupFullInfo>(Handle)
                 .Subscribe<UpdateSupergroup>(Handle)
                 .Subscribe<UpdateSupergroupFullInfo>(Handle)
+                .Subscribe<UpdateCommunity>(Handle)
+                .Subscribe<UpdateCommunityFullInfo>(Handle)
                 .Subscribe<UpdateUserStatus>(Handle)
                 .Subscribe<UpdateChatTitle>(Handle)
                 .Subscribe<UpdateChatPhoto>(Handle)
@@ -596,6 +598,25 @@ namespace Telegram.ViewModels
         }
 
 
+
+        public void Handle(UpdateCommunity update)
+        {
+            UpdateCommunity(update.Community.Id);
+        }
+
+        public void Handle(UpdateCommunityFullInfo update)
+        {
+            UpdateCommunity(update.CommunityId);
+        }
+
+        private void UpdateCommunity(long communityId)
+        {
+            var chat = _chat;
+            if (chat != null && ClientService.TryGetCommunity(chat, out Community community) && community.Id == communityId)
+            {
+                BeginOnUIThread(() => Delegate?.UpdateChatCommunity(chat));
+            }
+        }
 
         public void Handle(UpdateChatTitle update)
         {
