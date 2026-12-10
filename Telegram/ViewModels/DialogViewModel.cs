@@ -3724,6 +3724,12 @@ namespace Telegram.ViewModels
 
                 if (carrier.Forwarding == null)
                 {
+                    // Nothing to send at all: pressing enter on an empty composer goes to the bottom.
+                    if (!applied)
+                    {
+                        ScrollToBottom();
+                    }
+
                     return true;
                 }
 
