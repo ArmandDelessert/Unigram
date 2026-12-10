@@ -393,7 +393,7 @@ namespace Telegram.ViewModels
                         return Bar(new ChatFooterState(ChatFooterKind.AccentButton, join, group.IsChannel ? Strings.ChannelJoinRequest : Strings.GroupJoinRequest));
                     }
 
-                    return Bar(new ChatFooterState(ChatFooterKind.AccentButton, join, forNews ? Icons.Add + Icons.Spacing + Strings.ChannelAddToNews : group.IsChannel ? Strings.ChannelJoin : Strings.GroupJoin, SideButtons: GetGiftAndDirect(group, fullInfo)));
+                    return Bar(new ChatFooterState(ChatFooterKind.AccentButton, join, forNews ? Icons.AddFilled14 + Icons.Spacing + Strings.ChannelAddToNews : group.IsChannel ? Strings.ChannelJoin : Strings.GroupJoin, SideButtons: GetGiftAndDirect(group, fullInfo)));
                 }
             }
 
