@@ -1605,20 +1605,9 @@ namespace Telegram.ViewModels
 
             IsNewestSliceLoaded = IsEndReached();
 
-            // The first chat opened finds the list without its template, and so unable to scroll.
-            if (HistoryField is { ScrollingHost: null } field)
+            if (Items.TryGetValue(GetKey(chat.Id, messageId), out MessageViewModel message))
             {
-                await Task.WhenAny(field.UpdateLayoutAsync(), Task.Delay(200));
-            }
-
-            if (HistoryField != null && Items.TryGetValue(GetKey(chat.Id, messageId), out MessageViewModel message))
-            {
-                // Scrolling asks for the place it found the post at: nothing may join the list
-                // above it meanwhile. It can wait for the panel, which the history must not.
-                var scrolled = new TaskCompletionSource<bool>();
-                HistoryField.ScrollToItem(message, VerticalAlignment.Center, new MessageBubbleHighlightOptions(messageId, null, 0, string.Empty), disableAnimation: true, tsc: scrolled);
-
-                await Task.WhenAny(scrolled.Task, Task.Delay(200));
+                HistoryField?.ScrollToItem(message, VerticalAlignment.Center, new MessageBubbleHighlightOptions(messageId, null, 0, string.Empty), disableAnimation: true);
             }
             else
             {

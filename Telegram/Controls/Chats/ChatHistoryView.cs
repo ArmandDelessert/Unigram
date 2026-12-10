@@ -731,16 +731,25 @@ namespace Telegram.Controls.Chats
         {
             Suspend(false);
 
-            var scrollViewer = ScrollingHost;
+            ScrollViewer scrollViewer = null;
             var handler = Delegate;
 
-            if (scrollViewer == null || handler == null)
+            if (handler == null)
+            {
+                Logger.Debug("Delegate == null");
+                goto Exit;
+            }
+
+            // Waits for the panel of a list not laid out yet, which has no scroll viewer until then either.
+            await ScrollIntoViewAsync(item, direction, true);
+
+            scrollViewer = ScrollingHost;
+
+            if (scrollViewer == null)
             {
                 Logger.Debug("ScrollingHost == null");
                 goto Exit;
             }
-
-            await ScrollIntoViewAsync(item, direction, true);
 
             var selectorItem = handler.ContainerFromItem(item.Key);
             if (selectorItem == null)
