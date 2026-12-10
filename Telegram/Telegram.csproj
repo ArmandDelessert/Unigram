@@ -2007,6 +2007,21 @@
     <Compile Include="Views\Wallet\Popups\WalletImportPopup.xaml.cs">
       <DependentUpon>WalletImportPopup.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\Wallet\WalletAmountBox.xaml.cs">
+      <DependentUpon>WalletAmountBox.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\Popups\WalletStakeAmountPopup.xaml.cs">
+      <DependentUpon>WalletStakeAmountPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\Popups\WalletStakePopup.xaml.cs">
+      <DependentUpon>WalletStakePopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\Popups\WalletStakingAboutPopup.xaml.cs">
+      <DependentUpon>WalletStakingAboutPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\Popups\WalletStakingPendingPopup.xaml.cs">
+      <DependentUpon>WalletStakingPendingPopup.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\Wallet\Popups\WalletAboutPopup.xaml.cs">
       <DependentUpon>WalletAboutPopup.xaml</DependentUpon>
     </Compile>
@@ -4776,6 +4791,26 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\Wallet\Popups\WalletImportPopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\WalletAmountBox.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\Popups\WalletStakeAmountPopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\Popups\WalletStakePopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\Popups\WalletStakingAboutPopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\Popups\WalletStakingPendingPopup.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

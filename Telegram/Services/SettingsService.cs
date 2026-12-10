@@ -29,6 +29,7 @@ namespace Telegram.Services
         bool HideArchivedChats { get; set; }
         bool HideRichPasteToast { get; set; }
         long BroadcastGroupSuggestionDate { get; set; }
+        int WalletStakingIdleDate { get; set; }
         bool IsSecretPreviewsEnabled { get; set; }
         int LastMessageTtl { get; set; }
 
@@ -101,6 +102,14 @@ namespace Telegram.Services
         {
             get => _broadcastGroupSuggestionDate ??= GetValueOrDefault("BroadcastGroupSuggestionDate", 0L);
             set => AddOrUpdateValue(ref _broadcastGroupSuggestionDate, "BroadcastGroupSuggestionDate", value);
+        }
+
+        // When nothing was last waiting to come back from staking.
+        private int? _walletStakingIdleDate;
+        public int WalletStakingIdleDate
+        {
+            get => _walletStakingIdleDate ??= GetValueOrDefault(_own, "WalletStakingIdleDate", 0);
+            set => AddOrUpdateValue(ref _walletStakingIdleDate, _own, "WalletStakingIdleDate", value);
         }
 
         private RecentEmojiSettings _recentEmoji;

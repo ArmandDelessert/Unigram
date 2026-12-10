@@ -229,6 +229,12 @@ namespace Telegram.Services
         bool CanUseTonWallet { get; }
 
         /// <summary>
+        /// If true, then the current user can stake TON Grams from their TON wallet
+        /// </summary>
+        /// <value>can_use_ton_wallet_staking</value>
+        bool CanUseTonWalletStaking { get; }
+
+        /// <summary>
         /// If true, then revenue from sponsored messages in chats can be withdrawn
         /// </summary>
         /// <value>can_withdraw_chat_revenue</value>
@@ -1347,6 +1353,9 @@ namespace Telegram.Services
                 case "can_use_ton_wallet":
                     _canUseTonWallet = GetValue<bool>(value);
                     break;
+                case "can_use_ton_wallet_staking":
+                    _canUseTonWalletStaking = GetValue<bool>(value);
+                    break;
                 case "can_withdraw_chat_revenue":
                     _canWithdrawChatRevenue = GetValue<bool>(value);
                     break;
@@ -2047,6 +2056,9 @@ namespace Telegram.Services
 
         private bool _canUseTonWallet;
         public bool CanUseTonWallet => _canUseTonWallet;
+
+        private bool _canUseTonWalletStaking;
+        public bool CanUseTonWalletStaking => _canUseTonWalletStaking;
 
         private bool _canWithdrawChatRevenue;
         public bool CanWithdrawChatRevenue => _canWithdrawChatRevenue;
@@ -2846,6 +2858,7 @@ namespace Telegram.Services
             public const string CanUseLoginPasskey = "can_use_login_passkey";
             public const string CanUseTextEntitiesInStoryCaption = "can_use_text_entities_in_story_caption";
             public const string CanUseTonWallet = "can_use_ton_wallet";
+            public const string CanUseTonWalletStaking = "can_use_ton_wallet_staking";
             public const string CanWithdrawChatRevenue = "can_withdraw_chat_revenue";
             public const string ChannelBotUserId = "channel_bot_user_id";
             public const string ChatAvailableReactionCountMax = "chat_available_reaction_count_max";

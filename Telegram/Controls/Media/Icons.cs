@@ -554,6 +554,7 @@ namespace Telegram.Controls.Media
 
         public const string Clock = "\uEA34";
         public const string ClockFilled = "\uEA33";
+        public const string ArrowTrendingLinesFilled = "\uE94D";
         public const string ClockEdit = "\uEA9E";
         public const string ClockArrowForward = "\uEA9F";
 
