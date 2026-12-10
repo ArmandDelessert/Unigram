@@ -3045,8 +3045,7 @@ namespace Telegram.Services
         {
             if (theme is ChatThemeEmoji emoji)
             {
-                value = ChatThemes.FirstOrDefault(x => string.Equals(x.Name, emoji.Name));
-                return value != null;
+                return TryGetEmojiChatTheme(emoji.Name, out value);
             }
 
             value = null;
@@ -3055,7 +3054,7 @@ namespace Telegram.Services
 
         public bool TryGetEmojiChatTheme(string themeName, out EmojiChatTheme value)
         {
-            value = ChatThemes.FirstOrDefault(x => string.Equals(x.Name, themeName));
+            value = ChatThemes.FirstOrDefault(x => TdExtensions.AreTheSameThemeName(x.Name, themeName));
             return value != null;
         }
 

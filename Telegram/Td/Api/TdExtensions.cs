@@ -576,6 +576,14 @@ namespace Telegram.Td.Api
             return 0;
         }
 
+        // TODO: temporary, remove once fixed in TDLib: the theme of a chat may carry
+        // a variation selector that the list of available themes omits.
+        public static bool AreTheSameThemeName(string x, string y)
+        {
+            return string.Equals(x, y)
+                || string.Equals(x?.Replace("\uFE0F", string.Empty), y?.Replace("\uFE0F", string.Empty));
+        }
+
         public static bool AreTheSame(this ChatTheme x, ChatTheme y)
         {
             if (x == null || y == null)
@@ -585,7 +593,7 @@ namespace Telegram.Td.Api
 
             if (x is ChatThemeEmoji xEmoji && y is ChatThemeEmoji yEmoji)
             {
-                return xEmoji.Name == yEmoji.Name;
+                return AreTheSameThemeName(xEmoji.Name, yEmoji.Name);
             }
             else if (x is ChatThemeGift xGift && y is ChatThemeGift yGift)
             {
@@ -604,7 +612,7 @@ namespace Telegram.Td.Api
 
             if (x is ChatThemeEmoji xEmoji && y.Type is ChatThemeEmoji yEmoji)
             {
-                return xEmoji.Name == yEmoji.Name;
+                return AreTheSameThemeName(xEmoji.Name, yEmoji.Name);
             }
             else if (x is ChatThemeGift xGift && y.Type is ChatThemeGift yGift)
             {
@@ -623,7 +631,7 @@ namespace Telegram.Td.Api
 
             if (x.Type is ChatThemeEmoji xEmoji && y is ChatThemeEmoji yEmoji)
             {
-                return xEmoji.Name == yEmoji.Name;
+                return AreTheSameThemeName(xEmoji.Name, yEmoji.Name);
             }
             else if (x.Type is ChatThemeGift xGift && y is ChatThemeGift yGift)
             {
@@ -640,7 +648,7 @@ namespace Telegram.Td.Api
                 return x == null && name == null;
             }
 
-            return x.Type is ChatThemeEmoji emoji && emoji.Name == name;
+            return x.Type is ChatThemeEmoji emoji && AreTheSameThemeName(emoji.Name, name);
         }
 
         public static bool AreTheSame(this ThemeSettings x, ThemeSettings y)
@@ -684,7 +692,7 @@ namespace Telegram.Td.Api
             }
             else if (prev.Type is BackgroundTypeChatTheme prevChatTheme && next.Type is BackgroundTypeChatTheme nextChatTheme)
             {
-                return string.Equals(prevChatTheme.ThemeName, nextChatTheme.ThemeName);
+                return AreTheSameThemeName(prevChatTheme.ThemeName, nextChatTheme.ThemeName);
             }
 
             return Equals(prev, next);
