@@ -535,6 +535,9 @@
     <Compile Include="Controls\ReplyMarkupButton.cs" />
     <Compile Include="Controls\ReplyMarkupInlineButton.cs" />
     <Compile Include="Controls\Ribbon.cs" />
+    <Compile Include="Controls\ChatCommunityPanel.xaml.cs">
+      <DependentUpon>ChatCommunityPanel.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\CommunityCards.cs" />
     <Compile Include="Controls\RichMathImage.cs" />
     <Compile Include="Controls\RichEditor\RichTextLeaf.cs" />
@@ -1693,6 +1696,15 @@
     <Compile Include="Views\Popups\ChooseCapturePopup.xaml.cs">
       <DependentUpon>ChooseCapturePopup.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\Popups\CommunityAddChatPopup.xaml.cs">
+      <DependentUpon>CommunityAddChatPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityAddOptionsPopup.xaml.cs">
+      <DependentUpon>CommunityAddOptionsPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityAddPopup.xaml.cs">
+      <DependentUpon>CommunityAddPopup.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\Popups\CommunityPopup.xaml.cs">
       <DependentUpon>CommunityPopup.xaml</DependentUpon>
     </Compile>
@@ -2675,6 +2687,7 @@
     <Compile Include="Common\LinqToVisualTree.cs" />
     <Compile Include="Common\MessageHelper.cs" />
     <Compile Include="Common\WalletCardSheen.cs" />
+    <Compile Include="Common\CommunityHelper.cs" />
     <Compile Include="Common\GiftHelper.cs" />
     <Compile Include="Common\GiftOnChainHelper.cs" />
     <Compile Include="Common\PaidMessageHelper.cs" />
@@ -4382,6 +4395,22 @@
     <Page Include="Views\Popups\ChooseCapturePopup.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Popups\CommunityAddChatPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityAddOptionsPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityAddPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Controls\ChatCommunityPanel.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\Popups\CommunityPopup.xaml">
       <Generator>MSBuild:Compile</Generator>

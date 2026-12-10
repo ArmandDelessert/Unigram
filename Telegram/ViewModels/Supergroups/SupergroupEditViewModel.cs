@@ -493,6 +493,41 @@ namespace Telegram.ViewModels.Supergroups
             }
         }
 
+        public async void AddToCommunity()
+        {
+            if (_chat is Chat chat)
+            {
+                await ShowPopupAsync(new CommunityAddPopup(ClientService, NavigationService, chat));
+
+                // Adding a basic group upgrades it, which leaves the page on a chat that is gone.
+                if (ClientService.TryGetBasicGroup(chat, out BasicGroup basicGroup) && basicGroup.UpgradedToSupergroupId != 0)
+                {
+                    var response = await ClientService.SendAsync(new CreateSupergroupChat(basicGroup.UpgradedToSupergroupId, false));
+                    if (response is Chat upgraded)
+                    {
+                        NavigationService.ReplaceChatInBackStack(chat.Id, upgraded.Id);
+                        await OnNavigatedToAsync(upgraded.Id, NavigationMode.Refresh, null);
+                    }
+                }
+            }
+        }
+
+        public void OpenCommunity()
+        {
+            if (ClientService.TryGetCommunity(_chat, out Community community))
+            {
+                ShowPopup(new CommunityPopup(), community.Id);
+            }
+        }
+
+        public async void RemoveFromCommunity()
+        {
+            if (_chat is Chat chat && ClientService.TryGetCommunity(chat, out Community community))
+            {
+                await CommunityHelper.RemoveAsync(ClientService, NavigationService, community.Id, chat);
+            }
+        }
+
         public async void Delete()
         {
             if (_chat is Chat chat)

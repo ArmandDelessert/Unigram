@@ -9,8 +9,6 @@ using Telegram.Common;
 using Telegram.Controls;
 using Telegram.Controls.Cells;
 using Telegram.Controls.Media;
-using Telegram.Converters;
-using Telegram.Services;
 using Telegram.Td.Api;
 using Telegram.ViewModels.Communities;
 using Windows.UI.Xaml;
@@ -28,9 +26,21 @@ namespace Telegram.Views.Popups
         {
             InitializeComponent();
 
-            PrimaryButtonText = Strings.OK;
-
             Closing += OnClosing;
+        }
+
+        private void OnPrimaryButtonClick(ModalPopup sender, ModalPopupButtonClickEventArgs args)
+        {
+            // Enter presses the button from the search box too.
+            if (SearchField != null && SearchField.FocusState != FocusState.Unfocused)
+            {
+                args.Cancel = true;
+            }
+            else if (CanAddChat(ViewModel.Community))
+            {
+                args.Cancel = true;
+                ViewModel.AddChat();
+            }
         }
 
         private void OnClosing(ModalPopup sender, ModalPopupClosingEventArgs args)
@@ -54,6 +64,22 @@ namespace Telegram.Views.Popups
         private string ConvertName(Community community)
         {
             return community?.Name ?? string.Empty;
+        }
+
+        private static bool CanAddChat(Community community)
+        {
+            return community != null && community.CanAddChat();
+        }
+
+        private string ConvertPrimaryButtonText(Community community)
+        {
+            return CanAddChat(community) ? Strings.CommunityAddAChatToCommunity : Strings.OK;
+        }
+
+        // A lone button only takes the whole width, which the longer text needs, in this layout.
+        private ModalPopupButtonsLayout ConvertButtonsLayout(Community community)
+        {
+            return CanAddChat(community) ? ModalPopupButtonsLayout.Vertical : ModalPopupButtonsLayout.Horizontal;
         }
 
         #endregion
@@ -98,25 +124,11 @@ namespace Telegram.Views.Popups
                 }
                 else
                 {
-                    content.UpdateChatWithSubtitle(clientService, chat, GetSubtitle(clientService, chat));
+                    content.UpdateChatWithSubtitle(clientService, chat, CommunityHelper.GetSubtitle(clientService, chat));
                 }
             }
 
             args.Handled = true;
-        }
-
-        private static string GetSubtitle(IClientService clientService, Chat chat)
-        {
-            if (clientService.TryGetSupergroup(chat, out Supergroup supergroup))
-            {
-                return Locale.Declension(supergroup.IsChannel ? Strings.R.Subscribers : Strings.R.Members, supergroup.MemberCount);
-            }
-            else if (clientService.TryGetUser(chat, out User user) && user.Type is UserTypeBot typeBot)
-            {
-                return LastSeenConverter.GetLabel(user, typeBot);
-            }
-
-            return string.Empty;
         }
 
         private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
@@ -152,6 +164,7 @@ namespace Telegram.Views.Popups
         private void CloseSearch()
         {
             ViewModel.Query = string.Empty;
+            SearchField.Text = string.Empty;
 
             SearchRoot.Visibility = Visibility.Collapsed;
             TitleRoot.Visibility = Visibility.Visible;

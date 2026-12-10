@@ -1589,6 +1589,30 @@ namespace Telegram.Controls.Cells
             args.Handled = true;
         }
 
+        public void UpdateCommunity(IClientService clientService, Community community, string subtitle, ContainerContentChangingEventArgs args, ContainerContentChangingHandler callback)
+        {
+            if (args.Phase == 0)
+            {
+                TitleLabel.Text = community.Name;
+            }
+            else if (args.Phase == 1)
+            {
+                SubtitleLabel.Text = subtitle;
+            }
+            else if (args.Phase == 2)
+            {
+                Photo.Source = ProfilePictureSource.Community(clientService, community);
+                Identity.ClearStatus(BotVerified);
+            }
+
+            if (args.Phase < 2)
+            {
+                args.RegisterUpdateCallback(callback);
+            }
+
+            args.Handled = true;
+        }
+
         private void UpdateStyleNoSubtitle()
         {
             TitlePanel.Margin = new Thickness(0, 0, 0, 2);

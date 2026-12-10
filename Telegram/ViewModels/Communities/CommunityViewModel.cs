@@ -257,13 +257,6 @@ namespace Telegram.ViewModels.Communities
                 && chat.Type is ChatTypeSupergroup { IsChannel: true };
         }
 
-        public bool IsBot(CommunityChat communityChat)
-        {
-            return ClientService.TryGetChat(communityChat.ChatId, out Chat chat)
-                && ClientService.TryGetUser(chat, out User user)
-                && user.Type is UserTypeBot;
-        }
-
         public async void Open(CommunityChat communityChat)
         {
             if (!ClientService.TryGetChat(communityChat.ChatId, out Chat chat))
@@ -308,6 +301,27 @@ namespace Telegram.ViewModels.Communities
             }
         }
 
+        public async void AddChat()
+        {
+            var response = await ClientService.SendAsync(new GetSuitableCommunityChats());
+            if (response is Error error)
+            {
+                ShowToast(error);
+            }
+            else if (response is Td.Api.Chats chats)
+            {
+                var suitable = ClientService.GetChats(chats.ChatIds).ToList();
+                if (suitable.Count > 0)
+                {
+                    ShowPopup(new CommunityAddChatPopup(ClientService, NavigationService, _community, suitable));
+                }
+                else
+                {
+                    ShowToast(Strings.CommunityNoChatsToAdd, ToastPopupIcon.Info);
+                }
+            }
+        }
+
         public bool CanRemove(CommunityChat communityChat)
         {
             if (_community == null || !ClientService.TryGetChat(communityChat.ChatId, out Chat chat))
@@ -332,22 +346,9 @@ namespace Telegram.ViewModels.Communities
 
         public async void Remove(CommunityChat communityChat)
         {
-            var message = IsBot(communityChat)
-                ? Strings.CommunityMenuRemoveBotFromCommunityConfirm
-                : IsChannel(communityChat)
-                ? Strings.CommunityMenuRemoveChannelFromCommunityConfirm
-                : Strings.CommunityMenuRemoveGroupFromCommunityConfirm;
-
-            var confirm = await ShowPopupAsync(message, Strings.CommunityMenuRemoveFromCommunity, Strings.Remove, Strings.Cancel, destructive: true);
-            if (confirm != ModalPopupResult.Primary)
+            if (ClientService.TryGetChat(communityChat.ChatId, out Chat chat))
             {
-                return;
-            }
-
-            var response = await ClientService.SendAsync(new RemoveCommunityChat(_communityId, communityChat.ChatId));
-            if (response is Error error)
-            {
-                ShowToast(error);
+                await CommunityHelper.RemoveAsync(ClientService, NavigationService, _communityId, chat);
             }
         }
     }

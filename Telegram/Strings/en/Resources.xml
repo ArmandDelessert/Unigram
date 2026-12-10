@@ -13156,6 +13156,45 @@
     <string name="CommunityMenuRemoveChannelFromCommunityConfirm">Are you sure you want to remove this channel from the community?</string>
     <string name="CommunityMenuRemoveBotFromCommunityConfirm">Are you sure you want to remove this bot from the community?</string>
     <string name="CommunityServiceMessageView">View</string>
+    <string name="CommunityAddGroupToCommunity">Add Group to a Community</string>
+    <string name="CommunityAddChannelToCommunity">Add Channel to a Community</string>
+    <string name="CommunityAddBotToCommunity">Add Bot to a Community</string>
+    <string name="CommunityAddGroupToCommunityInfo">Make your group part of a community with multiple related chats.</string>
+    <string name="CommunityAddChannelToCommunityInfo">Make your channel part of a community with multiple related chats.</string>
+    <string name="CommunityAddBotToCommunityInfo">Make your bot part of a community with multiple related chats.</string>
+    <string name="CommunityRemoveGroupFromCommunity">Remove Group from Community</string>
+    <string name="CommunityRemoveChannelFromCommunity">Remove Channel from Community</string>
+    <string name="CommunityRemoveBotFromCommunity">Remove Bot from Community</string>
+    <string name="CommunityTitle">Community</string>
+    <string name="CommunityDescriptionGroup">Make your group part of a community with multiple related chats.</string>
+    <string name="CommunityDescriptionChannel">Make your channel part of a community with multiple related chats.</string>
+    <string name="CommunityDescriptionBot">Make your bot part of a community with multiple related chats.</string>
+    <string name="CommunityCreateCommunity">Create Community</string>
+    <string name="CommunityAddToExistingCommunity">Add to an existing community</string>
+    <string name="CommunityNewCommunityTitle">New Community</string>
+    <string name="CommunityNewCommunityNameHint">Community Name</string>
+    <string name="CommunityCommunityCreated">Community created!</string>
+    <string name="CommunityCommunityJoinedChannel">You added this channel to a community!</string>
+    <string name="CommunityCommunityJoinedGroup">You added this group to a community!</string>
+    <string name="CommunityCommunityPending">Your request to join community has been sent to the admins</string>
+    <string name="CommunityNoChatsToAdd">You have no chats to add to community.</string>
+    <string name="CommunityAddAChatToCommunity">Add a Chat to Community</string>
+    <string name="CommunityAddAChatToCommunityHeader">Add a Chat to Community</string>
+    <string name="CommunityAddChatTitle">Add Chat</string>
+    <string name="CommunityAddBotTitle">Add Bot</string>
+    <string name="CommunityChatVisibilitySection">Chat visibility</string>
+    <string name="CommunityChatVisibilityVisible">Visible</string>
+    <string name="CommunityChatVisibilityVisibleInfo">Anyone in the community will be able to see this chat.</string>
+    <string name="CommunityChatVisibilityVisibleBotInfo">Anyone in the community will be able to see this bot.</string>
+    <string name="CommunityChatVisibilityHidden">Hidden</string>
+    <string name="CommunityChatVisibilityHiddenInfo">Only invited members and community admins will see this chat.</string>
+    <string name="CommunityChatVisibilityHiddenBotInfo">Only invited members and community admins will see this bot.</string>
+    <string name="CommunityChatVisibilityCannotChange">You won\'t be able to change this later.</string>
+    <string name="CommunityAddToCommunityButton">Add to Community</string>
+    <string name="CommunityAddToCommunityRequestButton">Send Join Request</string>
+    <string name="CommunityAddToCommunityTitle">Add to Community</string>
+    <string name="CommunityAddToCommunityGroupMessage">If this group is approved by a community admin, its members will be able to join or request to join other chats in the community.</string>
+    <string name="CommunityAddToCommunityChannelMessage">If this channel is approved by a community admin, its subscribers will be able to join or request to join other chats in the community.</string>
 
     <string name="UnsupportedBlockMessage">Update Telegram to view this part of the message</string>
     <string name="UnsupportedBlockTitle">Unsupported Block</string>
@@ -13884,4 +13923,12 @@
     <string name="ChannelAddedToChatsBulletin">**{0}** added to **Chats**.</string>
     <string name="ChannelRemovedFromNewsBulletin">**{0}** removed from **News**.</string>
     <string name="ChannelRemovedFromChatsBulletin">**{0}** removed from **Chats**.</string>
+
+    <!--NOT FINAL: adding a chat to a community. Replace with the final strings once they ship,
+        and remove this block.-->
+    <string name="CommunityCommunityJoinedBot">You added this bot to a community!</string>
+    <string name="CommunityTooMuchChats_one">A community can\'t have more than {0} chat.</string>
+    <string name="CommunityTooMuchChats_other">A community can\'t have more than {0} chats.</string>
+    <string name="CommunityTooMuchBots_one">A community can\'t have more than {0} bot.</string>
+    <string name="CommunityTooMuchBots_other">A community can\'t have more than {0} bots.</string>
 </resources>

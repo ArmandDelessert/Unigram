@@ -45,6 +45,12 @@ namespace Telegram.Views.Users
                 FindName(nameof(UsernamePanel));
                 FindName(nameof(BotPanel));
 
+                if (fullInfo != null)
+                {
+                    FindName(nameof(CommunityPanel));
+                    CommunityPanel.UpdateCommunity(ViewModel.ClientService, new ChatTypePrivate(user.Id), fullInfo.CommunityId);
+                }
+
                 if (fullInfo?.BotInfo?.VerificationParameters != null)
                 {
                     FindName(nameof(BotPanel2));

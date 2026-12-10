@@ -6,6 +6,9 @@
                      xmlns:controls="using:Telegram.Controls"
                      xmlns:cells="using:Telegram.Controls.Cells"
                      mc:Ignorable="d"
+                     PrimaryButtonText="{x:Bind ConvertPrimaryButtonText(ViewModel.Community), Mode=OneWay}"
+                     PrimaryButtonClick="OnPrimaryButtonClick"
+                     ButtonsLayout="{x:Bind ConvertButtonsLayout(ViewModel.Community), Mode=OneWay}"
                      VerticalContentAlignment="Stretch"
                      Padding="0,24,0,0">
 
@@ -44,25 +47,34 @@
                                   Grid.Column="2" />
         </Grid>
 
+        <!-- As tall as the title row it replaces. -->
         <Grid x:Name="SearchRoot"
               x:Load="False"
-              Margin="12,0,24,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition />
-            </Grid.ColumnDefinitions>
+              Height="48"
+              Margin="24,0,24,8">
             <controls:GlyphButton Click="SearchBack_Click"
-                                  Glyph="&#xE72B;"
-                                  AutomationProperties.Name="{CustomResource Back}"
-                                  CornerRadius="20" />
+                                  AutomationProperties.Name="{CustomResource AccDescrGoBack}"
+                                  ToolTipService.ToolTip="{CustomResource AccDescrGoBack}"
+                                  RenderTransformOrigin="0.5,0.5"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"
+                                  Width="48"
+                                  Height="48"
+                                  Margin="-16,-8,-8,-8"
+                                  CornerRadius="20"
+                                  Glyph="&#xE93E;">
+                <Button.RenderTransform>
+                    <ScaleTransform ScaleX="0.8"
+                                    ScaleY="0.8" />
+                </Button.RenderTransform>
+            </controls:GlyphButton>
             <TextBox x:Name="SearchField"
                      Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                      PlaceholderText="{CustomResource Search}"
                      AutomationProperties.LandmarkType="Search"
                      VerticalAlignment="Center"
                      CornerRadius="16"
-                     Margin="4,0,0,0"
-                     Grid.Column="1" />
+                     Margin="24,0,0,0" />
         </Grid>
 
         <ListView x:Name="ScrollingHost"
@@ -87,7 +99,8 @@
                     <CheckBox IsChecked="{x:Bind ViewModel.AreChatsCollapsed, Mode=TwoWay}"
                               Content="{CustomResource CommunityShowAsOneChat}" />
                     <TextBlock Text="{CustomResource CommunityShowAsOneChatInfo}"
-                               Style="{StaticResource InfoCaptionTextBlockStyle}" />
+                               Style="{StaticResource InfoCaptionTextBlockStyle}"
+                               Margin="28,-6,0,4" />
                 </StackPanel>
             </ListView.Header>
             <ListView.GroupStyle>
