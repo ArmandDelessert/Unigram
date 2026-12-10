@@ -625,26 +625,21 @@ namespace Telegram.Controls
                 RegisterPropertyChangedCallback(IsSelectedProperty, OnSelectedChanged);
             }
 
-            _recognizer = new GestureRecognizer();
-            _recognizer.GestureSettings = GestureSettings.HoldWithMouse;
-
             AddHandler(PointerPressedEvent, new PointerEventHandler(OnPointerPressed), true);
             AddHandler(PointerMovedEvent, new PointerEventHandler(OnPointerMoved), true);
             AddHandler(PointerCanceledEvent, new PointerEventHandler(OnPointerCanceled), true);
             AddHandler(PointerReleasedEvent, new PointerEventHandler(OnPointerReleased), true);
 
-            Connected += OnLoaded;
             Disconnected += OnUnloaded;
-        }
-
-        private void OnLoaded(object sender, RoutedEventArgs e)
-        {
-            _recognizer.Holding += OnHolding;
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
-            _recognizer.Holding -= OnHolding;
+            if (_recognizer != null)
+            {
+                _recognizer.Holding -= OnHolding;
+                _recognizer = null;
+            }
         }
 
         private void OnSelectedChanged(DependencyObject sender, DependencyProperty dp)
@@ -675,7 +670,7 @@ namespace Telegram.Controls
             return new ChatListListViewItemAutomationPeer(this);
         }
 
-        private readonly GestureRecognizer _recognizer;
+        private GestureRecognizer _recognizer;
 
         private void OnHolding(GestureRecognizer sender, HoldingEventArgs args)
         {
@@ -700,22 +695,29 @@ namespace Telegram.Controls
 
         private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
         {
+            if (_recognizer == null)
+            {
+                _recognizer = new GestureRecognizer();
+                _recognizer.GestureSettings = GestureSettings.HoldWithMouse;
+                _recognizer.Holding += OnHolding;
+            }
+
             _recognizer.TryProcessDownEvent(e.GetCurrentPoint(this));
         }
 
         private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
         {
-            _recognizer.TryProcessMoveEvents(e.GetIntermediatePoints(this));
+            _recognizer?.TryProcessMoveEvents(e.GetIntermediatePoints(this));
         }
 
         private void OnPointerCanceled(object sender, PointerRoutedEventArgs e)
         {
-            _recognizer.TryCompleteGesture();
+            _recognizer?.TryCompleteGesture();
         }
 
         private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
         {
-            _recognizer.TryProcessUpEvent(e.GetCurrentPoint(this));
+            _recognizer?.TryProcessUpEvent(e.GetCurrentPoint(this));
         }
     }
 
