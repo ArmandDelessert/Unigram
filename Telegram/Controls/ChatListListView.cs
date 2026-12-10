@@ -246,6 +246,12 @@ namespace Telegram.Controls
                 args.RegisterUpdateCallback(2, OnContainerContentChanging);
                 args.ItemContainer.ContentTemplateRoot.Opacity = 0;
 
+                // IsSelected may have changed before the container had a cell to show it.
+                if (args.ItemContainer is ChatListListViewItem container)
+                {
+                    container.UpdateSelection(false);
+                }
+
                 VisualStateManager.GoToState(args.ItemContainer, "DataPlaceholder", false);
             }
             else if (args.ItemContainer.ContentTemplateRoot is ChatCell content)
@@ -263,6 +269,14 @@ namespace Telegram.Controls
         private void OnSelectionModeChanged(DependencyObject sender, DependencyProperty dp)
         {
             UpdateVisibleChats();
+
+            foreach (var item in _itemToSelector)
+            {
+                if (item.Value is ChatListListViewItem container)
+                {
+                    container.UpdateSelection(true);
+                }
+            }
         }
 
         public void UpdateViewState(MasterDetailState state)
@@ -600,15 +614,16 @@ namespace Telegram.Controls
     {
         private readonly ChatListListView _owner;
 
-        private readonly bool _multi;
-        private bool _selected;
-
         public ChatListListViewItem(ChatListListView list)
         {
             DefaultStyleKey = typeof(ChatListListViewItem);
 
-            _multi = true;
             _owner = list;
+
+            if (list != null)
+            {
+                RegisterPropertyChangedCallback(IsSelectedProperty, OnSelectedChanged);
+            }
 
             _recognizer = new GestureRecognizer();
             _recognizer.GestureSettings = GestureSettings.HoldWithMouse;
@@ -632,19 +647,18 @@ namespace Telegram.Controls
             _recognizer.Holding -= OnHolding;
         }
 
-        public bool IsSingle => !_multi;
-
-        public void UpdateState(bool selected)
+        private void OnSelectedChanged(DependencyObject sender, DependencyProperty dp)
         {
-            if (_selected == selected)
-            {
-                return;
-            }
+            UpdateSelection(true);
+        }
 
-            if (ContentTemplateRoot is IMultipleElement test)
+        public void UpdateSelection(bool animate)
+        {
+            if (_owner != null && ContentTemplateRoot is IMultipleElement element)
             {
-                _selected = selected;
-                test.UpdateState(selected, true, _owner.SelectionMode == ListViewSelectionMode.Multiple);
+                // With any other mode, the selected item is the open chat.
+                var multiple = _owner.SelectionMode == ListViewSelectionMode.Multiple;
+                element.UpdateState(multiple && IsSelected, animate, multiple);
             }
         }
 
@@ -659,14 +673,6 @@ namespace Telegram.Controls
         protected override AutomationPeer OnCreateAutomationPeer()
         {
             return new ChatListListViewItemAutomationPeer(this);
-        }
-
-        private void OnSelectedChanged(DependencyObject sender, DependencyProperty dp)
-        {
-            if (ContentTemplateRoot is ChatCell content)
-            {
-                content?.UpdateViewState(_owner.ItemFromContainer(this) as Chat, _owner._viewState == MasterDetailState.Compact, false);
-            }
         }
 
         private readonly GestureRecognizer _recognizer;
@@ -710,37 +716,6 @@ namespace Telegram.Controls
         private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
         {
             _recognizer.TryProcessUpEvent(e.GetCurrentPoint(this));
-        }
-    }
-
-    public partial class ChatListVisualStateManager : VisualStateManager
-    {
-        private bool _multi;
-
-        protected override bool GoToStateCore(Control control, FrameworkElement templateRoot, string stateName, VisualStateGroup group, VisualState state, bool useTransitions)
-        {
-            var selector = control as ChatListListViewItem;
-            if (selector == null)
-            {
-                return false;
-            }
-
-            if (group.Name == "MultiSelectStates")
-            {
-                _multi = stateName == "MultiSelectEnabled";
-                selector.UpdateState((_multi || selector.IsSingle) && selector.IsSelected);
-            }
-            else if ((_multi || selector.IsSingle) && stateName.EndsWith("Selected"))
-            {
-                stateName = stateName.Replace("Selected", string.Empty);
-
-                if (string.IsNullOrEmpty(stateName))
-                {
-                    stateName = "Normal";
-                }
-            }
-
-            return base.GoToStateCore(control, templateRoot, stateName, group, state, useTransitions);
         }
     }
 
