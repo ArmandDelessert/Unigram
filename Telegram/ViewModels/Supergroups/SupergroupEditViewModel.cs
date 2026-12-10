@@ -516,7 +516,7 @@ namespace Telegram.ViewModels.Supergroups
         {
             if (ClientService.TryGetCommunity(_chat, out Community community))
             {
-                ShowPopup(new CommunityPopup(), community.Id);
+                CommunityHelper.Open(NavigationService, community);
             }
         }
 

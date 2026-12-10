@@ -29,6 +29,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <controls:ProfilePicture Source="{x:Bind ConvertPhoto(ViewModel.Community), Mode=OneWay}"
                                      Size="28"
@@ -45,6 +46,13 @@
                                   AutomationProperties.Name="{CustomResource Search}"
                                   CornerRadius="20"
                                   Grid.Column="2" />
+            <controls:GlyphButton Click="Settings_Click"
+                                  Visibility="{x:Bind ConvertSettings(ViewModel.Community), Mode=OneWay}"
+                                  Glyph="&#xE713;"
+                                  AutomationProperties.Name="{CustomResource Settings}"
+                                  ToolTipService.ToolTip="{CustomResource Settings}"
+                                  CornerRadius="20"
+                                  Grid.Column="3" />
         </Grid>
 
         <!-- As tall as the title row it replaces. -->
@@ -101,6 +109,13 @@
                     <TextBlock Text="{CustomResource CommunityShowAsOneChatInfo}"
                                Style="{StaticResource InfoCaptionTextBlockStyle}"
                                Margin="28,-6,0,4" />
+                    <controls:SettingsButton Content="{x:Bind ConvertRequests(ViewModel.FullInfo), Mode=OneWay}"
+                                             Click="Requests_Click"
+                                             Visibility="{x:Bind ConvertRequestsVisibility(ViewModel.Community, ViewModel.FullInfo), Mode=OneWay}"
+                                             Style="{StaticResource GlyphBadgeButtonPopupStyle}"
+                                             IsChevronVisible="True"
+                                             Glyph="&#xE8FA;"
+                                             Margin="-8,4,-8,0" />
                 </StackPanel>
             </ListView.Header>
             <ListView.GroupStyle>

@@ -380,9 +380,9 @@ namespace Telegram.ViewModels.Users
 
         public void OpenCommunity()
         {
-            if (ClientService.TryGetUserFull(_userId, out UserFullInfo fullInfo) && fullInfo.CommunityId != 0)
+            if (ClientService.TryGetUserFull(_userId, out UserFullInfo fullInfo) && ClientService.TryGetCommunity(fullInfo.CommunityId, out Community community))
             {
-                ShowPopup(new CommunityPopup(), fullInfo.CommunityId);
+                CommunityHelper.Open(NavigationService, community);
             }
         }
 

@@ -66,6 +66,23 @@ namespace Telegram.Views.Popups
             return community?.Name ?? string.Empty;
         }
 
+        private Visibility ConvertSettings(Community community)
+        {
+            return community != null && community.IsAdministrator() ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private string ConvertRequests(CommunityFullInfo fullInfo)
+        {
+            return Locale.Declension(Strings.R.CommunityPendingRequestsRow, fullInfo?.AddChatRequestCount ?? 0);
+        }
+
+        private Visibility ConvertRequestsVisibility(Community community, CommunityFullInfo fullInfo)
+        {
+            return community != null && community.CanEditChatList() && fullInfo?.AddChatRequestCount > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
         private static bool CanAddChat(Community community)
         {
             return community != null && community.CanAddChat();
@@ -83,6 +100,16 @@ namespace Telegram.Views.Popups
         }
 
         #endregion
+
+        private void Settings_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.OpenSettings();
+        }
+
+        private void Requests_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.OpenRequests();
+        }
 
         #region Chats
 

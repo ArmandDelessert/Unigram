@@ -3127,6 +3127,7 @@
 
 
 
+    <string name="AreYouSureDeletePhotoTitle">Delete photo</string>
     <string name="AreYouSureDeletePhoto">Are you sure you want to delete this photo?</string>
 
 
@@ -13195,6 +13196,49 @@
     <string name="CommunityAddToCommunityTitle">Add to Community</string>
     <string name="CommunityAddToCommunityGroupMessage">If this group is approved by a community admin, its members will be able to join or request to join other chats in the community.</string>
     <string name="CommunityAddToCommunityChannelMessage">If this channel is approved by a community admin, its subscribers will be able to join or request to join other chats in the community.</string>
+    <string name="CommunitySettingsTitle">Community</string>
+    <string name="CommunitySettingsSetPhoto">Set Community Photo</string>
+    <string name="CommunitySettingsChangePhoto">Change Community Photo</string>
+    <string name="CommunitySectionCommunityName">Community name</string>
+    <string name="CommunitySectionWhoCanAddChats">Who can add chats</string>
+    <string name="CommunityWhoCanAddChatsAllMembers">All members</string>
+    <string name="CommunityWhoCanAddChatsAllMembersInfo">Allow members to add their groups and channels to the community.</string>
+    <string name="CommunityWhoCanAddChatsOnlyAdmins">Only admins</string>
+    <string name="CommunityWhoCanAddChatsOnlyAdminsInfo">Chats suggested by community members require admin approval.</string>
+    <string name="CommunityPendingRequests">Pending Requests</string>
+    <string name="CommunityDelete">Delete Community</string>
+    <string name="CommunityMenuAddChat">Add Chat to Community</string>
+    <string name="CommunityPendingRequestsRow_one">{0} Pending Request</string>
+    <string name="CommunityPendingRequestsRow_other">{0} Pending Requests</string>
+    <string name="CommunityPendingRequestsTitle">Pending Requests</string>
+    <string name="CommunityPendingRequestsInfo">Chats require admin approval before they\'re added to the community. **Change Settings &gt;**</string>
+    <string name="CommunityPendingRequestsInfoNoChange">Chats require admin approval before they\'re added to the community.</string>
+    <string name="CommunityPendingRequestsSuggestedHeader_one">{0} chat suggested for this community</string>
+    <string name="CommunityPendingRequestsSuggestedHeader_other">{0} chats suggested for this community</string>
+    <string name="CommunityPendingRequestSuggestedGroup">**{0}** suggested this group</string>
+    <string name="CommunityPendingRequestSuggestedChannel">**{0}** suggested this channel</string>
+    <string name="CommunityPendingRequestSuggestedBot">**{0}** suggested this bot</string>
+    <string name="CommunityPendingRequestOnlyVisibleToMembers">Only visible to its members</string>
+    <string name="CommunityPendingRequestDeclineAll">Decline All</string>
+    <string name="CommunityPendingRequestAddAll">Add All</string>
+    <string name="CommunityDeclineAllTitle">Decline All</string>
+    <string name="CommunityDeclineAllMessage_one">Do you want to decline all **{0}** request to join the community?</string>
+    <string name="CommunityDeclineAllMessage_other">Do you want to decline all **{0}** requests to join the community?</string>
+    <string name="CommunityAddAllChatsTitle">Add All Chats</string>
+    <string name="CommunityAddAllChatsMessage_one">Do you want to add **{0}** chat to the community?</string>
+    <string name="CommunityAddAllChatsMessage_other">Do you want to add **{0}** chats to the community?</string>
+    <string name="CommunityInviteOnlyGroupInfo">This group is invite-only.\nOnly its members can view it.</string>
+    <string name="CommunityInviteOnlyChannelInfo">This channel is invite-only.\nOnly its members can view it.</string>
+    <string name="CommunityInviteOnlyGroupMessageOwner">Message Group Owner</string>
+    <string name="CommunityInviteOnlyChannelMessageOwner">Message Channel Owner</string>
+    <string name="CommunityMenuViewGroup">View Group</string>
+    <string name="CommunityMenuViewChannel">View Channel</string>
+    <string name="CommunityMenuViewBot">View Bot</string>
+    <string name="CommunityRequestApprovedToast">You approved the request to add **{0}** to the community.</string>
+    <string name="CommunityRequestDeclinedToast">You declined the request to add **{0}** to the community.</string>
+    <string name="NoCommunityJoinRequests">No join requests</string>
+    <string name="NoCommunityJoinRequestsDescription">You have no pending requests\nto join your community.</string>
+    <string name="DeletePhoto">Remove Photo</string>
 
     <string name="UnsupportedBlockMessage">Update Telegram to view this part of the message</string>
     <string name="UnsupportedBlockTitle">Unsupported Block</string>
@@ -13931,4 +13975,8 @@
     <string name="CommunityTooMuchChats_other">A community can\'t have more than {0} chats.</string>
     <string name="CommunityTooMuchBots_one">A community can\'t have more than {0} bot.</string>
     <string name="CommunityTooMuchBots_other">A community can\'t have more than {0} bots.</string>
+
+    <!--NOT FINAL: deleting a community. Replace with the final string once it ships, and remove
+        this block.-->
+    <string name="CommunityDeleteAlert">Are you sure you want to delete the community **{0}**? This action cannot be undone.</string>
 </resources>

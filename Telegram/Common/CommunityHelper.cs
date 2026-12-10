@@ -11,6 +11,7 @@ using Telegram.Converters;
 using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Td.Api;
+using Telegram.Views.Communities;
 using Telegram.Views.Popups;
 
 namespace Telegram.Common
@@ -25,6 +26,21 @@ namespace Telegram.Common
     public static class CommunityHelper
     {
         private const int NameMaxLength = 128;
+
+        /// <summary>
+        /// Shows the settings of the community to its administrators, and its chats to the others.
+        /// </summary>
+        public static void Open(INavigationService navigationService, Community community)
+        {
+            if (community.IsAdministrator())
+            {
+                navigationService.Navigate(typeof(CommunityEditPage), community.Id);
+            }
+            else
+            {
+                navigationService.ShowPopup(new CommunityPopup(), community.Id);
+            }
+        }
 
         /// <summary>
         /// Creates a community for the chat, after asking for its name and whether the chat is
@@ -142,11 +158,12 @@ namespace Telegram.Common
             }
         }
 
-        private static void ShowError(IClientService clientService, INavigationService navigationService, Chat chat, Error error)
+        /// <param name="chat">The chat that couldn't be added, or null when there were several.</param>
+        public static void ShowError(IClientService clientService, INavigationService navigationService, Chat chat, Error error)
         {
             if (error.MessageEquals(ErrorType.COMMUNITY_PEERS_TOO_MUCH))
             {
-                var text = IsBot(chat.Type)
+                var text = IsBot(chat?.Type)
                     ? Locale.Declension(Strings.R.CommunityTooMuchBots, clientService.Options.CommunityBotCountMax)
                     : Locale.Declension(Strings.R.CommunityTooMuchChats, clientService.Options.CommunityChatCountMax);
 

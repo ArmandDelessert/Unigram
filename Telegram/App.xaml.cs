@@ -34,6 +34,7 @@ using Telegram.Views;
 using Telegram.Views.Authorization;
 using Telegram.Views.Business;
 using Telegram.Views.Chats;
+using Telegram.Views.Communities;
 using Telegram.Views.Create;
 using Telegram.Views.Folders;
 using Telegram.Views.Folders.Popups;
@@ -517,6 +518,8 @@ namespace Telegram
                 ChooseSoundPopup => session.Resolve<ChooseSoundViewModel>(),
                 ChatNotificationsPopup => session.Resolve<ChatNotificationsViewModel>(),
                 CommunityPopup => session.Resolve<CommunityViewModel>(),
+                CommunityEditPage => session.Resolve<CommunityEditViewModel>(),
+                CommunityRequestsPopup => session.Resolve<CommunityRequestsViewModel>(),
                 CreateChatPhotoPopup => session.Resolve<CreateChatPhotoViewModel>(),
                 PromoPopup => session.Resolve<PromoViewModel>(),
                 StarsPage => session.Resolve<StarsViewModel>(),
