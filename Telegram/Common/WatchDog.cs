@@ -264,6 +264,10 @@ namespace Telegram
         [ThreadStatic]
         private static bool _reporting;
 
+        // Set around a call whose InvalidCastException is expected and handled on the spot.
+        [ThreadStatic]
+        internal static bool IgnoreInvalidCast;
+
         // One report per distinct failure. Some of these fire once per frame - the video position
         // indicator managed 176 in a single session - and the point is to learn the exception
         // exists, not to count it.
@@ -297,6 +301,11 @@ namespace Telegram
             // dedup below spends exactly one report per session on it.
             if (_reporting || e.Exception is not (NotSupportedException or InvalidCastException
                 or COMException { HResult: unchecked((int)0x8001010E) }))
+            {
+                return;
+            }
+
+            if (IgnoreInvalidCast && e.Exception is InvalidCastException)
             {
                 return;
             }

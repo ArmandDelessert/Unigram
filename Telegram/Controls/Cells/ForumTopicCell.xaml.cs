@@ -1038,7 +1038,7 @@ namespace Telegram.Controls.Cells
 
             try
             {
-                if (_dragInside && _chat == chat && e.DataView.AvailableFormats.Count > 0)
+                if (_dragInside && _chat == chat && MessageHelper.GetDataView(e).AvailableFormats.Count > 0)
                 {
                     if (DropVisual == null)
                     {
@@ -1096,7 +1096,7 @@ namespace Telegram.Controls.Cells
 
             try
             {
-                var package = e.DataView;
+                var package = MessageHelper.GetDataView(e);
                 if (package.AvailableFormats.Count > 0)
                 {
                     var service = WindowContext.GetNavigationService(this);

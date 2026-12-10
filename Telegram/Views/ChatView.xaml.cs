@@ -2713,7 +2713,7 @@ namespace Telegram.Views
             var deferral = e.GetDeferral();
             await Task.Yield();
 
-            var package = e.DataView;
+            var package = MessageHelper.GetDataView(e);
             deferral.Complete();
 
             await ViewModel.HandlePackageAsync(package);

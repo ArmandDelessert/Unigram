@@ -1230,7 +1230,7 @@ namespace Telegram.Views.Wallet
             _carried = collectible.Address;
 
             args.AllowedOperations = DataPackageOperation.Copy;
-            args.Data.RequestedOperation = DataPackageOperation.Copy;
+            MessageHelper.GetDragPackage(args).RequestedOperation = DataPackageOperation.Copy;
             args.DragUI.SetContentFromSoftwareBitmap(_emptyDragContent ??= new SoftwareBitmap(BitmapPixelFormat.Bgra8, 1, 1, BitmapAlphaMode.Premultiplied));
 
             Card.Stickers.Deselect();
