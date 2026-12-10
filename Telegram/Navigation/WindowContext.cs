@@ -945,6 +945,7 @@ namespace Telegram.Navigation
                     VerticalContentAlignment = VerticalAlignment.Stretch
                 };
 
+                _content.Loading += OnLoading;
                 _content.Loaded += OnLoaded;
                 _content.Unloaded += OnUnloaded;
 
@@ -958,8 +959,8 @@ namespace Telegram.Navigation
                 SetHostContent(_content);
 
                 // XamlRoot becomes available instantly as the content is set to the Window - on
-                // UWP. WinUI 3 creates the content island later, so XamlRoot is still null here
-                // and the registration waits for Loaded, which is hooked above either way.
+                // UWP. On WinUI 3 the content only enters the tree with the first layout, so
+                // XamlRoot is still null here and the registration waits for Loading.
                 if (_content.XamlRoot != null)
                 {
                     RegisterXamlRoot();
@@ -975,7 +976,7 @@ namespace Telegram.Navigation
 
         /// <summary>
         /// The XamlRoot and everything keyed on it. Called from SetContent where the root is
-        /// already there, and from OnLoaded where it arrives later.
+        /// already there, and from OnLoading where it arrives later.
         /// </summary>
         private void RegisterXamlRoot()
         {
@@ -986,6 +987,18 @@ namespace Telegram.Navigation
             }
         }
 
+        private void OnLoading(FrameworkElement sender, object args)
+        {
+            sender.Loading -= OnLoading;
+
+            // Loaded is too late: it comes after the first layout, and the message bubbles realized
+            // in it look their window up from their own Loading.
+            if (_xamlRoot == null && _content?.XamlRoot != null)
+            {
+                RegisterXamlRoot();
+            }
+        }
+
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             if (sender is Control control)
@@ -993,8 +1006,7 @@ namespace Telegram.Navigation
                 control.Loaded -= OnLoaded;
             }
 
-            // Where it lands on WinUI 3: the content island exists by the time the presenter is
-            // loaded, so this is the first moment there is a XamlRoot to register.
+            // Loading is raised by measure, which Loaded does not wait for.
             if (_xamlRoot == null && _content?.XamlRoot != null)
             {
                 RegisterXamlRoot();
