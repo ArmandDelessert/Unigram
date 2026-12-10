@@ -34,10 +34,11 @@
                                             Margin="0,0,0,16"
                                             Canvas.ZIndex="2" />
 
+                    <!-- The header transition leaves the opacity of HeaderPanel at 1. -->
                     <Grid x:Name="HeaderPanel"
-                          Opacity="{x:Bind ViewModel.Items.Count, Mode=OneWay}"
                           Canvas.ZIndex="2">
                         <Grid x:Name="TabsPanel"
+                              Opacity="{x:Bind ViewModel.Items.Count, Mode=OneWay}"
                               HorizontalAlignment="Center"
                               CornerRadius="20"
                               MaxWidth="1000"
