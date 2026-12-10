@@ -100,6 +100,19 @@
                     </controls:HeaderedControl>
 
                     <controls:HeaderedControl>
+                        <controls:SettingsButton Content="{CustomResource CommunityAdministrators}"
+                                                 Click="Administrators_Click"
+                                                 Badge="{x:Bind ConvertAdministrators(ViewModel.FullInfo), Mode=OneWay}"
+                                                 IsChevronVisible="True"
+                                                 Glyph="&#xE983;" />
+
+                        <controls:SettingsButton Content="{CustomResource CommunityRemovedUsers}"
+                                                 Click="Banned_Click"
+                                                 Badge="{x:Bind ConvertBanned(ViewModel.FullInfo), Mode=OneWay}"
+                                                 Visibility="{x:Bind ConvertBanMembers(ViewModel.Community), Mode=OneWay}"
+                                                 IsChevronVisible="True"
+                                                 Glyph="&#xF166;" />
+
                         <controls:SettingsButton Content="{CustomResource CommunityPendingRequests}"
                                                  Click="Requests_Click"
                                                  Badge="{x:Bind ConvertRequests(ViewModel.FullInfo), Mode=OneWay}"

@@ -519,6 +519,8 @@ namespace Telegram
                 ChatNotificationsPopup => session.Resolve<ChatNotificationsViewModel>(),
                 CommunityPopup => session.Resolve<CommunityViewModel>(),
                 CommunityEditPage => session.Resolve<CommunityEditViewModel>(),
+                CommunityAdministratorsPage => session.Resolve<CommunityAdministratorsViewModel>(),
+                CommunityBannedPage => session.Resolve<CommunityBannedViewModel>(),
                 CommunityRequestsPopup => session.Resolve<CommunityRequestsViewModel>(),
                 CreateChatPhotoPopup => session.Resolve<CreateChatPhotoViewModel>(),
                 PromoPopup => session.Resolve<PromoViewModel>(),

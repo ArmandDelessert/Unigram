@@ -13238,6 +13238,26 @@
     <string name="CommunityRequestDeclinedToast">You declined the request to add **{0}** to the community.</string>
     <string name="NoCommunityJoinRequests">No join requests</string>
     <string name="NoCommunityJoinRequestsDescription">You have no pending requests\nto join your community.</string>
+    <string name="CommunityAdministrators">Administrators</string>
+    <string name="CommunityRemovedUsers">Removed Users</string>
+    <string name="NoBlockedCommunity2">Users removed from the community by the admins can\'t rejoin via invite links.</string>
+    <string name="UserRemovedBy">Removed by {0}</string>
+    <string name="InviteToCommunityError">Sorry, you can\'t add this user to the community because of their privacy settings.</string>
+    <string name="CommunityAdminRightEditCommunityName">Edit Community Name</string>
+    <string name="CommunityAdminRightEditGroupList">Edit Chat List</string>
+    <string name="CommunityAdminRightBanMembers">Ban Members</string>
+    <string name="CommunityMakeAdminTitle">Make Community Admin</string>
+    <string name="CommunityMakeAdminMessage">**{0}** will be able to edit community info and use other admin tools.</string>
+    <string name="CommunityMakeAdminPromote">Promote</string>
+    <string name="CommunityBanFromCommunity">Ban from the Community</string>
+    <string name="CommunityBanFromCommunityInfo_one">User will be removed from **{0} chat &gt;**</string>
+    <string name="CommunityBanFromCommunityInfo_other">User will be removed from **{0} chats &gt;**</string>
+    <string name="CommunityBanWarningTitle">Warning</string>
+    <string name="CommunityBanUserTitle">Ban User</string>
+    <string name="CommunityBanWarningMessage_one">Banning **{1}** will also remove their **{0}** chat from the community.</string>
+    <string name="CommunityBanWarningMessage_other">Banning **{1}** will also remove their **{0}** chats from the community.</string>
+    <string name="CommunityBanWillRemoveFromChats_one">**{1}** will be removed from **{0}** community chat.</string>
+    <string name="CommunityBanWillRemoveFromChats_other">**{1}** will be removed from **{0}** community chats.</string>
     <string name="DeletePhoto">Remove Photo</string>
 
     <string name="UnsupportedBlockMessage">Update Telegram to view this part of the message</string>

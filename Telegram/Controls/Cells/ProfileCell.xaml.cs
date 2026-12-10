@@ -1613,6 +1613,51 @@ namespace Telegram.Controls.Cells
             args.Handled = true;
         }
 
+        public void UpdateCommunityMember(IClientService clientService, MessageSender memberId, string subtitle, ContainerContentChangingEventArgs args, ContainerContentChangingHandler callback)
+        {
+            var messageSender = clientService.GetMessageSender(memberId);
+            if (messageSender == null)
+            {
+                return;
+            }
+
+            if (args.Phase == 0)
+            {
+                if (messageSender is User user)
+                {
+                    TitleLabel.Text = user.FullName();
+                }
+                else if (messageSender is Chat chat)
+                {
+                    TitleLabel.Text = chat.Title;
+                }
+            }
+            else if (args.Phase == 1)
+            {
+                SubtitleLabel.Text = subtitle;
+            }
+            else if (args.Phase == 2)
+            {
+                if (messageSender is User user)
+                {
+                    Photo.Source = ProfilePictureSource.User(clientService, user);
+                    Identity.SetStatus(clientService, user, BotVerified);
+                }
+                else if (messageSender is Chat chat)
+                {
+                    Photo.Source = ProfilePictureSource.Chat(clientService, chat);
+                    Identity.SetStatus(clientService, chat, BotVerified);
+                }
+            }
+
+            if (args.Phase < 2)
+            {
+                args.RegisterUpdateCallback(callback);
+            }
+
+            args.Handled = true;
+        }
+
         private void UpdateStyleNoSubtitle()
         {
             TitlePanel.Margin = new Thickness(0, 0, 0, 2);

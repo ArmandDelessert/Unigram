@@ -1714,6 +1714,18 @@
     <Compile Include="Views\Communities\CommunityEditPage.xaml.cs">
       <DependentUpon>CommunityEditPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\Popups\CommunityBanPopup.xaml.cs">
+      <DependentUpon>CommunityBanPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityEditAdministratorPopup.xaml.cs">
+      <DependentUpon>CommunityEditAdministratorPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Communities\CommunityAdministratorsPage.xaml.cs">
+      <DependentUpon>CommunityAdministratorsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Communities\CommunityBannedPage.xaml.cs">
+      <DependentUpon>CommunityBannedPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\Popups\ContactsPopup.xaml.cs">
       <DependentUpon>ContactsPopup.xaml</DependentUpon>
     </Compile>
@@ -2714,6 +2726,8 @@
     <Compile Include="Themes\Messages.xaml.cs">
       <DependentUpon>Messages.xaml</DependentUpon>
     </Compile>
+    <Compile Include="ViewModels\Communities\CommunityAdministratorsViewModel.cs" />
+    <Compile Include="ViewModels\Communities\CommunityBannedViewModel.cs" />
     <Compile Include="ViewModels\Communities\CommunityEditViewModel.cs" />
     <Compile Include="ViewModels\Communities\CommunityRequestsViewModel.cs" />
     <Compile Include="ViewModels\Communities\CommunityViewModel.cs" />
@@ -4430,6 +4444,22 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\Communities\CommunityEditPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityBanPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityEditAdministratorPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Communities\CommunityAdministratorsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Communities\CommunityBannedPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

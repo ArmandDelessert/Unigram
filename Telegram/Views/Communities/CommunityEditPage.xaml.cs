@@ -47,6 +47,16 @@ namespace Telegram.Views.Communities
             ViewModel.DeletePhoto();
         }
 
+        private void Administrators_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.OpenAdministrators();
+        }
+
+        private void Banned_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.OpenBanned();
+        }
+
         private void Requests_Click(object sender, RoutedEventArgs e)
         {
             ViewModel.OpenRequests();
@@ -82,6 +92,16 @@ namespace Telegram.Views.Communities
         private string ConvertWhoCanAddChats(bool members)
         {
             return members ? Strings.CommunityWhoCanAddChatsAllMembersInfo : Strings.CommunityWhoCanAddChatsOnlyAdminsInfo;
+        }
+
+        private string ConvertAdministrators(CommunityFullInfo fullInfo)
+        {
+            return fullInfo?.AdministratorCount.ToString("N0") ?? string.Empty;
+        }
+
+        private string ConvertBanned(CommunityFullInfo fullInfo)
+        {
+            return fullInfo?.BannedCount.ToString("N0") ?? string.Empty;
         }
 
         private string ConvertRequests(CommunityFullInfo fullInfo)

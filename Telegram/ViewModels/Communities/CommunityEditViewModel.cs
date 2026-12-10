@@ -10,6 +10,7 @@ using Telegram.Collections;
 using Telegram.Controls;
 using Telegram.Services;
 using Telegram.Td.Api;
+using Telegram.Views.Communities;
 using Telegram.Views.Popups;
 
 namespace Telegram.ViewModels.Communities
@@ -183,6 +184,16 @@ namespace Telegram.ViewModels.Communities
             {
                 ShowToast(error);
             }
+        }
+
+        public void OpenAdministrators()
+        {
+            NavigationService.Navigate(typeof(CommunityAdministratorsPage), CommunityId);
+        }
+
+        public void OpenBanned()
+        {
+            NavigationService.Navigate(typeof(CommunityBannedPage), CommunityId);
         }
 
         public void OpenNotifications()

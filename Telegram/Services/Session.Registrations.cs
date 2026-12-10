@@ -186,6 +186,8 @@ namespace Telegram.Services
             typeof(Telegram.ViewModels.ChatNotificationsViewModel),
             typeof(Telegram.ViewModels.Communities.CommunityViewModel),
             typeof(Telegram.ViewModels.Communities.CommunityEditViewModel),
+            typeof(Telegram.ViewModels.Communities.CommunityAdministratorsViewModel),
+            typeof(Telegram.ViewModels.Communities.CommunityBannedViewModel),
             typeof(Telegram.ViewModels.Communities.CommunityRequestsViewModel),
             typeof(Telegram.ViewModels.Premium.PromoViewModel),
             typeof(Telegram.ViewModels.Stars.StarsViewModel),

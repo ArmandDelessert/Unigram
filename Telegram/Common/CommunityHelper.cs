@@ -158,6 +158,42 @@ namespace Telegram.Common
             }
         }
 
+        /// <summary>
+        /// Bans the member from the community, after asking when they are in any of its chats.
+        /// </summary>
+        public static async Task BanAsync(IClientService clientService, INavigationService navigationService, long communityId, MessageSender memberId)
+        {
+            var response = await clientService.SendAsync(new GetCommunityMemberChats(communityId, memberId));
+            if (response is CommunityMemberChats chats)
+            {
+                CommunityBanPopup popup = null;
+                if (chats.OwnedChatIds.Count > 0)
+                {
+                    popup = new CommunityBanPopup(clientService, memberId, chats.OwnedChatIds, CommunityBanMode.ConfirmOwned);
+                }
+                else if (chats.JoinedChatIds.Count > 0)
+                {
+                    popup = new CommunityBanPopup(clientService, memberId, chats.JoinedChatIds, CommunityBanMode.ConfirmJoined);
+                }
+
+                if (popup != null)
+                {
+                    var confirm = await navigationService.ShowPopupAsync(popup);
+                    if (confirm != ModalPopupResult.Primary)
+                    {
+                        return;
+                    }
+                }
+
+                response = await clientService.SendAsync(new ToggleCommunityMemberIsBanned(communityId, memberId, true));
+            }
+
+            if (response is Error error)
+            {
+                navigationService.ShowToast(error);
+            }
+        }
+
         /// <param name="chat">The chat that couldn't be added, or null when there were several.</param>
         public static void ShowError(IClientService clientService, INavigationService navigationService, Chat chat, Error error)
         {

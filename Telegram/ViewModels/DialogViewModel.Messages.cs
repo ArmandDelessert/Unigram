@@ -592,6 +592,11 @@ namespace Telegram.ViewModels
                 ClientService.Send(new SetChatMemberStatus(chat.Id, sender, popup.SelectedStatus));
             }
 
+            foreach (var sender in popup.BanFromCommunity)
+            {
+                ClientService.Send(new ToggleCommunityMemberIsBanned(popup.CommunityId, sender, true));
+            }
+
             if (chat.Type is ChatTypeSupergroup supertype)
             {
                 foreach (var sender in popup.ReportSpam)
