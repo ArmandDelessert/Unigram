@@ -53,8 +53,8 @@ namespace Telegram.Services.Wallet
         // receive waiting until the URL expires, which can be an hour.
         private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(45);
 
-        // Frames are small, and one that is not is one this does not need in full: only the
-        // control replies are read, and those are two fields long.
+        // Only the control replies are read, and those are two fields long: a message that does not
+        // fit is an event.
         private const int FrameBuffer = 4096;
 
         private const string Ping = "{\"operation\":\"ping\",\"id\":\"1\"}";
@@ -344,7 +344,9 @@ namespace Telegram.Services.Wallet
         {
             var cancellationToken = stall.Token;
 
-            var buffer = new ArraySegment<byte>(new byte[FrameBuffer]);
+            var buffer = new byte[FrameBuffer];
+            var count = 0;
+            var truncated = false;
             var logged = 0;
 
             while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
@@ -353,7 +355,7 @@ namespace Telegram.Services.Wallet
 
                 try
                 {
-                    result = await socket.ReceiveAsync(buffer, cancellationToken);
+                    result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer, count, buffer.Length - count), cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -369,26 +371,36 @@ namespace Telegram.Services.Wallet
                     return;
                 }
 
-                if (result.Count == 0)
+                count += result.Count;
+
+                // A read is not a message: one can take several.
+                if (!result.EndOfMessage && count < buffer.Length)
                 {
                     continue;
                 }
 
-                var text = Encoding.UTF8.GetString(buffer.Array, 0, result.Count);
+                var text = string.Empty;
 
-                if (logged < LoggedFrames)
+                if (!truncated)
                 {
-                    logged++;
-                    Logger.Info("wallet stream: " + (text.Length > 200 ? text.Substring(0, 200) : text));
+                    text = Encoding.UTF8.GetString(buffer, 0, count);
+
+                    if (text.Length > 0 && logged < LoggedFrames)
+                    {
+                        logged++;
+                        Logger.Info("wallet stream: " + (text.Length > 200 ? text.Substring(0, 200) : text));
+                    }
                 }
 
-                // Only on the end of a message, so a frame split across reads asks once - and only
-                // for an event, since the subscription's own answer and every pong come back on
-                // this same socket and would otherwise be four refreshes a minute, forever.
-                if (result.EndOfMessage && IsEvent(text))
+                // Only for an event, since the subscription's own answer and every pong come back
+                // on this same socket and would otherwise be four refreshes a minute, forever.
+                if (result.EndOfMessage && (truncated || (text.Length > 0 && IsEvent(text))))
                 {
                     _happened();
                 }
+
+                truncated = !result.EndOfMessage;
+                count = 0;
             }
         }
     }
