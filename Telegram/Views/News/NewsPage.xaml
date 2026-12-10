@@ -184,62 +184,85 @@
                            Height="32"
                            Grid.Row="1" />
 
-        <Button x:Name="NewPostsButton"
-                Click="NewPosts_Click"
-                SizeChanged="NewPostsButton_SizeChanged"
-                Background="{ThemeResource ContentDialogBackground}"
-                BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}"
-                Foreground="{ThemeResource AccentButtonBackground}"
-                FontWeight="SemiBold"
-                CornerRadius="18"
-                Height="36"
-                Padding="16,0"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                Visibility="Collapsed"
-                Margin="0,8,0,0"
-                Grid.Row="1" />
+        <!-- Both floating buttons are a chat's accent bottom button, only as wide as their content. -->
+        <Grid x:Name="NewPostsIsland"
+              SizeChanged="NewPostsIsland_SizeChanged"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Top"
+              Visibility="Collapsed"
+              Margin="0,8,0,0"
+              Grid.Row="1">
+            <Rectangle x:Name="NewPostsShadow"
+                       RadiusX="18"
+                       RadiusY="18" />
+            <Border x:Name="NewPostsCard"
+                    Background="{ThemeResource PageSubHeaderBackgroundBrush2}"
+                    CornerRadius="18"
+                    Padding="4">
+                <Button x:Name="NewPostsButton"
+                        Click="NewPosts_Click"
+                        Style="{StaticResource AccentButtonStyle}"
+                        BorderThickness="0"
+                        FontWeight="SemiBold"
+                        CornerRadius="14"
+                        Height="28"
+                        Padding="12,0,12,2" />
+            </Border>
+        </Grid>
 
-        <Button x:Name="SaveInterestsButton"
-                Click="SaveInterests_Click"
-                SizeChanged="SaveInterestsButton_SizeChanged"
-                Style="{StaticResource AccentButtonStyle}"
-                CornerRadius="18"
-                Height="36"
-                Padding="16,0,8,0"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Bottom"
-                Visibility="Collapsed"
-                Margin="0,0,0,16"
-                Grid.Row="1">
-            <Grid>
-                <StackPanel x:Name="SaveInterestsContent"
-                            Orientation="Horizontal">
-                    <TextBlock Text="{CustomResource NewsSaveInterests}"
-                               VerticalAlignment="Center" />
-                    <Border Background="{ThemeResource AccentButtonForeground}"
-                            CornerRadius="10"
-                            MinWidth="20"
-                            Height="20"
-                            Padding="6,0"
-                            VerticalAlignment="Center"
-                            Margin="8,0,0,0">
-                        <controls:AnimatedTextBlock x:Name="SaveInterestsCount"
-                                                    Foreground="{ThemeResource AccentButtonBackground}"
-                                                    TextStyle="{StaticResource CaptionTextBlockStyle}"
-                                                    TextWrapping="NoWrap"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center" />
-                    </Border>
-                </StackPanel>
-                <muxc:ProgressRing x:Name="SaveInterestsRing"
-                                   Foreground="{ThemeResource AccentButtonForeground}"
-                                   IsActive="False"
-                                   Visibility="Collapsed"
-                                   Width="20"
-                                   Height="20" />
-            </Grid>
-        </Button>
+        <Grid x:Name="SaveInterestsIsland"
+              SizeChanged="SaveInterestsIsland_SizeChanged"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Bottom"
+              Visibility="Collapsed"
+              Margin="0,0,0,16"
+              Grid.Row="1">
+            <Rectangle x:Name="SaveInterestsShadow"
+                       RadiusX="24"
+                       RadiusY="24" />
+            <Border x:Name="SaveInterestsCard"
+                    Background="{ThemeResource PageSubHeaderBackgroundBrush2}"
+                    CornerRadius="24"
+                    Padding="4">
+                <Button x:Name="SaveInterestsButton"
+                        Click="SaveInterests_Click"
+                        Style="{StaticResource AccentButtonStyle}"
+                        BorderThickness="0"
+                        FontWeight="SemiBold"
+                        CornerRadius="20"
+                        Height="40"
+                        Padding="20,0,12,0">
+                    <Grid>
+                        <StackPanel x:Name="SaveInterestsContent"
+                                    Orientation="Horizontal">
+                            <TextBlock Text="{CustomResource NewsSaveInterests}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,0,2" />
+                            <Border Background="{ThemeResource AccentButtonForeground}"
+                                    CornerRadius="10"
+                                    MinWidth="20"
+                                    Height="20"
+                                    Padding="6,0"
+                                    VerticalAlignment="Center"
+                                    Margin="8,0,0,0">
+                                <controls:AnimatedTextBlock x:Name="SaveInterestsCount"
+                                                            Foreground="{ThemeResource AccentButtonBackground}"
+                                                            TextStyle="{StaticResource CaptionTextBlockStyle}"
+                                                            TextWrapping="NoWrap"
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center" />
+                            </Border>
+                        </StackPanel>
+                        <muxc:ProgressRing x:Name="SaveInterestsRing"
+                                           Foreground="{ThemeResource AccentButtonForeground}"
+                                           IsActive="False"
+                                           Visibility="Collapsed"
+                                           Width="20"
+                                           Height="20" />
+                    </Grid>
+                </Button>
+            </Border>
+        </Grid>
 
         <StackPanel x:Name="EmptyState"
                     Visibility="Collapsed"

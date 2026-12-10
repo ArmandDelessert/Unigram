@@ -74,6 +74,8 @@ namespace Telegram.Views.News
         private bool _anchoredToEnd;
 
         private readonly ThemeShadowEx _headerShadow;
+        private readonly ThemeShadowEx _newPostsShadow;
+        private readonly ThemeShadowEx _saveInterestsShadow;
 
         public NewsPage()
         {
@@ -82,6 +84,8 @@ namespace Telegram.Views.News
             Title = Strings.NewsTitle;
 
             _headerShadow = new ThemeShadowEx(HeaderShadow, Constants.BubbleElevation);
+            _newPostsShadow = new ThemeShadowEx(NewPostsShadow, Constants.BubbleElevation);
+            _saveInterestsShadow = new ThemeShadowEx(SaveInterestsShadow, Constants.BubbleElevation);
 
             // Kept while a post is open, so that coming back finds the feed where it was.
             Retention = PageRetention.Cache;
@@ -164,6 +168,20 @@ namespace Telegram.Views.News
             BackButton.CornerRadius = LayoutButton.CornerRadius = new CornerRadius(Math.Max(4, radius - 4));
             SearchField.CornerRadius = new CornerRadius(field);
             ReloadButton.CornerRadius = new CornerRadius(Math.Max(4, field - 2));
+
+            // Floating whatever the layout, with their accent fill inset 4 from their edges. New
+            // posts is 36 tall, and Save as tall as the header.
+            var newPosts = Math.Min(radius, 18);
+
+            NewPostsCard.CornerRadius = new CornerRadius(newPosts);
+            NewPostsButton.CornerRadius = new CornerRadius(Math.Max(0, newPosts - 4));
+            NewPostsShadow.RadiusX = NewPostsShadow.RadiusY = newPosts;
+            _newPostsShadow.Invalidate();
+
+            SaveInterestsCard.CornerRadius = new CornerRadius(radius);
+            SaveInterestsButton.CornerRadius = new CornerRadius(Math.Max(0, radius - 4));
+            SaveInterestsShadow.RadiusX = SaveInterestsShadow.RadiusY = radius;
+            _saveInterestsShadow.Invalidate();
 
             ScrollingHost.Margin = new Thickness(0, spacing, 0, 0);
         }
@@ -474,10 +492,10 @@ namespace Telegram.Views.News
             }
 
             _newPostsShown = show;
-            NewPostsButton.Visibility = Visibility.Visible;
-            NewPostsButton.IsHitTestVisible = show;
+            NewPostsIsland.Visibility = Visibility.Visible;
+            NewPostsIsland.IsHitTestVisible = show;
 
-            var visual = ElementComposition.GetElementVisual(NewPostsButton);
+            var visual = ElementComposition.GetElementVisual(NewPostsIsland);
             var compositor = visual.Compositor;
 
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
@@ -514,14 +532,14 @@ namespace Telegram.Views.News
 
                 if (!_newPostsShown)
                 {
-                    NewPostsButton.Visibility = Visibility.Collapsed;
+                    NewPostsIsland.Visibility = Visibility.Collapsed;
                 }
             }
         }
 
-        private void NewPostsButton_SizeChanged(object sender, SizeChangedEventArgs e)
+        private void NewPostsIsland_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            var visual = ElementComposition.GetElementVisual(NewPostsButton);
+            var visual = ElementComposition.GetElementVisual(NewPostsIsland);
             visual.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
         }
 
@@ -1012,7 +1030,7 @@ namespace Telegram.Views.News
 
         // Under the list's last row, and the Save button's height and gap over it while it shows.
         private const double ListSpacing = 16;
-        private const double SaveInterestsHeight = 36 + 16;
+        private const double SaveInterestsHeight = 48 + 16;
 
         private double ListBottom => ListSpacing + (_saveInterestsShown ? SaveInterestsHeight : 0);
 
@@ -1070,13 +1088,13 @@ namespace Telegram.Views.News
             }
 
             _saveInterestsShown = show;
-            SaveInterestsButton.Visibility = Visibility.Visible;
-            SaveInterestsButton.IsHitTestVisible = show;
+            SaveInterestsIsland.Visibility = Visibility.Visible;
+            SaveInterestsIsland.IsHitTestVisible = show;
 
             var padding = ScrollingHost.Padding;
             ScrollingHost.Padding = new Thickness(padding.Left, padding.Top, padding.Right, ListBottom);
 
-            var visual = ElementComposition.GetElementVisual(SaveInterestsButton);
+            var visual = ElementComposition.GetElementVisual(SaveInterestsIsland);
             var compositor = visual.Compositor;
 
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
@@ -1113,14 +1131,14 @@ namespace Telegram.Views.News
 
                 if (!_saveInterestsShown)
                 {
-                    SaveInterestsButton.Visibility = Visibility.Collapsed;
+                    SaveInterestsIsland.Visibility = Visibility.Collapsed;
                 }
             }
         }
 
-        private void SaveInterestsButton_SizeChanged(object sender, SizeChangedEventArgs e)
+        private void SaveInterestsIsland_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            var visual = ElementComposition.GetElementVisual(SaveInterestsButton);
+            var visual = ElementComposition.GetElementVisual(SaveInterestsIsland);
             visual.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
         }
 
