@@ -1171,6 +1171,23 @@ namespace Telegram.Controls
             return hyperlink != null ? GetEntityFromHyperlink(hyperlink) : null;
         }
 
+        /// <summary>
+        /// Whether a tap at this point acts on something of the text's own, a link or a spoiler.
+        /// </summary>
+        public bool IsClickableAt(Point point)
+        {
+            if (_spanForInlines == null && _spoilerGeometry != null && _spoilerPresenter != null)
+            {
+                var position = TransformToVisual(_spoilerPresenter).TransformPoint(point);
+                if (IsPointerWithinSpoiler(position.ToVector2()))
+                {
+                    return true;
+                }
+            }
+
+            return GetEntityFromPoint(point) != null;
+        }
+
         // A pooled Span is reset here rather than at the sites that build one, on the rule
         // ApplyRunProperties spells out for Runs: the spoiler path and the code-block path set
         // different subsets of the same four properties, so leaving each to clear only what it sets

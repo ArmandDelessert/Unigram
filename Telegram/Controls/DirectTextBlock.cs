@@ -2804,6 +2804,15 @@ namespace Telegram.Controls
         }
 
         /// <summary>
+        /// Whether a tap at this point acts on something of the text's own, a link or a spoiler.
+        /// </summary>
+        public bool IsClickableAt(Point point)
+        {
+            var position = Layout().HitTestContent(point, out var inside);
+            return inside && (IsSpoilered(position) || LinkAt(position) >= 0);
+        }
+
+        /// <summary>
         /// The link that has keyboard focus, as a click would report it, or null: what a context
         /// menu asked for from the keyboard needs, as such a request carries no point.
         /// </summary>

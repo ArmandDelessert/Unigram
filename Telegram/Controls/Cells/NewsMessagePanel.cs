@@ -88,7 +88,6 @@ namespace Telegram.Controls.Cells
         private double _lineHeight;
         private double _thumbnailSide;
         private double _thumbnailWidth;
-        private double _arrangedHeight;
 
         // Where each part was last arranged, and where it was when a layout switch was captured.
         // The texts and the thumbnail/media are pairs: each moves into the other.
@@ -132,8 +131,6 @@ namespace Telegram.Controls.Cells
 
         public UIElement LeavingMedia { get; private set; }
 
-        public bool HasLeaving => LeavingText != null || LeavingMedia != null;
-
         protected override Size MeasureOverride(Size availableSize)
         {
             var width = double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width;
@@ -162,7 +159,6 @@ namespace Telegram.Controls.Cells
             LeavingText?.Arrange(CreateRect(_textFrom.X, _textFrom.Y, _textFrom.Width, LeavingText.DesiredSize.Height));
             LeavingMedia?.Arrange(_mediaFrom);
 
-            _arrangedHeight = finalSize.Height;
             return finalSize;
         }
 
@@ -365,6 +361,14 @@ namespace Telegram.Controls.Cells
                 : default;
 
             _captured = true;
+        }
+
+        /// <summary>
+        /// Forgets what <see cref="CaptureLayout"/> remembered, for a row the switch left as it was.
+        /// </summary>
+        public void ReleaseLayout()
+        {
+            _captured = false;
         }
 
         /// <summary>
@@ -613,14 +617,6 @@ namespace Telegram.Controls.Cells
         private void AnimateLeavingText(UIElement element, Part part, Rect from, Rect to)
         {
             var visual = GetVisual(element, part, to.Width > 0);
-
-            // Full text leaving for a compact row would otherwise spill over the rows below it.
-            var overflow = from.Y + element.DesiredSize.Height - _arrangedHeight;
-            if (overflow > 0)
-            {
-                visual.Clip = visual.Compositor.CreateInsetClip(0, 0, 0, (float)overflow);
-                _clipped |= part;
-            }
 
             if (to.Width > 0)
             {

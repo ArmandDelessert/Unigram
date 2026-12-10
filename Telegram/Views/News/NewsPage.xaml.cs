@@ -142,8 +142,13 @@ namespace Telegram.Views.News
 
         private PointerEventHandler _pointerPressed;
 
+        // Where the press that a click comes from was, null for one made with the keyboard.
+        private Point? _pressed;
+
         private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
         {
+            _pressed = e.GetCurrentPoint(this).Position;
+
             ViewModel?.EndTimedOnInput();
             ViewModel?.Reads.OnInput();
         }
@@ -446,6 +451,11 @@ namespace Telegram.Views.News
 
             ReleaseEndAnchor();
             DetachPinch();
+
+            if (EndSwitch() && ViewModel != null)
+            {
+                UpdateRealizedCells();
+            }
 
             if (_pointerPressed != null)
             {
@@ -916,20 +926,57 @@ namespace Telegram.Views.News
 
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
-            if (e.ClickedItem is NewsFeedEntry { IsSponsored: true } ad)
+            if (e.ClickedItem is not NewsFeedEntry { IsInterests: false } entry)
             {
-                ViewModel.OpenAd(ad, false);
+                return;
             }
-            else if (e.ClickedItem is NewsFeedEntry { IsInterests: false } entry)
-            {
-                // A cut post shows the rest of itself before it opens.
-                if (ScrollingHost.ContainerFromItem(entry) is SelectorItem { ContentTemplateRoot: NewsMessageCell cell } && cell.ShowMore())
-                {
-                    return;
-                }
 
+            var cell = GetCell(entry);
+
+            if (cell != null && cell.HandleClick())
+            {
+                return;
+            }
+
+            if (entry.IsSponsored)
+            {
+                ViewModel.OpenAd(entry, false);
+            }
+            // A cut post shows the rest of itself when its text is clicked, before it opens.
+            else if (cell == null || !IsTextPressed(cell) || !cell.ShowMore())
+            {
                 ViewModel.Open(entry);
             }
+        }
+
+        private bool IsTextPressed(NewsMessageCell cell)
+        {
+            return _pressed is not Point point || cell.IsTextAt(this, point);
+        }
+
+        private NewsMessageCell GetCell(NewsFeedEntry entry)
+        {
+            return (ScrollingHost.ContainerFromItem(entry) as SelectorItem)?.ContentTemplateRoot as NewsMessageCell;
+        }
+
+        // The one row with text selected, as a selection anywhere clears any other.
+        private bool TryCopySelection()
+        {
+            if (ScrollingHost.ItemsPanelRoot is not ItemsStackPanel panel || panel.FirstCacheIndex < 0)
+            {
+                return false;
+            }
+
+            for (int i = panel.FirstCacheIndex; i <= panel.LastCacheIndex; i++)
+            {
+                if (ScrollingHost.ContainerFromIndex(i) is SelectorItem { ContentTemplateRoot: NewsMessageCell { HasSelection: true } cell })
+                {
+                    cell.CopySelection();
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
@@ -946,6 +993,12 @@ namespace Telegram.Views.News
             }
 
             var flyout = new MenuFlyout();
+
+            if (GetCell(entry) is NewsMessageCell { HasSelection: true } cell)
+            {
+                flyout.CreateFlyoutItem(cell.CopySelection, Strings.Copy, Icons.Copy, VirtualKey.C, VirtualKeyModifiers.Control);
+                flyout.CreateFlyoutSeparator();
+            }
 
             // Only recommendations take feedback: Added is the user's own channels.
             if (entry.Recommendation != null)
@@ -1320,7 +1373,14 @@ namespace Telegram.Views.News
 
         private void OnKeyDown(object sender, KeyRoutedEventArgs e)
         {
+            _pressed = null;
+
             ViewModel?.Reads.OnInput();
+
+            if (e.Key == VirtualKey.C && WindowContext.KeyModifiers(VirtualKeyModifiers.Control) && TryCopySelection())
+            {
+                e.Handled = true;
+            }
         }
 
         // Neither a pan of the touchpad nor one that goes on after its press raises pointer events.
@@ -1956,12 +2016,40 @@ namespace Telegram.Views.News
             ToolTipService.SetToolTip(LayoutButton, label);
         }
 
-        // Every realized row is captured where it is, the new layout is applied and arranged at once,
-        // and each row then moves from its old place to its new one. The top row keeps its place on
-        // screen, so it is the one the rest move around.
+        // The rows realized before a switch, in order, and where they were in the viewport.
+        private struct SwitchRow
+        {
+            public SelectorItem Container;
+            public NewsFeedEntry Entry;
+
+            // Null for the interests block, which looks the same in both layouts.
+            public NewsMessageCell Cell;
+
+            public double Top;
+            public double Height;
+        }
+
+        private readonly List<SwitchRow> _switchRows = new();
+        private CompositionScopedBatch _switchBatch;
+
+        // Between two rows, from their margins.
+        private const double SwitchRowSpacing = 4;
+
+        // Rows go on being seen this far above the viewport, under the header.
+        private const double SwitchOverscan = 128;
+
+        // Only the rows on screen in the new layout are rebuilt, as each is costly: the list keeps
+        // many more realized, and those slide along in the old one, out of sight, and are let go of
+        // at the end. The new layout is arranged at once, and each row then goes from its old place
+        // and height to its new ones, so that they stay one after the other all along.
         private void SwitchLayout(NewsLayout layout)
         {
-            if (ScrollingHost.ItemsPanelRoot is not ItemsStackPanel panel || _scrollViewer == null)
+            if (EndSwitch())
+            {
+                ScrollingHost.UpdateLayout();
+            }
+
+            if (ScrollingHost.ItemsPanelRoot is not ItemsStackPanel panel || _scrollViewer == null || panel.FirstCacheIndex < 0)
             {
                 ViewModel.Layout = layout;
                 UpdateRealizedCells();
@@ -1969,119 +2057,322 @@ namespace Telegram.Views.News
             }
 
             var offset = _scrollViewer.VerticalOffset;
-            var center = _scrollViewer.ViewportHeight / 2;
+            var viewport = _scrollViewer.ViewportHeight;
 
-            // The row under the middle of the viewport stays where it is: it is the one being
-            // read, where the first visible row is often mostly scrolled away.
-            SelectorItem anchor = null;
+            var anchor = CaptureRows(panel, offset, viewport);
 
-            // The interests block and what follows the last row look the same in both layouts: they
-            // only move along with the posts.
-            var interestsTop = double.NaN;
+            // What follows the last row only moves along with it.
             var caughtUpTop = CaughtUp.Visibility == Visibility.Visible
                 ? CaughtUp.TransformToPoint(panel).Y - offset
-                : double.NaN;
-
-            foreach (var child in panel.Children)
-            {
-                if (child is SelectorItem container)
-                {
-                    var top = container.ActualOffset.Y - offset;
-
-                    if (container.ContentTemplateRoot is NewsMessageCell cell)
-                    {
-                        cell.CaptureLayout(top);
-                    }
-                    else if (container.ContentTemplateRoot is NewsInterestsCell)
-                    {
-                        interestsTop = top;
-                    }
-
-                    if (top <= center && top + container.ActualSize.Y > center)
-                    {
-                        anchor = container;
-                    }
-                }
-            }
-
-            if (anchor == null && panel.FirstVisibleIndex >= 0)
-            {
-                anchor = ScrollingHost.ContainerFromIndex(panel.FirstVisibleIndex) as SelectorItem;
-            }
-
-            var anchorTop = anchor != null
-                ? anchor.ActualOffset.Y - offset
                 : 0;
 
             ViewModel.Layout = layout;
-            UpdateRealizedCells();
 
-            ScrollingHost.UpdateLayout();
-
-            offset = _scrollViewer.VerticalOffset;
-
-            if (anchor != null)
+            if (anchor < 0)
             {
-                var shift = anchor.ActualOffset.Y - offset - anchorTop;
-                if (Math.Abs(shift) >= 0.5)
-                {
-                    // The rows are placed against the offset asked for: the scroll viewer can report
-                    // it only once the change has gone through.
-                    offset = Math.Max(0, Math.Min(offset + shift, _scrollViewer.ScrollableHeight));
-
-                    _scrollViewer.ChangeView(null, offset, null, true);
-                    ScrollingHost.UpdateLayout();
-                }
-            }
-
-            foreach (var child in panel.Children)
-            {
-                if (child is SelectorItem container)
-                {
-                    var top = container.ActualOffset.Y - offset;
-
-                    if (container.ContentTemplateRoot is NewsMessageCell cell)
-                    {
-                        cell.AnimateLayout(container, top);
-                    }
-                    else if (container.ContentTemplateRoot is NewsInterestsCell)
-                    {
-                        AnimateMove(container, interestsTop, top);
-                    }
-                }
-            }
-
-            if (CaughtUp.Visibility == Visibility.Visible)
-            {
-                AnimateMove(CaughtUp, caughtUpTop, CaughtUp.TransformToPoint(panel).Y - offset);
-            }
-        }
-
-        // Slides from its old place, or fades in without one, as the posts do.
-        private static void AnimateMove(UIElement element, double from, double to)
-        {
-            var visual = ElementComposition.GetElementVisual(element);
-            var compositor = visual.Compositor;
-
-            if (double.IsNaN(from))
-            {
-                var opacity = compositor.CreateScalarKeyFrameAnimation();
-                opacity.InsertKeyFrame(0, 0);
-                opacity.InsertKeyFrame(1, 1);
-                opacity.Duration = Constants.SoftAnimation;
-
-                visual.StartAnimation("Opacity", opacity);
+                UpdateRealizedCells();
                 return;
             }
 
+            var anchorTop = UpdateRows(panel, anchor, offset < 1, viewport);
+
+            panel.InvalidateMeasure();
+            ScrollingHost.UpdateLayout();
+
+            offset = HoldAnchor(_switchRows[anchor], anchorTop, _scrollViewer.VerticalOffset);
+
+            // A list resting at either end can't hold the anchor where it was asked to, and other
+            // rows are on screen then.
+            if (UpdateStaleRows(offset, viewport))
+            {
+                ScrollingHost.UpdateLayout();
+                offset = HoldAnchor(_switchRows[anchor], anchorTop, offset);
+            }
+
+            var batch = ElementComposition.GetElementVisual(panel).Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+            AnimateRows(panel, offset, viewport);
+
+            if (CaughtUp.Visibility == Visibility.Visible)
+            {
+                AnimateMove(CaughtUp, caughtUpTop - (CaughtUp.TransformToPoint(panel).Y - offset));
+            }
+
+            _switchRows.Clear();
+
+            _switchBatch = batch;
+            _switchBatch.Completed += OnSwitchCompleted;
+            batch.End();
+
+            // Some of the containers were given more padding to animate with.
+            ScrollingHost.UpdateLayout();
+        }
+
+        // Returns the index of the row the rest move around: the one in the middle of the viewport,
+        // being the one read, or the first of a list resting at its top.
+        private int CaptureRows(ItemsStackPanel panel, double offset, double viewport)
+        {
+            var anchor = -1;
+            var line = offset < 1 ? 0 : viewport / 2;
+
+            _switchRows.Clear();
+
+            for (int i = panel.FirstCacheIndex; i <= panel.LastCacheIndex; i++)
+            {
+                if (ScrollingHost.ContainerFromIndex(i) is not SelectorItem container || ScrollingHost.ItemFromContainer(container) is not NewsFeedEntry entry)
+                {
+                    continue;
+                }
+
+                var row = new SwitchRow
+                {
+                    Container = container,
+                    Entry = entry,
+                    Cell = container.ContentTemplateRoot as NewsMessageCell,
+                    Top = container.ActualOffset.Y - offset,
+                    Height = container.ActualSize.Y
+                };
+
+                if (IsSwitchVisible(row.Top, row.Height, viewport))
+                {
+                    row.Cell?.CaptureLayout();
+                }
+
+                if (anchor == -1 && row.Top + row.Height > line)
+                {
+                    anchor = _switchRows.Count;
+                }
+
+                _switchRows.Add(row);
+            }
+
+            return anchor == -1 ? _switchRows.Count - 1 : anchor;
+        }
+
+        // Rebuilds the anchor, and as many rows either side of it as fill the viewport. Returns where
+        // the anchor's top goes.
+        private double UpdateRows(ItemsStackPanel panel, int anchor, bool atTop, double viewport)
+        {
+            var width = panel.ActualSize.X;
+
+            var row = _switchRows[anchor];
+            var height = UpdateRow(row, width);
+            var top = row.Top;
+
+            // Its middle stays in place, as long as the whole of it is on screen. The top of one too
+            // tall for that is what is seen of it.
+            if (!atTop && Math.Abs(height - row.Height) >= 0.5)
+            {
+                top = height > viewport
+                    ? 0
+                    : Math.Clamp(top + (row.Height - height) / 2, 0, viewport - height);
+            }
+
+            var y = top + height + SwitchRowSpacing;
+
+            for (int i = anchor + 1; i < _switchRows.Count && y < viewport; i++)
+            {
+                y += UpdateRow(_switchRows[i], width) + SwitchRowSpacing;
+            }
+
+            y = top - SwitchRowSpacing;
+
+            for (int i = anchor - 1; i >= 0 && y > -SwitchOverscan; i--)
+            {
+                y -= UpdateRow(_switchRows[i], width) + SwitchRowSpacing;
+            }
+
+            return top;
+        }
+
+        // Returns the row's height in the new layout.
+        private double UpdateRow(SwitchRow row, float width)
+        {
+            if (row.Cell == null)
+            {
+                return row.Height;
+            }
+
+            row.Cell.UpdateEntry(ViewModel, row.Entry, ViewModel.Layout);
+            row.Container.Measure(new Size(width, float.PositiveInfinity));
+
+            return Math.Max(0, row.Container.DesiredSize.Height - SwitchRowSpacing);
+        }
+
+        // Returns the offset the list is going to be at: the scroll viewer reports it only once the
+        // change has gone through, while the rows are placed against it at once.
+        private double HoldAnchor(SwitchRow row, double top, double offset)
+        {
+            if (ScrollingHost.ItemFromContainer(row.Container) != row.Entry)
+            {
+                return offset;
+            }
+
+            var target = Math.Clamp(row.Container.ActualOffset.Y - top, 0, Math.Max(0, _scrollViewer.ScrollableHeight));
+            if (Math.Abs(target - offset) < 0.5)
+            {
+                return offset;
+            }
+
+            _scrollViewer.ChangeView(null, target, null, true);
+            ScrollingHost.UpdateLayout();
+
+            return target;
+        }
+
+        private bool UpdateStaleRows(double offset, double viewport)
+        {
+            var updated = false;
+
+            foreach (var row in _switchRows)
+            {
+                if (row.Cell != null && row.Cell.IsStale(ViewModel.Layout)
+                    && IsSwitchVisible(row.Container.ActualOffset.Y - offset, row.Container.ActualSize.Y, viewport)
+                    && ScrollingHost.ItemFromContainer(row.Container) == row.Entry)
+                {
+                    row.Cell.UpdateEntry(ViewModel, row.Entry, ViewModel.Layout);
+                    updated = true;
+                }
+            }
+
+            return updated;
+        }
+
+        private static bool IsSwitchVisible(double top, double height, double viewport)
+        {
+            return top < viewport && top + height > -SwitchOverscan;
+        }
+
+        private void AnimateRows(ItemsStackPanel panel, double offset, double viewport)
+        {
+            // How far the edge shared with the row above moves: a row realized by the switch moves
+            // along with its neighbour. Those above the first known one take the move of its top.
+            var shift = double.NaN;
+
+            for (int i = panel.FirstCacheIndex; i <= panel.LastCacheIndex; i++)
+            {
+                if (ScrollingHost.ContainerFromIndex(i) is SelectorItem container && TryGetSwitchRow(container, out SwitchRow row))
+                {
+                    shift = row.Top - (container.ActualOffset.Y - offset);
+                    break;
+                }
+            }
+
+            if (double.IsNaN(shift))
+            {
+                return;
+            }
+
+            for (int i = panel.FirstCacheIndex; i <= panel.LastCacheIndex; i++)
+            {
+                if (ScrollingHost.ContainerFromIndex(i) is not SelectorItem container)
+                {
+                    continue;
+                }
+
+                var top = container.ActualOffset.Y - offset;
+                var height = (double)container.ActualSize.Y;
+
+                var fromTop = top + shift;
+                var fromHeight = height;
+
+                if (TryGetSwitchRow(container, out SwitchRow row))
+                {
+                    fromTop = row.Top;
+                    fromHeight = row.Height;
+
+                    shift = fromTop + fromHeight - top - height;
+                }
+
+                if (!IsSwitchVisible(top, height, viewport) && !IsSwitchVisible(fromTop, fromHeight, viewport))
+                {
+                    continue;
+                }
+
+                if (container.ContentTemplateRoot is NewsMessageCell cell)
+                {
+                    cell.AnimateLayout(container, fromTop - top, fromHeight);
+                }
+                else
+                {
+                    AnimateMove(container, fromTop - top);
+                }
+            }
+        }
+
+        private bool TryGetSwitchRow(SelectorItem container, out SwitchRow row)
+        {
+            var entry = ScrollingHost.ItemFromContainer(container) as NewsFeedEntry;
+
+            foreach (var item in _switchRows)
+            {
+                if (item.Entry == entry)
+                {
+                    row = item;
+                    return true;
+                }
+            }
+
+            row = default;
+            return false;
+        }
+
+        private static void AnimateMove(UIElement element, double shift)
+        {
             ElementCompositionPreview.SetIsTranslationEnabled(element, true);
 
-            var translation = compositor.CreateVector3KeyFrameAnimation();
-            translation.InsertKeyFrame(0, new Vector3(0, (float)(from - to), 0));
+            var visual = ElementComposition.GetElementVisual(element);
+
+            var translation = visual.Compositor.CreateVector3KeyFrameAnimation();
+            translation.InsertKeyFrame(0, new Vector3(0, (float)shift, 0));
             translation.InsertKeyFrame(1, Vector3.Zero);
             translation.Duration = Constants.SoftAnimation;
 
             visual.StartAnimation("Translation", translation);
+        }
+
+        private void OnSwitchCompleted(object sender, CompositionBatchCompletedEventArgs args)
+        {
+            if (!EndSwitch() || ScrollingHost.ItemsPanelRoot is not ItemsStackPanel panel)
+            {
+                return;
+            }
+
+            // Changing the length of the cache empties it: the rows off screen, still in the old
+            // layout, go, and the list realizes them again a few at a time.
+            var length = panel.CacheLength;
+
+            panel.CacheLength = 0;
+            panel.InvalidateMeasure();
+            ScrollingHost.UpdateLayout();
+            panel.CacheLength = length;
+
+            UpdateRealizedCells();
+        }
+
+        // Returns whether there was a switch under way. Rows off screen may be left in the old layout.
+        private bool EndSwitch()
+        {
+            if (_switchBatch == null)
+            {
+                return false;
+            }
+
+            _switchBatch.Completed -= OnSwitchCompleted;
+            _switchBatch = null;
+
+            if (ScrollingHost.ItemsPanelRoot is Panel panel)
+            {
+                foreach (var child in panel.Children)
+                {
+                    if (child is SelectorItem { ContentTemplateRoot: NewsMessageCell cell })
+                    {
+                        cell.StopLayoutAnimation();
+                    }
+                }
+            }
+
+            return true;
         }
 
         // Containers realized later take the layout in ContainerContentChanging.

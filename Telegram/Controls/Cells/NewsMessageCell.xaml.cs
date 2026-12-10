@@ -19,11 +19,13 @@ using Telegram.Td;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Telegram.ViewModels.News;
+using Windows.Devices.Input;
 using Windows.System;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
@@ -42,10 +44,14 @@ namespace Telegram.Controls.Cells
         // The message the expanded parts show, null while they show nothing.
         private MessageViewModel _message;
 
-        // The row's top in the viewport when a layout switch was captured.
+        // Set while a layout switch is captured, with the layout it found.
         private bool _captured;
-        private double _capturedTop;
+        private NewsLayout _capturedLayout;
+
+        // What a layout switch left on the container: its motion, and the height it grows or
+        // shrinks through.
         private bool _animated;
+        private bool _resized;
 
         // Translation exists on the visual only once enabled; until then it can be neither stopped
         // nor written.
@@ -53,7 +59,7 @@ namespace Telegram.Controls.Cells
 
         // The list's container, which draws the card: the switch moves it, not this, so the card
         // and its content travel together.
-        private UIElement _host;
+        private SelectorItem _host;
 
         // The compact row's pictures. The first two are in the template, the third is made for the
         // first album that needs it.
@@ -61,9 +67,6 @@ namespace Telegram.Controls.Cells
         private int _tileCount = -1;
 
         private const double ThumbnailDecodeSize = 96;
-
-        // Ends the outgoing text's motion; a batch that is no longer this one finds nothing to do.
-        private CompositionScopedBatch _layoutBatch;
 
         public NewsMessageCell()
         {
@@ -147,6 +150,11 @@ namespace Telegram.Controls.Cells
 
                 SubscribeGallery();
 
+                if (_message != null)
+                {
+                    AttachSelection();
+                }
+
                 // A row is measured before it is loaded: the width that came then went unheard.
                 UpdateText(Panel.TextWidth);
             }
@@ -166,8 +174,141 @@ namespace Telegram.Controls.Cells
                 Panel.TextWidthChanged -= Panel_TextWidthChanged;
 
                 UnsubscribeGallery();
+                DetachSelection();
             }
         }
+
+        #region Selection
+
+        private TextSelectionManager _selection;
+        private bool _selectable;
+
+        // Set between a drag that selected text and the click its release makes of it.
+        private bool _selected;
+
+        private PointerEventHandler _panelPressed;
+
+        public bool HasSelection => _selection != null && _selection.HasSelection;
+
+        public void CopySelection()
+        {
+            _selection?.CopySelectionToClipboard();
+        }
+
+        /// <summary>
+        /// Takes the click on a row whose text is selected: the one that ends the selecting drag,
+        /// or a later one, which only clears the selection.
+        /// </summary>
+        public bool HandleClick()
+        {
+            if (!HasSelection)
+            {
+                return false;
+            }
+
+            if (_selected)
+            {
+                _selected = false;
+            }
+            else
+            {
+                _selection.ClearSelection();
+            }
+
+            return true;
+        }
+
+        // Only the expanded text is selectable.
+        private void AttachSelection()
+        {
+            if (_selectable)
+            {
+                return;
+            }
+
+            _selectable = true;
+
+            // Before the manager's own handler, which lets go of the selection this one asks about.
+            Panel.AddHandler(PointerPressedEvent, _panelPressed ??= new PointerEventHandler(Panel_PointerPressed), true);
+
+            if (_selection == null)
+            {
+                _selection = new TextSelectionManager(this, Panel);
+            }
+            else
+            {
+                _selection.Attach(Panel);
+            }
+
+            _selection.SelectionChanged += OnSelectionChanged;
+        }
+
+        private void DetachSelection()
+        {
+            if (!_selectable)
+            {
+                return;
+            }
+
+            _selectable = false;
+            _selected = false;
+
+            Panel.RemoveHandler(PointerPressedEvent, _panelPressed);
+
+            _selection.SelectionChanged -= OnSelectionChanged;
+            _selection.Detach();
+        }
+
+        private void OnSelectionChanged(object sender, EventArgs e)
+        {
+            _selected = _selection.HasSelection;
+
+            // The cell takes no focus, and the keys that copy go to what has it.
+            if (_selected)
+            {
+                this.GetParent<SelectorItem>()?.Focus(FocusState.Pointer);
+            }
+        }
+
+        // The row opens its post on any press it is left unhandled. Links and spoilers act when
+        // tapped, which still comes, and a press that clears a selection does no more than that.
+        private void Panel_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !e.GetCurrentPoint(Panel).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
+            _selected = false;
+
+            if (HasSelection || IsClickable(e))
+            {
+                e.Handled = true;
+            }
+        }
+
+        private bool IsClickable(PointerRoutedEventArgs e)
+        {
+            var node = e.OriginalSource as DependencyObject;
+
+            while (node != null && node != Panel)
+            {
+                if (node is DirectTextBlock direct)
+                {
+                    return direct.IsClickableAt(e.GetCurrentPoint(direct).Position);
+                }
+                else if (node is FormattedTextBlock formatted)
+                {
+                    return formatted.IsClickableAt(e.GetCurrentPoint(formatted).Position);
+                }
+
+                node = VisualTreeHelper.GetParent(node);
+            }
+
+            return false;
+        }
+
+        #endregion
 
         private void SubscribeGallery()
         {
@@ -265,6 +406,14 @@ namespace Telegram.Controls.Cells
         }
 
         /// <summary>
+        /// Whether the row shows a layout other than this one.
+        /// </summary>
+        public bool IsStale(NewsLayout layout)
+        {
+            return _rendered != null && _renderedLayout != layout;
+        }
+
+        /// <summary>
         /// Lets the pictures go, for a container leaving the list.
         /// </summary>
         public void Recycle()
@@ -292,30 +441,28 @@ namespace Telegram.Controls.Cells
         private bool IsCompact => _entry != null && _layout == NewsLayout.Compact;
 
         /// <summary>
-        /// Remembers where the row and its parts are, before the layout is switched.
+        /// Remembers where the row's parts are, before the layout is switched.
         /// </summary>
-        public void CaptureLayout(double top)
+        public void CaptureLayout()
         {
             if (!_templateApplied || _rendered == null)
             {
                 return;
             }
 
-            // A switch started before the last one finished: its outgoing text goes now.
-            EndLeaving();
-
             _captured = true;
-            _capturedTop = top;
+            _capturedLayout = _renderedLayout;
 
             Panel.CaptureLayout();
         }
 
         /// <summary>
-        /// Called once the new layout is arranged, with the row's new top in the viewport. A captured
-        /// row slides from its old place and moves its parts; one that was not realized before the
-        /// switch fades in where it is. <paramref name="host"/> is the row's container.
+        /// Called once the new layout is arranged. The card moves <paramref name="shift"/> to its
+        /// place and goes from <paramref name="height"/> to its own, and the parts of a captured row
+        /// turn into the new layout's. The container's padding may change: it has to be laid out again
+        /// before it is seen.
         /// </summary>
-        public void AnimateLayout(UIElement host, double top)
+        public void AnimateLayout(SelectorItem host, double shift, double height)
         {
             if (!_templateApplied || _rendered == null)
             {
@@ -328,69 +475,81 @@ namespace Telegram.Controls.Cells
                 _translationEnabled = false;
             }
 
+            if (!_translationEnabled)
+            {
+                ElementCompositionPreview.SetIsTranslationEnabled(host, true);
+                _translationEnabled = true;
+            }
+
             _animated = true;
 
             var visual = ElementComposition.GetElementVisual(host);
+
+            var translation = visual.Compositor.CreateVector3KeyFrameAnimation();
+            translation.InsertKeyFrame(0, new Vector3(0, (float)shift, 0));
+            translation.InsertKeyFrame(1, Vector3.Zero);
+            translation.Duration = Constants.SoftAnimation;
+
+            visual.StartAnimation("Translation", translation);
+
+            AnimateHeight(visual, height);
 
             if (_captured)
             {
                 _captured = false;
 
-                if (!_translationEnabled)
+                if (_renderedLayout != _capturedLayout)
                 {
-                    ElementCompositionPreview.SetIsTranslationEnabled(host, true);
-                    _translationEnabled = true;
+                    Panel.AnimateLayout();
                 }
-
-                var batch = Panel.HasLeaving
-                    ? visual.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation)
-                    : null;
-
-                var translation = visual.Compositor.CreateVector3KeyFrameAnimation();
-                translation.InsertKeyFrame(0, new Vector3(0, (float)(_capturedTop - top), 0));
-                translation.InsertKeyFrame(1, Vector3.Zero);
-                translation.Duration = Constants.SoftAnimation;
-
-                visual.StartAnimation("Translation", translation);
-
-                Panel.AnimateLayout();
-
-                if (batch != null)
+                else
                 {
-                    batch.End();
-                    batch.Completed += OnLayoutAnimationCompleted;
-
-                    _layoutBatch = batch;
+                    Panel.ReleaseLayout();
                 }
-            }
-            else
-            {
-                var opacity = visual.Compositor.CreateScalarKeyFrameAnimation();
-                opacity.InsertKeyFrame(0, 0);
-                opacity.InsertKeyFrame(1, 1);
-                opacity.Duration = Constants.SoftAnimation;
-
-                visual.StartAnimation("Opacity", opacity);
             }
         }
 
-        private void OnLayoutAnimationCompleted(object sender, CompositionBatchCompletedEventArgs args)
+        // The card is cropped to its height on the way, so that the rows stay one after the other as
+        // they move. One that shrinks is drawn at its old height meanwhile: the padding makes it that
+        // tall, and the margin takes as much back, so that it takes no more room in the list.
+        private void AnimateHeight(Visual visual, double height)
         {
-            if (sender is CompositionScopedBatch batch)
+            var size = _host.ActualSize;
+            var rest = height - size.Y;
+
+            if (Math.Abs(rest) < 0.5)
             {
-                batch.Completed -= OnLayoutAnimationCompleted;
+                return;
             }
 
-            if (sender == _layoutBatch)
+            _resized = true;
+
+            var compositor = visual.Compositor;
+
+            var geometry = compositor.CreateRoundedRectangleGeometry();
+            geometry.CornerRadius = new Vector2((float)_host.CornerRadius.TopLeft);
+            geometry.Size = size;
+
+            var animation = compositor.CreateVector2KeyFrameAnimation();
+            animation.InsertKeyFrame(0, new Vector2(size.X, (float)height));
+            animation.InsertKeyFrame(1, size);
+            animation.Duration = Constants.SoftAnimation;
+
+            geometry.StartAnimation("Size", animation);
+            visual.Clip = compositor.CreateGeometricClip(geometry);
+
+            if (rest > 0)
             {
-                EndLeaving();
+                var padding = _host.Padding;
+                var margin = _host.Margin;
+
+                _host.Padding = new Thickness(padding.Left, padding.Top, padding.Right, padding.Bottom + rest);
+                _host.Margin = new Thickness(margin.Left, margin.Top, margin.Right, margin.Bottom - rest);
             }
         }
 
         private void EndLeaving()
         {
-            _layoutBatch = null;
-
             // The full text and the media stay set while they leave, and are released once gone.
             Panel.EndLeaving(out UIElement text, out UIElement media);
 
@@ -410,8 +569,16 @@ namespace Telegram.Controls.Cells
             }
         }
 
-        private void StopLayoutAnimation()
+        /// <summary>
+        /// Puts the row where the new layout has it, and lets go of what is left of the old one.
+        /// </summary>
+        public void StopLayoutAnimation()
         {
+            if (!_templateApplied)
+            {
+                return;
+            }
+
             _captured = false;
 
             EndLeaving();
@@ -425,15 +592,18 @@ namespace Telegram.Controls.Cells
             _animated = false;
 
             var visual = ElementComposition.GetElementVisual(_host);
+            visual.StopAnimation("Translation");
+            visual.Properties.InsertVector3("Translation", Vector3.Zero);
 
-            if (_translationEnabled)
+            if (_resized)
             {
-                visual.StopAnimation("Translation");
-                visual.Properties.InsertVector3("Translation", Vector3.Zero);
-            }
+                _resized = false;
 
-            visual.StopAnimation("Opacity");
-            visual.Opacity = 1;
+                visual.Clip = null;
+
+                _host.ClearValue(PaddingProperty);
+                _host.ClearValue(MarginProperty);
+            }
         }
 
         private void UpdateContent()
@@ -714,6 +884,16 @@ namespace Telegram.Controls.Cells
 
             EnsureExpanded();
 
+            if (HasSelection)
+            {
+                _selection.ClearSelection();
+            }
+
+            if (IsLoaded)
+            {
+                AttachSelection();
+            }
+
             var pictures = UpdateGallery(message);
 
             // A post with no text of its own reads as what it is, its file or its poll; one of
@@ -793,7 +973,24 @@ namespace Telegram.Controls.Cells
         }
 
         /// <summary>
-        /// Reveals the rest of a cut post, which is what a click anywhere on one does first.
+        /// Whether a point of the given element is on the expanded text.
+        /// </summary>
+        public bool IsTextAt(UIElement relativeTo, Point point)
+        {
+            if (_text == null || Message == null)
+            {
+                return false;
+            }
+
+            var origin = Message.TransformToPoint(relativeTo);
+            var size = Message.ActualSize;
+
+            return point.X >= origin.X && point.X < origin.X + size.X
+                && point.Y >= origin.Y && point.Y < origin.Y + size.Y;
+        }
+
+        /// <summary>
+        /// Reveals the rest of a cut post, which is what a click on its text does first.
         /// Returns false when there is nothing more to show.
         /// </summary>
         public bool ShowMore()
@@ -941,6 +1138,8 @@ namespace Telegram.Controls.Cells
             {
                 return;
             }
+
+            DetachSelection();
 
             More.Visibility = Visibility.Collapsed;
 
