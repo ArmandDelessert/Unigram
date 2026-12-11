@@ -460,6 +460,7 @@ namespace Telegram.Controls.Stories
                     child.Update(viewModel.Items[real], real == _index, index);
 
                     child.Completed -= OnCompleted;
+                    child.GroupCallLoaded -= OnGroupCallLoaded;
                     child.ContextRequested -= Story_ContextRequested;
 
                     if (index == 3)
@@ -467,6 +468,7 @@ namespace Telegram.Controls.Stories
                         _synchronizedIndex = i;
 
                         child.Completed += OnCompleted;
+                        child.GroupCallLoaded += OnGroupCallLoaded;
                         child.ContextRequested += Story_ContextRequested;
 
                         SetComposer(viewModel.Items[real]);
@@ -487,7 +489,8 @@ namespace Telegram.Controls.Stories
                         if (selectedItem.Content is StoryContentLive)
                         {
                             Interactions.Visibility = Visibility.Collapsed;
-                            LiveInteractions.Visibility = Visibility.Visible;
+                            // Everything in the bar acts on the call, which is not there until it has loaded.
+                            LiveInteractions.Visibility = child.GroupCall != null ? Visibility.Visible : Visibility.Collapsed;
                             ChannelInteractions.Visibility = Visibility.Collapsed;
                             TextArea.Visibility = Visibility.Collapsed;
 
@@ -840,6 +843,18 @@ namespace Telegram.Controls.Stories
             }
 
             TryHide(ModalPopupResult.None);
+        }
+
+        private void OnGroupCallLoaded(object sender, EventArgs e)
+        {
+            var card = ActiveCard;
+            if (card != sender || card.ViewModel?.SelectedItem is not { Content: StoryContentLive } story)
+            {
+                return;
+            }
+
+            LiveInteractions.Update(card, card.ViewModel, story);
+            LiveInteractions.Visibility = Visibility.Visible;
         }
 
         private void TextArea_SizeChanged(object sender, SizeChangedEventArgs e)

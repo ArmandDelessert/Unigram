@@ -971,6 +971,11 @@ namespace Telegram.Controls.Stories
         private VoipGroupCall _call;
         public VoipGroupCall GroupCall => _call;
 
+        /// <summary>
+        /// Raised when <see cref="GroupCall"/> becomes available after the story was shown without it.
+        /// </summary>
+        public event EventHandler GroupCallLoaded;
+
         private ObservableCollection<GroupCallMessage> _messages;
         private SortedObservableCollection<GroupCallMessage> _pinnedMessages;
         private Dictionary<MessageSender, int> _topDonors;
@@ -1039,6 +1044,30 @@ namespace Telegram.Controls.Stories
                 UpdateProgress(StoryContentPhotoTimer.Duration);
 
                 MessagesRoot.Visibility = Visibility.Collapsed;
+
+                if (story.Content is StoryContentLive)
+                {
+                    WaitForGroupCall(story);
+                }
+            }
+        }
+
+        private async void WaitForGroupCall(StoryViewModel story)
+        {
+            // The call is the last thing a live story loads.
+            await story.LoadAsync();
+
+            if (_unloaded || !_open || _call != null || _viewModel?.SelectedItem != story)
+            {
+                return;
+            }
+
+            if (story.Content is StoryContentLive live && story.ClientService.TryGetGroupCall(live.GroupCallId, out _))
+            {
+                Activate(story);
+                UpdateSubtitle(story);
+
+                GroupCallLoaded?.Invoke(this, EventArgs.Empty);
             }
         }
 
