@@ -112,6 +112,25 @@ namespace Telegram.Controls.RichEditor
             return null;
         }
 
+        private static RichTextLeaf LastLeafOf(List<RichBlock> blocks)
+        {
+            var stops = new List<RichStop>();
+            foreach (var block in blocks)
+            {
+                block.CollectStops(stops);
+            }
+
+            for (int i = stops.Count - 1; i >= 0; i--)
+            {
+                if (stops[i].Leaf != null)
+                {
+                    return stops[i].Leaf;
+                }
+            }
+
+            return null;
+        }
+
         private static RichListItem FindItem(RichListBlock list, List<RichBlock> children)
         {
             foreach (var item in list.Items)
@@ -480,6 +499,19 @@ namespace Telegram.Controls.RichEditor
             if (!quote.Credit.IsEmpty)
             {
                 container.Insert(index + quote.Children.Count, new RichParagraphBlock(RichBlockKind.Paragraph, quote.Credit));
+            }
+            else if (LastLeafOf(quote.Children) is RichTextLeaf last)
+            {
+                // As in SetTextKind: an end left on the empty credit points past the last leaf.
+                if (ReferenceEquals(_anchor.Leaf, quote.Credit))
+                {
+                    _anchor = new RichPosition(last, last.Length);
+                }
+
+                if (ReferenceEquals(_focus.Leaf, quote.Credit))
+                {
+                    _focus = new RichPosition(last, last.Length);
+                }
             }
         }
 
