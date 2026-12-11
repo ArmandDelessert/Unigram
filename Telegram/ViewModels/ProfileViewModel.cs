@@ -1861,14 +1861,28 @@ namespace Telegram.ViewModels
                 return;
             }
 
-            var index = _members.IndexOf(member);
+            var members = _members;
+            var index = members.IndexOf(member);
+            var next = index >= 0 && index < members.Count - 1 ? members[index + 1] : null;
 
-            _members.Remove(member);
+            members.Remove(member);
 
             var response = await ClientService.SendAsync(new SetChatMemberStatus(chat.Id, member.MemberId, new ChatMemberStatusBanned()));
             if (response is Error)
             {
-                _members.Insert(index, member);
+                // The list can have changed meanwhile, and gone back to having them.
+                if (index < 0 || members.Contains(member))
+                {
+                    return;
+                }
+
+                var position = next != null ? members.IndexOf(next) : -1;
+                if (position < 0)
+                {
+                    position = Math.Min(index, members.Count);
+                }
+
+                members.Insert(position, member);
             }
         }
 
