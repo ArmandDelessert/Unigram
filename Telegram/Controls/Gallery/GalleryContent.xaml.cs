@@ -710,7 +710,17 @@ namespace Telegram.Controls.Gallery
                 return;
             }
 
-            var result = await available.Recognizer.RecognizeAsync(bitmap);
+            RecognizedText result = null;
+
+            try
+            {
+                result = await available.Recognizer.RecognizeAsync(bitmap);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex);
+            }
+
             if (result == null || result.Lines.Empty())
             {
                 ToastPopup.Show(XamlRoot, Strings.ScanTextNoTextDetected, ToastPopupIcon.Info);
