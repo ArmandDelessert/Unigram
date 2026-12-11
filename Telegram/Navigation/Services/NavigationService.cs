@@ -730,6 +730,9 @@ namespace Telegram.Navigation.Services
                 return;
             }
 
+            // Async callers can outlive the host, and a page shown with the frame unhooked has no view model.
+            _blocked = true;
+
             Frame.Clear();
 
             Frame.Navigating -= OnNavigating;
