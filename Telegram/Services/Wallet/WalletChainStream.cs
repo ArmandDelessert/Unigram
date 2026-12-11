@@ -63,11 +63,6 @@ namespace Telegram.Services.Wallet
         // test, so without this the server is entitled to decide nobody is there.
         private static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(15);
 
-        // How many frames of each connection are written to the log. The documentation leaves out
-        // which events reach which address, and the first few frames are how that becomes known; after that
-        // they are noise.
-        private const int LoggedFrames = 3;
-
         private readonly IClientService _clientService;
         private readonly Func<string> _address;
         private readonly Action _changed;
@@ -336,9 +331,9 @@ namespace Telegram.Services.Wallet
         }
 
         /// <summary>
-        /// Reads until the server closes or the URL runs out. What a frame says is not read past
-        /// the first few: that something arrived is the whole message, and the account is then
-        /// asked what actually changed.
+        /// Reads until the server closes or the URL runs out. What a frame says is not logged:
+        /// that something arrived is the whole message, and the account is then asked what actually
+        /// changed.
         /// </summary>
         private async Task ReceiveAsync(ClientWebSocket socket, CancellationTokenSource stall)
         {
@@ -347,7 +342,6 @@ namespace Telegram.Services.Wallet
             var buffer = new byte[FrameBuffer];
             var count = 0;
             var truncated = false;
-            var logged = 0;
 
             while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
             {
@@ -384,12 +378,6 @@ namespace Telegram.Services.Wallet
                 if (!truncated)
                 {
                     text = Encoding.UTF8.GetString(buffer, 0, count);
-
-                    if (text.Length > 0 && logged < LoggedFrames)
-                    {
-                        logged++;
-                        Logger.Info("wallet stream: " + (text.Length > 200 ? text.Substring(0, 200) : text));
-                    }
                 }
 
                 // Only for an event, since the subscription's own answer and every pong come back

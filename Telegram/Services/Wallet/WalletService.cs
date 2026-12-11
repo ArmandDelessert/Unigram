@@ -549,9 +549,10 @@ namespace Telegram.Services.Wallet
                 // A rotation is invisible from here except through these two keys, and either one
                 // being absent makes it undetectable rather than absent - which is worth a line in
                 // the log. Wallet state arrives a handful of times per session, not per frame.
-                Logger.Info(string.Format("wallet key: account {0}, bound {1}, descriptor {2}",
-                    wallet.PublicKey is { Length: > 0 } ? Convert.ToBase64String(wallet.PublicKey) : "none",
-                    _boundKey is { Length: > 0 } ? Convert.ToBase64String(_boundKey) : "none",
+                Logger.Info(string.Format("wallet key: account {0}, bound {1}, same {2}, descriptor {3}",
+                    wallet.PublicKey is { Length: > 0 } ? "yes" : "none",
+                    _boundKey is { Length: > 0 } ? "yes" : "none",
+                    CanStillSign(wallet) ? "yes" : "no",
                     _descriptor != null ? "yes" : "no"));
 
                 // A settled rotation belongs here too: the client is built around the key it was
@@ -3136,9 +3137,7 @@ namespace Telegram.Services.Wallet
                 return;
             }
 
-            Logger.Warning(string.Format("wallet key rotated: chain {0}, bound {1}",
-                Convert.ToBase64String(reported),
-                Convert.ToBase64String(bound)));
+            Logger.Warning("wallet key rotated");
 
             await _mutex.WaitAsync();
             try
@@ -4865,7 +4864,7 @@ namespace Telegram.Services.Wallet
         /// <remarks>
         /// The anchor key is in it because a rotation mnemonic carries two: if the account's key
         /// is the anchor rather than the one the wallet derives from, this line is what says so.
-        /// Public keys and addresses only - the phrase never goes near a log.
+        /// Only whether they match - neither the keys nor the phrase go near a log.
         /// </remarks>
         private static void LogMismatch(WalletDescriptor descriptor, TdTonWalletState wallet, string[] words)
         {
@@ -4873,19 +4872,27 @@ namespace Telegram.Services.Wallet
 
             try
             {
-                anchor = Convert.ToBase64String(WalletEngineMethods.RotationMnemonicPublicKey(string.Join(" ", words)));
+                anchor = SameKey(wallet.PublicKey, WalletEngineMethods.RotationMnemonicPublicKey(string.Join(" ", words)));
             }
             catch (Exception ex)
             {
                 anchor = ex.GetType().Name;
             }
 
-            Logger.Error(string.Format("wallet bind mismatch: account {0} / {1}, derived {2} / {3}, anchor {4}",
-                wallet.Address,
-                wallet.PublicKey != null ? Convert.ToBase64String(wallet.PublicKey) : "none",
-                descriptor.Address,
-                descriptor.PublicKey != null ? Convert.ToBase64String(descriptor.PublicKey) : "none",
+            Logger.Error(string.Format("wallet bind mismatch: address {0}, key {1}, anchor {2}",
+                IsSameWallet(descriptor, wallet) ? "same" : "different",
+                SameKey(wallet.PublicKey, descriptor.PublicKey),
                 anchor));
+        }
+
+        private static string SameKey(byte[] account, byte[] derived)
+        {
+            if (account is not { Length: > 0 } || derived is not { Length: > 0 })
+            {
+                return "none";
+            }
+
+            return account.SequenceEqual(derived) ? "same" : "different";
         }
 
         /// <summary>
