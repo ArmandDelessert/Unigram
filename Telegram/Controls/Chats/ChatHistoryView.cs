@@ -288,6 +288,15 @@ namespace Telegram.Controls.Chats
 
                 _anchorCount = 0;
                 _anchorAwaitsMutation = false;
+
+                if (_anchorReleased)
+                {
+                    // SizeChanged and LayoutUpdated handlers trim the history too, and the pass that
+                    // raised them has not consumed what they removed: only a pass that nothing
+                    // joined can put the edge back.
+                    InvalidateArrange();
+                    return;
+                }
             }
 
             if (_anchorReleased && !_anchorAwaitsMutation)
