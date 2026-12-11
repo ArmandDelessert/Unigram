@@ -68,7 +68,7 @@ namespace Telegram.Controls
             Properties.InsertScalar("HeaderActualHeight", HeaderRoot.ActualSize.Y);
             Properties.InsertScalar("ActualHeight", ActualSize.Y - 48 + 16);
 
-            if (ViewModel.IsSavedMessages)
+            if (ViewModel?.IsSavedMessages is true)
             {
                 Properties.InsertScalar("RemovedHeight", HeaderRoot.ActualSize.Y - 48);
                 HeaderRoot.Margin = new Thickness(0, -HeaderRoot.ActualHeight + 48, 0, 0);
