@@ -2310,7 +2310,7 @@ namespace Telegram.Views
 
             if (MasterDetail.CurrentState == MasterDetailState.Minimal)
             {
-                visible &= MasterDetail.NavigationService.CurrentPageType == typeof(LandingPage);
+                visible &= MasterDetail.NavigationService?.CurrentPageType == typeof(LandingPage);
             }
 
             ShowHideBackButton(visible);
