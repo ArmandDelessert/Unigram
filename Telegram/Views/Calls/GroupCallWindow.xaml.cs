@@ -1941,6 +1941,12 @@ namespace Telegram.Views.Calls
             var element = sender as FrameworkElement;
             var participant = (element.Tag ?? ScrollingHost.ItemFromContainer(sender)) as GroupCallParticipant;
 
+            // They may have just left, with the container still animating out.
+            if (participant == null)
+            {
+                return;
+            }
+
             var call = _call;
 
             if (participant.IsCurrentUser)
