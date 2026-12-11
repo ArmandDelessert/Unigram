@@ -170,6 +170,14 @@ namespace Telegram
             }
             catch (Exception ex)
             {
+                var stackless = stowed == null ? HasNoOrigin(ex) : stowed.Frames.Count == 0;
+
+                if (stowed == null && stackless)
+                {
+                    stowed = NativeUtils.CreateError(string.Empty, string.Empty, string.Empty);
+                    stowed.HResult = ex.HResult;
+                }
+
                 if (stowed != null)
                 {
                     stowed.Type = ex.GetType().Name;
@@ -191,6 +199,11 @@ namespace Telegram
                     //
                     // So attach both and let the dashboard see the pair, rather than picking.
                     AttachManagedFrames(stowed, ex);
+
+                    if (stackless)
+                    {
+                        AttachReporterFrames(stowed);
+                    }
 
                     Supersede(ProcessException(stowed, defer: true), ex);
                 }
@@ -256,6 +269,34 @@ namespace Telegram
 
                 last.InnerException = managed;
             }
+        }
+
+        /// <summary>
+        /// Whether the exception's frames are only those of <see cref="OnUnhandledExceptionDetected"/>
+        /// and the interop under Propagate, which says nothing of where it came from.
+        /// </summary>
+        private static bool HasNoOrigin(Exception ex)
+        {
+            return ex.InnerException == null && (new StackTrace(ex, false).GetFrames()?.Length ?? 0) <= 5;
+        }
+
+        /// <summary>
+        /// Adds the stack the error is being reported on as the last record of the chain.
+        /// </summary>
+        /// <remarks>
+        /// XAML reports a failing HRESULT nothing originated an error for with a record whose stack
+        /// is deliberately empty, but it does so synchronously, so what called it is still below
+        /// this handler: the frame tick, a control's event, or something that is not XAML at all.
+        /// </remarks>
+        private static void AttachReporterFrames(FatalError stowed)
+        {
+            var last = stowed;
+            while (last.InnerException != null)
+            {
+                last = last.InnerException;
+            }
+
+            last.InnerException = NativeUtils.GetBackTrace("ReportedFrom", string.Empty);
         }
 
 #if NET9_0_OR_GREATER
