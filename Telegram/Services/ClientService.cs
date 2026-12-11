@@ -752,6 +752,8 @@ namespace Telegram.Services
 
         private void UpdateTimeZones()
         {
+            _requestedTimeZones = true;
+
             Send(new GetTimeZones(), result =>
             {
                 if (result is TimeZones timeZones)
@@ -766,6 +768,10 @@ namespace Telegram.Services
                         }
                     }
                 }
+                else
+                {
+                    _requestedTimeZones = false;
+                }
             });
         }
 
@@ -773,8 +779,18 @@ namespace Telegram.Services
         {
             lock (_timezones)
             {
-                return _timezones.TryGetValue(timeZoneId, out timeZone);
+                if (_timezones.TryGetValue(timeZoneId, out timeZone))
+                {
+                    return true;
+                }
             }
+
+            if (!_requestedTimeZones)
+            {
+                UpdateTimeZones();
+            }
+
+            return false;
         }
 
         private void UpdateGreetingStickers()
@@ -833,6 +849,7 @@ namespace Telegram.Services
         private bool _waitGreetingSticker;
 
         private readonly Dictionary<string, TimeZone> _timezones = new();
+        private bool _requestedTimeZones;
 
         public UpdateAvailableMessageEffects AvailableMessageEffects => _availableMessageEffects;
 
@@ -1055,6 +1072,7 @@ namespace Telegram.Services
             _requestedStarCount = false;
             _requestedGramCount = false;
             _requestedWalletState = false;
+            _requestedTimeZones = false;
             _requestedGaslessTransfersInfo = false;
             DefaultPaidReactionType = new PaidReactionTypeRegular();
             AgeVerificationParameters = null;
