@@ -1063,7 +1063,11 @@ namespace Telegram.Views
                     await tsc.Task;
                 }
 
-                var withinViewport = panel.FirstVisibleIndex <= args.NewStartingIndex && panel.LastVisibleIndex >= args.NewStartingIndex;
+                // The index in the event is stale by now: inserting into a full window trims the oldest message right after it.
+                var items = sender as MessageCollection;
+                var index = items.IndexOf(message);
+
+                var withinViewport = panel.FirstVisibleIndex <= index && panel.LastVisibleIndex >= index;
                 if (withinViewport is false)
                 {
                     if (pending && ViewModel.ComposerHeader == null)
@@ -1136,7 +1140,7 @@ namespace Telegram.Views
                 anim.DelayTime = TimeSpan.FromMilliseconds(delay);
                 anim.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
 
-                for (int i = panel.FirstCacheIndex; i <= args.NewStartingIndex; i++)
+                for (int i = panel.FirstCacheIndex; i <= index; i++)
                 {
                     var container = Messages.ContainerFromIndex(i) as SelectorItem;
                     if (container == null)
@@ -1152,7 +1156,7 @@ namespace Telegram.Views
 
                     var visual = ElementComposition.GetElementVisual(child);
 
-                    if (i == args.NewStartingIndex && animateSendout)
+                    if (i == index && animateSendout)
                     {
                         var bubble = owner.GetChild<MessageBubble>();
                         var reply = message.ReplyToState != MessageReplyToState.Hidden && message.ReplyTo != null;
