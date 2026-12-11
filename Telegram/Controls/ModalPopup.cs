@@ -806,7 +806,25 @@ namespace Telegram.Controls
             }
 
             SaveFocus();
-            MoveFocus();
+
+            try
+            {
+                MoveFocus();
+            }
+            catch
+            {
+                // XAML can run this layout pass from inside a focus change, and refuses to move
+                // focus again until it is over.
+                this.PostOnUIThread(MoveFocusIfOpen);
+            }
+        }
+
+        private void MoveFocusIfOpen()
+        {
+            if (_isOpen && !ContainsFocus())
+            {
+                MoveFocus();
+            }
         }
 
         /// <summary>
