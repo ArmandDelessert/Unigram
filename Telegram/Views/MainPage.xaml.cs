@@ -4541,9 +4541,10 @@ namespace Telegram.Views
                     EnsureTranslation(header);
                     EnsureTranslation(field);
 
-                    var offset = compositor.CreateExpressionAnimation("Vector2(_.Origin.X + field.Translation.X, _.Origin.Y + header.Translation.Y + field.Translation.Y - list.Translation.Y)");
+                    var offset = compositor.CreateExpressionAnimation("Vector2(_.Origin.X + field.Translation.X - dialogs.Offset.X, _.Origin.Y + header.Translation.Y + field.Translation.Y - dialogs.Offset.Y - list.Translation.Y)");
                     offset.SetReferenceParameter("field", field);
                     offset.SetReferenceParameter("header", header);
+                    offset.SetReferenceParameter("dialogs", ElementComposition.GetElementVisual(DialogsPanel));
                     offset.SetReferenceParameter("list", ElementComposition.GetElementVisual(ChatsList));
 
                     _searchHole = new ChatsGhostHole(_chatsGhost, offset);
@@ -4554,12 +4555,16 @@ namespace Telegram.Views
                     _searchHole.Clip.StartAnimation("Scale", scale);
                 }
 
-                // The field moves in the header, and the header in the root grid.
+                // The field moves in the header, and the header in the root grid. The copy is under
+                // DialogsPanel, which hiding the tabs slides by its Offset while the header stays: the
+                // expression reads that offset from the visual, so it is left out here.
                 var origin = _searchBorder.TransformToVector2(SearchField)
                     + LayoutOffset(SearchField)
                     + MainHeader.TransformToVector2(Header)
                     + LayoutOffset(Header)
-                    + RootGrid.TransformToVector2(ChatsGhost);
+                    - LayoutOffset(ChatsRoot)
+                    - LayoutOffset(ChatsPanel)
+                    - LayoutOffset(ChatsGhost);
 
                 _searchHole.Update(origin, _searchBorder.ActualSize, (float)_searchBorder.CornerRadius.TopLeft);
             }
