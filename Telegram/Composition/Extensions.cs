@@ -7,7 +7,6 @@
 
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Geometry;
-using Microsoft.Graphics.Canvas.UI.Composition;
 using System;
 using System.Numerics;
 using Telegram.Common;
@@ -57,9 +56,7 @@ namespace Windows.UI.Xaml.Hosting
         /// </summary>
         public static CanvasDevice GetSharedDevice()
         {
-            // Not cached: Win2D finds the live wrapper of a device by itself, and a cached one would
-            // keep the old device alive once Direct2D has moved to a new one.
-            return CanvasComposition.GetCanvasDevice(Direct2D.Current.Device);
+            return Direct2D.GetCanvasDevice();
         }
 
         /// <summary>
