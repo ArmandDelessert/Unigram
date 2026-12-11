@@ -635,12 +635,14 @@ namespace Telegram.Navigation
         private async void OnSuspending(object sender, SuspendingEventArgs e)
         {
             Logger.Info();
-            SoundEffects.Suspend();
             WindowContext.SuspendMain();
 
             var deferral = e.SuspendingOperation.GetDeferral();
             try
             {
+                // Inside, because the app's own classes can't be activated anymore as the user signs out.
+                SoundEffects.Suspend();
+
                 // TODO: should we have Task.WaitAny with a Delay?
                 await OnSuspendingAsync(sender, e);
             }
