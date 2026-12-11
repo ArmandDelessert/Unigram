@@ -2545,7 +2545,14 @@ namespace Telegram.ViewModels
                 return;
             }
 
-            NavigationService.GoBack();
+            if (NavigationService.CanGoBack)
+            {
+                NavigationService.GoBack();
+            }
+            else if (Window is { IsInMainView: false } window)
+            {
+                window.Close();
+            }
         }
 
         protected override async Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
