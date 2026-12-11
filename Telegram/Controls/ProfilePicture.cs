@@ -616,10 +616,16 @@ namespace Telegram.Controls
                         return presenter;
                     }
 
-                    presenter = new ProfilePicturePresenter(this, presentation);
-                    _presenters.Add(presentation, presenter);
+                    var created = new ProfilePicturePresenter(this, presentation);
 
-                    return presenter;
+                    // Creating the brush can pump a layout pass, and that may ask for the same picture.
+                    if (_presenters.TryGetValue(presentation, out presenter))
+                    {
+                        return presenter;
+                    }
+
+                    _presenters.Add(presentation, created);
+                    return created;
                 }
 
                 return new ProfilePicturePresenter(_dispatcherQueue, presentation);
