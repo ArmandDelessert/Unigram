@@ -139,8 +139,8 @@ namespace winrt::Telegram::Native::Calls::implementation
         // screencast is left without it, because only then does tgcalls give it its fake device.
         if (!m_isScreencast)
         {
-            // The broadcast is rendered over the device's playout here rather than through the
-            // engine's onPlayoutFrame, which GroupInstanceReferenceImpl does not call.
+            // The broadcast is rendered over the device's playout here: onPlayoutFrame stays unset, or
+            // the engine would render it a second time.
             impl.createAudioDeviceModule = [core = m_core](webrtc::TaskQueueFactory*) {
                 auto module = webrtc::CreateAudioDeviceModule(webrtc::CreateEnvironment(), webrtc::AudioDeviceModule::kPlatformDefaultAudio);
                 if (core && module)
