@@ -2895,6 +2895,12 @@ namespace Telegram.ViewModels
                 var item = ClientService.GetSupergroup(super.SupergroupId);
                 var cache = ClientService.GetSupergroupFull(super.SupergroupId);
 
+                // The account is being closed, and everything it knew has been cleared.
+                if (item == null)
+                {
+                    return;
+                }
+
                 Delegate?.UpdateSupergroup(chat, item, cache);
                 Delegate?.UpdateSupergroupEmptyState(chat, item);
                 Delegate?.UpdateUserEmptyState(chat, null, null, null);
