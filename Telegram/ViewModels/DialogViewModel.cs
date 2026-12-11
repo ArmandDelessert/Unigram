@@ -1307,7 +1307,8 @@ namespace Telegram.ViewModels
                 var panel = field.ItemsStackPanel;
                 if (panel != null && panel.FirstVisibleIndex >= 0 && panel.FirstVisibleIndex < Items.Count && Items.Count > 0)
                 {
-                    for (int i = panel.FirstVisibleIndex; i <= panel.LastVisibleIndex; i++)
+                    // Until the next layout pass the panel still counts the rows just removed.
+                    for (int i = panel.FirstVisibleIndex; i <= panel.LastVisibleIndex && i < Items.Count; i++)
                     {
                         var item = Items[i];
                         if (item.Id == 0 || item.IsUpgradedFrom)
