@@ -630,7 +630,7 @@
                                     Padding="92,0,0,0">
                 <Grid Background="Transparent"
                       VerticalAlignment="Center"
-                      Margin="0,-2,0,2">
+                      Margin="0,-1,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
