@@ -96,7 +96,7 @@ namespace Telegram.Views
         private void UpdateTips(bool animate)
         {
             var collapsed = AppSettings.AreLandingTipsCollapsed;
-            ToggleTips.Glyph = collapsed ? Icons.Lightbulb : Icons.Dismiss;
+            ToggleTips.Glyph = collapsed ? Icons.LightbulbFilled : Icons.Dismiss;
 
             if (Tips == null)
             {
