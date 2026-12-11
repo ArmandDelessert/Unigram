@@ -13,6 +13,7 @@ using Telegram.Td.Api;
 using Telegram.ViewModels.Communities;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
 
 namespace Telegram.Views.Popups
 {
