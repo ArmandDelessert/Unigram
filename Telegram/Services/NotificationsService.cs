@@ -616,7 +616,7 @@ namespace Telegram.Services
                     canReply = false;
                 }
 
-                UpdateToast(caption, content, $"{_sessionService.Id}", silent, silent || soundId == 0, soundFile, launch, id, $"{groupId}", picture, dateTime, canReply);
+                EnqueueToast(() => UpdateToast(caption, content, $"{_sessionService.Id}", silent, silent || soundId == 0, soundFile, launch, id, $"{groupId}", picture, dateTime, canReply));
             });
         }
 
@@ -645,14 +645,14 @@ namespace Telegram.Services
                         if (args.ChatId == chat.Id && args.MessageTopic.AreTheSame(message.TopicId))
                         {
                             Logger.Info("Topic is open");
-                            Forget(id);
+                            EnqueueToast(() => Forget(id));
                             return;
                         }
                     }
                     else if (service.IsChatOpen(chat.Id, true))
                     {
                         Logger.Info("Chat is open");
-                        Forget(id);
+                        EnqueueToast(() => Forget(id));
                         return;
                     }
 
@@ -662,6 +662,19 @@ namespace Telegram.Services
             catch
             {
                 action();
+            }
+        }
+
+        private Task _toasts = Task.CompletedTask;
+        private readonly object _toastsLock = new();
+
+        // The notification platform is out of process and can take minutes to answer, with _pendingLock
+        // held: neither may be waited for on the UI thread. One at a time, as they came.
+        private void EnqueueToast(Action action)
+        {
+            lock (_toastsLock)
+            {
+                _toasts = _toasts.ContinueWith(static (_, state) => ((Action)state)(), action, TaskScheduler.Default);
             }
         }
 
