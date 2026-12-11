@@ -538,12 +538,12 @@ namespace Telegram.Navigation
             set
             {
                 Logger.Info($"CurrentState changed to {value}");
-                CurrentStateHistory.Add($"{DateTime.Now}-{Guid.NewGuid()}", value);
+                CurrentStateHistory.Add(value);
                 _currentState = value;
             }
         }
 
-        private readonly Dictionary<string, States> CurrentStateHistory = new();
+        private readonly HashSet<States> CurrentStateHistory = new();
 
         private void InitializeFrame(WindowContext window, IActivatedEventArgs e)
         {
@@ -589,7 +589,7 @@ namespace Telegram.Navigation
         {
             Logger.Info();
 
-            if (!canRepeat && CurrentStateHistory.ContainsValue(States.BeforeInit))
+            if (!canRepeat && CurrentStateHistory.Contains(States.BeforeInit))
             {
                 return;
             }
@@ -603,7 +603,7 @@ namespace Telegram.Navigation
         {
             Logger.Info();
 
-            if (!canRepeat && CurrentStateHistory.ContainsValue(States.BeforeStart))
+            if (!canRepeat && CurrentStateHistory.Contains(States.BeforeStart))
             {
                 return;
             }
