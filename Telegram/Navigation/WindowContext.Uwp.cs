@@ -174,6 +174,7 @@ namespace Telegram.Navigation
 
         private void OnVisibleBoundsChanged(ApplicationView sender, object args)
         {
+            _isFullScreenMode = null;
             VisibleBoundsChanged?.Invoke(this, args);
         }
 
@@ -470,15 +471,23 @@ namespace Telegram.Navigation
                 : ApplicationViewSwitcher.SwitchAsync(Id);
         }
 
-        public bool IsFullScreenMode => ApplicationView.GetForCurrentView().IsFullScreenMode;
+        private bool? _isFullScreenMode;
+
+        /// <summary>
+        /// Asking the system is a call out of the process, which stalls the window for as long as the
+        /// shell takes to answer, so it is only made again after the visible bounds have moved.
+        /// </summary>
+        public bool IsFullScreenMode => _isFullScreenMode ??= ApplicationView.GetForCurrentView().IsFullScreenMode;
 
         public void ExitFullScreenMode()
         {
+            _isFullScreenMode = null;
             ApplicationView.GetForCurrentView().ExitFullScreenMode();
         }
 
         public bool TryEnterFullScreenMode()
         {
+            _isFullScreenMode = null;
             return ApplicationView.GetForCurrentView().TryEnterFullScreenMode();
         }
 
