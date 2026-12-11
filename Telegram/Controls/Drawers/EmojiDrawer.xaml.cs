@@ -348,7 +348,11 @@ namespace Telegram.Controls.Drawers
 
         private void Toolbar_ItemClick(object sender, ItemClickEventArgs e)
         {
-            List.ScrollIntoView(e.ClickedItem, ScrollIntoViewAlignment.Leading);
+            // Null when the set was removed between the press and the release.
+            if (e.ClickedItem != null)
+            {
+                List.ScrollIntoView(e.ClickedItem, ScrollIntoViewAlignment.Leading);
+            }
         }
 
         public void InsertEmoji(EmojiSkinData emoji)
