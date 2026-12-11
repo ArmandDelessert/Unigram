@@ -938,7 +938,11 @@ namespace Telegram.Views.Host
 
         private async void ProcessSetEmojiStatus(JsonObject eventData)
         {
-            var customEmoji = eventData.GetNamedString("custom_emoji_id", string.Empty);
+            // The page decides what it sends, and GetNamedString throws for anything but a string.
+            var customEmoji = eventData.TryGetValue("custom_emoji_id", out IJsonValue value) && value.ValueType == JsonValueType.String
+                ? value.GetString()
+                : string.Empty;
+
             var expirationDate = eventData.GetNamedInt32("expiration_date", 0);
 
             if (string.IsNullOrEmpty(customEmoji) || !long.TryParse(customEmoji, out long customEmojiId))
