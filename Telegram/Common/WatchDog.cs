@@ -797,6 +797,9 @@ namespace Telegram
             var memoryUsageAvailable = FileSizeConverter.Convert((long)status.ullAvailPhys);
             var memoryUsageTotal = FileSizeConverter.Convert((long)status.ullTotalPhys);
 
+            // Allocations fail when the commit charge runs out, and physical memory can still be free then.
+            var commitAvailable = FileSizeConverter.Convert((long)status.ullAvailPageFile);
+
             var info =
                 $"Current version: {version}\n" +
                 $"Current language: {language}\n" +
@@ -804,6 +807,7 @@ namespace Telegram
                 $"Memory usage: {memoryUsage}\n" +
                 $"Memory available: {memoryUsageAvailable}\n" +
                 $"Memory total: {memoryUsageTotal}\n" +
+                $"Commit available: {commitAvailable}\n" +
                 $"Update count: {count}\n";
 
             var window = GetReportWindow();
