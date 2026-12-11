@@ -340,7 +340,9 @@ namespace Telegram.Entities
 
         public static StorageMediaSource FromFiles(IReadOnlyList<FileItem> files)
         {
-            return new StorageMediaSource(Array.Empty<StorageMedia>(), files);
+            // Copied because the list a picker returns lives in another process, which can go away
+            // while the popup is still reading it.
+            return new StorageMediaSource(Array.Empty<StorageMedia>(), files.ToArray());
         }
 
         /// <summary>
