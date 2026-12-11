@@ -268,7 +268,7 @@ namespace Telegram.Controls
         private Span _spanForInlines;
 
         // Null until the text actually carries one of these, which for most blocks is never.
-        private List<Hyperlink> _links;
+        private List<(Hyperlink Element, string ToolTip)> _links;
         private List<IXamlDirectObject> _dates;
 
         // The offset table entry each of _dates was emitted as, so a tick can shift the table
@@ -896,7 +896,7 @@ namespace Telegram.Controls
             {
                 foreach (var link in _links)
                 {
-                    ToolTipService.SetToolTip(link, null);
+                    ToolTipService.SetToolTip(link.Element, null);
                 }
 
                 _links.Clear();
@@ -1892,8 +1892,7 @@ namespace Telegram.Controls
 
                                         if (textUrl.Url.StartsWith("http"))
                                         {
-                                            (_links ??= new List<Hyperlink>()).Add(hyperlink.Element);
-                                            ToolTipService.SetToolTip(hyperlink.Element, textUrl.Url);
+                                            (_links ??= new List<(Hyperlink, string)>()).Add((hyperlink.Element, textUrl.Url));
                                         }
                                     }
                                     else
@@ -1919,8 +1918,7 @@ namespace Telegram.Controls
 
                                     if (entity.Type is TextEntityTypeDateTime dateTime)
                                     {
-                                        (_links ??= new List<Hyperlink>()).Add(hyperlink.Element);
-                                        ToolTipService.SetToolTip(hyperlink.Element, Formatter.LongDateAt(dateTime.UnixTime));
+                                        (_links ??= new List<(Hyperlink, string)>()).Add((hyperlink.Element, Formatter.LongDateAt(dateTime.UnixTime)));
                                     }
 
                                     hyperlink.Args = new TextEntityClickEventArgs(entity.Type, data);
@@ -2251,6 +2249,16 @@ namespace Telegram.Controls
 
             //_isFormatted = runs.Count > 0 || fontSize != 0;
             HasCodeBlocks = preformatted;
+
+            if (_links != null)
+            {
+                // Only now that the links have a parent. XAML registers a tooltip set before that when the
+                // link enters the tree, and clearing one that was never registered crashes it.
+                foreach (var link in _links)
+                {
+                    ToolTipService.SetToolTip(link.Element, link.ToolTip);
+                }
+            }
 
             var spoilerChanged = (_spoiler != null) || (spoiler != null);
             if (spoiler?.Ranges.Count > 0)
