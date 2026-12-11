@@ -72,6 +72,8 @@ namespace Telegram.Controls
 
         public TextEntityClickEventArgs Args { get; set; }
 
+        public bool IsReused { get; set; }
+
         public ProjectedHyperlink(XamlDirect direct, Hyperlink element)
         {
             Element = element;
@@ -149,6 +151,7 @@ namespace Telegram.Controls
         public void PutHyperlink(ProjectedHyperlink hyperlink)
         {
             hyperlink.Args = null;
+            hyperlink.IsReused = true;
 
             if (_hyperlinks.Count < Capacity)
             {
@@ -1129,9 +1132,36 @@ namespace Telegram.Controls
         // pool still carries whatever the last message set on it.
         private void ApplyHyperlinkProperties(XamlDirect direct, ProjectedHyperlink hyperlink, Brush foreground, UnderlineStyle underline, FontWeight weight)
         {
-            direct.SetObjectProperty(hyperlink.Native, XamlPropertyIndex.TextElement_Foreground, foreground);
-            direct.SetObjectProperty(hyperlink.Native, XamlPropertyIndex.TextElement_FontWeight, weight);
-            direct.SetEnumProperty(hyperlink.Native, XamlPropertyIndex.Hyperlink_UnderlineStyle, (uint)underline);
+            try
+            {
+                direct.SetObjectProperty(hyperlink.Native, XamlPropertyIndex.TextElement_Foreground, foreground);
+                direct.SetObjectProperty(hyperlink.Native, XamlPropertyIndex.TextElement_FontWeight, weight);
+                direct.SetEnumProperty(hyperlink.Native, XamlPropertyIndex.Hyperlink_UnderlineStyle, (uint)underline);
+            }
+            catch (Exception ex) when (LogHyperlink(direct, hyperlink, ex))
+            {
+                throw;
+            }
+        }
+
+        // XAML only fails here when Native no longer is the Hyperlink it was taken from. Asking the
+        // element for its object again tells whether the element is gone too or only Native is.
+        private bool LogHyperlink(XamlDirect direct, ProjectedHyperlink hyperlink, Exception ex)
+        {
+            string state;
+
+            try
+            {
+                var native = direct.GetXamlDirectObject(hyperlink.Element);
+                state = native == null ? "detached" : native == hyperlink.Native ? "same" : "different";
+            }
+            catch
+            {
+                state = "failed";
+            }
+
+            Logger.Error(string.Format("0x{0:X8}, native: {1}, reused: {2}, pools: {3}, links: {4}", ex.HResult, state, hyperlink.IsReused, _pools != null, _activeHyperlinks.Count));
+            return false;
         }
 
         public TextEntityClickEventArgs GetEntityFromHyperlink(Hyperlink hyperlink)

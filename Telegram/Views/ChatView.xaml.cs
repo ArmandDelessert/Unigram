@@ -347,6 +347,12 @@ namespace Telegram.Views
         ~ChatView()
         {
             Logger.Info();
+
+            // Deactivate clears it: without that, the view model still calls into a view that is gone.
+            if (_viewModel?.Delegate == this)
+            {
+                Logger.Error($"Never deactivated: {_viewModel.Type}");
+            }
         }
 
         private ThemeShadow _shadow;
