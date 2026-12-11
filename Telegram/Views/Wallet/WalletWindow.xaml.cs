@@ -539,6 +539,12 @@ namespace Telegram.Views.Wallet
 
         private void AddFunds_Click(object sender, RoutedEventArgs e)
         {
+            // There is no address to share until the wallet's state has arrived, or while there is no wallet.
+            if (string.IsNullOrEmpty(_wallet.State.Address))
+            {
+                return;
+            }
+
             _navigationService.ShowPopup(new WalletSharePopup(_clientService, _wallet, _navigationService));
         }
 
