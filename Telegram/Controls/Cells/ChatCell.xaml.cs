@@ -456,7 +456,7 @@ namespace Telegram.Controls.Cells
 
                 UpdateTemplateChild(ref MutedIcon, false);
 
-                MinithumbnailPanel.Visibility = Visibility.Collapsed;
+                ShowMinithumbnail(false);
 
                 UpdateTicks(false, MessageTicksState.None);
 
@@ -1698,6 +1698,25 @@ namespace Telegram.Controls.Cells
             }
         }
 
+        private bool _minithumbnailVisible = true;
+
+        // Sized rather than collapsed: a text block that formats its lines while arranging measures
+        // its inline elements again, and a collapsed one always invalidates it, which costs a layout
+        // iteration per row.
+        private void ShowMinithumbnail(bool value)
+        {
+            if (_minithumbnailVisible == value)
+            {
+                return;
+            }
+
+            _minithumbnailVisible = value;
+
+            MinithumbnailPanel.Width = value ? 18 : 0;
+            MinithumbnailPanel.Height = value ? 18 : 0;
+            MinithumbnailPanel.Margin = value ? new Thickness(0, -2, 6, -4) : new Thickness();
+        }
+
         private void UpdateMinithumbnail(MinithumbnailId thumbnail)
         {
             if (thumbnail != null)
@@ -1724,7 +1743,7 @@ namespace Telegram.Controls.Cells
                 };
 
                 Minithumbnail.ImageSource = bitmap;
-                MinithumbnailPanel.Visibility = Visibility.Visible;
+                ShowMinithumbnail(true);
 
                 MinithumbnailPanel.CornerRadius = new CornerRadius(thumbnail.IsVideoNote ? 9 : 2);
 
@@ -1746,7 +1765,7 @@ namespace Telegram.Controls.Cells
             {
                 _thumbnailId = 0;
 
-                MinithumbnailPanel.Visibility = Visibility.Collapsed;
+                ShowMinithumbnail(false);
                 Minithumbnail.ImageSource = null;
             }
         }
@@ -2519,7 +2538,7 @@ namespace Telegram.Controls.Cells
 
             UpdateTemplateChild(ref MutedIcon, muted);
 
-            MinithumbnailPanel.Visibility = Visibility.Collapsed;
+            ShowMinithumbnail(false);
 
             UpdateTemplateChild(ref PinnedIcon, pinned);
             UpdateUnmuted(!muted);
