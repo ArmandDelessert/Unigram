@@ -2849,7 +2849,7 @@
     <Content Include="Assets\Toasts\Info.tgs" />
     <Content Include="Assets\Toasts\LinkCopied.tgs" />
     <Content Include="Assets\Animations\Banned.tgs" />
-    <Content Include="..\Libraries\libprisma\libprisma\grammars.dat">
+    <Content Include="..\Libraries\libprisma\rust\grammars.dat">
       <Link>Assets\grammars.dat</Link>
     </Content>
     <!-- The widget sandbox's bundles, which WidgetView.LoadResources reads. -->

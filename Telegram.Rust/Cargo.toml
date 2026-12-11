@@ -10,6 +10,7 @@ publish = false
 crate-type = ["staticlib"]
 
 [dependencies]
+libprisma = { path = "../Libraries/libprisma/rust", features = ["c-api"] }
 tlottie = { path = "../Libraries/tlottie", features = ["c-api"] }
 
 # The dependencies' own profiles are ignored: cargo takes only the root's. Thin, because fat LTO

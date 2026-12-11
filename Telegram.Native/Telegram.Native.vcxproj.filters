@@ -631,18 +631,6 @@
     <ClCompile Include="..\Libraries\libwebp\src\demux\demux.c">
       <Filter>libwebp\demux</Filter>
     </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\Highlight.cpp">
-      <Filter>Highlight</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\LanguageTree.cpp">
-      <Filter>Highlight</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\SyntaxHighlighter.cpp">
-      <Filter>Highlight</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\TokenList.cpp">
-      <Filter>Highlight</Filter>
-    </ClCompile>
     <ClCompile Include="InternalsRT\CoreWindowHelpers.cpp">
       <Filter>InternalsRT</Filter>
     </ClCompile>
@@ -1374,18 +1362,6 @@
     <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv_gamma.h">
       <Filter>libwebp\sharpyuv</Filter>
     </ClInclude>
-    <ClInclude Include="..\Libraries\libprisma\libprisma\Highlight.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\libprisma\libprisma\LanguageTree.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\libprisma\libprisma\SyntaxHighlighter.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\libprisma\libprisma\TokenList.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
     <ClInclude Include="InternalsRT\CoreWindowHelpers.h">
       <Filter>InternalsRT</Filter>
     </ClInclude>
@@ -1682,9 +1658,6 @@
     <ClInclude Include="LottieStringUtils.h" />
     <ClInclude Include="TlottieFrameProducer.h" />
     <ClInclude Include="VideoFrameProducer.h" />
-    <ClInclude Include="..\Libraries\libprisma\libprisma\UnicodeEscapes.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Telegram.Native.def" />

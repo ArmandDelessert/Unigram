@@ -14,9 +14,6 @@
       Telegram.Native.Calls  webrtc (static, and the source of its libyuv and opus), avcodec,
                              avformat, avutil, zlib
 
-    boost-regex appears in neither: it is header-only at this version and produces no .lib, which
-    is why libprisma compiles against it without linking anything.
-
     Only lz4 and zlib differ by configuration.
   -->
   <ItemDefinitionGroup Condition="'$(MSBuildProjectName)' == 'Telegram.Native'">
