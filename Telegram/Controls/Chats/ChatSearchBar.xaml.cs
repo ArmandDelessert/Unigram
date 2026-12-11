@@ -305,6 +305,12 @@ namespace Telegram.Controls.Chats
                 return;
             }
 
+            // There are no members to pick from until the chat has loaded.
+            if (state == ChatSearchState.Members && viewModel.Dialog.Chat == null)
+            {
+                return;
+            }
+
             if (from != null)
             {
                 Field.From = from;
