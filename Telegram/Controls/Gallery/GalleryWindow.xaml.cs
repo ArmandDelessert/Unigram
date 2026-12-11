@@ -1379,6 +1379,17 @@ namespace Telegram.Controls.Gallery
             }
         }
 
+        private void OpenStickers_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.OpenStickers();
+        }
+
+        private void EditMedia_Click(object sender, RoutedEventArgs e)
+        {
+            // A button pressed before the gallery closes is still released after, with no view model.
+            ViewModel?.Edit();
+        }
+
         private void Recognize_Click(object sender, RoutedEventArgs e)
         {
             AppSettings.ToolTip.Complete("TextRecognizer");

@@ -771,9 +771,11 @@ namespace Telegram.Controls.Gallery
 
         private void Selection_LinkClicked(object sender, ImageTextSelectionLinkClickedEventArgs e)
         {
-            if (Uri.TryCreate(e.Link, UriKind.Absolute, out _))
+            // The first tap of a double tap may have closed the gallery already.
+            var viewModel = _window?.ViewModel;
+            if (viewModel != null && Uri.TryCreate(e.Link, UriKind.Absolute, out _))
             {
-                MessageHelper.OpenUrl(_window.ViewModel.ClientService, _window.ViewModel.NavigationService, e.Link, true);
+                MessageHelper.OpenUrl(viewModel.ClientService, viewModel.NavigationService, e.Link, true);
             }
         }
     }
