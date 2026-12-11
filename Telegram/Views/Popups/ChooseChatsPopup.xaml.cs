@@ -1432,12 +1432,19 @@ namespace Telegram.Views.Popups
         }
 
         /// <summary>
-        /// Picks the user to send a gift to, with today's birthdays and the frequent contacts ahead of the other chats.
+        /// Picks the user to send a gift to, with today's birthdays and the frequent contacts ahead of the other chats,
+        /// and the current user first of all if <paramref name="allowSelf"/>.
         /// </summary>
-        public static async Task<Chat> PickGiftRecipientAsync(IClientService clientService, INavigationService navigationService, string title)
+        public static async Task<Chat> PickGiftRecipientAsync(IClientService clientService, INavigationService navigationService, string title, bool allowSelf = false)
         {
             var options = ChooseChatsOptions.GiftRecipients;
             var listed = new HashSet<long>();
+
+            Chat self = null;
+            if (allowSelf)
+            {
+                self = await clientService.GetChatFromMessageSenderAsync(clientService.MyId);
+            }
 
             var birthdays = new List<Chat>();
             var today = DateTime.Now;
@@ -1474,19 +1481,19 @@ namespace Telegram.Views.Popups
 
             var popup = Create(navigationService, title);
 
-            if (listed.Count == 0)
+            if (self == null && listed.Count == 0)
             {
                 return await popup.PickSingleAsync(navigationService, options);
             }
 
-            var header = new GiftRecipientsView(clientService, birthdays, frequent);
+            var header = new GiftRecipientsView(clientService, self, birthdays, frequent);
 
             popup.ViewModel.HeaderChatIds = listed;
             popup.Header = header;
 
-            header.ItemClick += popup.List_ItemClick;
+            header.RecipientClick += popup.OnRecipientClick;
             var selected = await popup.PickSingleAsync(navigationService, options);
-            header.ItemClick -= popup.List_ItemClick;
+            header.RecipientClick -= popup.OnRecipientClick;
 
             return selected;
         }
@@ -2096,6 +2103,11 @@ namespace Telegram.Views.Popups
         private void List_ItemClick(object sender, ItemClickEventArgs e)
         {
             ItemClick(e.ClickedItem as Chat, true);
+        }
+
+        private void OnRecipientClick(object sender, Chat chat)
+        {
+            ItemClick(chat, true);
         }
 
         private async void ListView_ItemClick(object sender, ItemClickEventArgs e)

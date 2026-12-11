@@ -25,6 +25,15 @@
     </UserControl.Resources>
 
     <StackPanel>
+        <Button x:Name="SelfButton"
+                Click="OnSelfClick"
+                Style="{StaticResource ListEmptyButtonStyle}"
+                CornerRadius="4"
+                Margin="12,0"
+                Visibility="Collapsed">
+            <cells:ProfileCell x:Name="SelfCell" />
+        </Button>
+
         <TextBlock x:Name="BirthdaysTitle"
                    Text="{CustomResource BirthdayToday}"
                    FontFamily="{ThemeResource EmojiThemeFontFamily}"
@@ -58,7 +67,8 @@
                   ScrollViewer.VerticalScrollMode="Disabled"
                   ScrollViewer.VerticalScrollBarVisibility="Disabled" />
 
-        <TextBlock Text="{CustomResource FilterChats}"
+        <TextBlock x:Name="ChatsTitle"
+                   Text="{CustomResource FilterChats}"
                    Style="{StaticResource BaseTextBlockStyle}"
                    Margin="24,8,24,4" />
     </StackPanel>

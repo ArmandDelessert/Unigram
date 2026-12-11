@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
 using System.Collections.Generic;
 using Telegram.Controls.Cells;
 using Telegram.Services;
@@ -21,16 +22,25 @@ namespace Telegram.Controls.Gifts
     {
         private readonly IClientService _clientService;
 
+        private readonly Chat _self;
         private readonly IList<Chat> _birthdays;
         private readonly IList<Chat> _frequent;
 
-        public GiftRecipientsView(IClientService clientService, IList<Chat> birthdays, IList<Chat> frequent)
+        public GiftRecipientsView(IClientService clientService, Chat self, IList<Chat> birthdays, IList<Chat> frequent)
         {
             _clientService = clientService;
+            _self = self;
             _birthdays = birthdays;
             _frequent = frequent;
 
             InitializeComponent();
+
+            if (clientService.TryGetUser(self, out User user))
+            {
+                SelfCell.UpdateUser(clientService, user, 36, true);
+                SelfCell.Subtitle = Strings.Gift2Myself;
+                SelfButton.Visibility = Visibility.Visible;
+            }
 
             BirthdaysTitle.Visibility = BirthdaysList.Visibility = birthdays.Count > 0
                 ? Visibility.Visible
@@ -39,13 +49,25 @@ namespace Telegram.Controls.Gifts
             FrequentTitle.Visibility = FrequentList.Visibility = frequent.Count > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+
+            ChatsTitle.Visibility = birthdays.Count > 0 || frequent.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
 
-        public event ItemClickEventHandler ItemClick;
+        public event EventHandler<Chat> RecipientClick;
+
+        private void OnSelfClick(object sender, RoutedEventArgs e)
+        {
+            RecipientClick?.Invoke(this, _self);
+        }
 
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
-            ItemClick?.Invoke(sender, e);
+            if (e.ClickedItem is Chat chat)
+            {
+                RecipientClick?.Invoke(this, chat);
+            }
         }
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
