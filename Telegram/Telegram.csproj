@@ -2903,95 +2903,95 @@
     <Content Include="Assets\Animations\GiftCrafting.tgs" />
     <Content Include="Assets\Animations\NoResults.tgs" />
     <Content Include="Assets\Animations\DisableSharing.tgs" />
-    <Content Include="..\Libraries\MicroTeX\res\fonts\base\cmex10.ttf">
-      <Link>res\fonts\base\cmex10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\base\cmex10.ttf">
+      <Link>Assets\Fonts\Math\cmex10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\base\cmmi10.ttf">
-      <Link>res\fonts\base\cmmi10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\base\cmmi10.ttf">
+      <Link>Assets\Fonts\Math\cmmi10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\base\cmmib10.ttf">
-      <Link>res\fonts\base\cmmib10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\base\cmmib10.ttf">
+      <Link>Assets\Fonts\Math\cmmib10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\bi10.ttf">
-      <Link>res\fonts\latin\bi10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\bi10.ttf">
+      <Link>Assets\Fonts\Math\bi10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\bx10.ttf">
-      <Link>res\fonts\latin\bx10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\bx10.ttf">
+      <Link>Assets\Fonts\Math\bx10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\cmr10.ttf">
-      <Link>res\fonts\latin\cmr10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\cmr10.ttf">
+      <Link>Assets\Fonts\Math\cmr10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\i10.ttf">
-      <Link>res\fonts\latin\i10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\i10.ttf">
+      <Link>Assets\Fonts\Math\i10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\r10.ttf">
-      <Link>res\fonts\latin\r10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\r10.ttf">
+      <Link>Assets\Fonts\Math\r10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\sb10.ttf">
-      <Link>res\fonts\latin\sb10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\sb10.ttf">
+      <Link>Assets\Fonts\Math\sb10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\sbi10.ttf">
-      <Link>res\fonts\latin\sbi10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\sbi10.ttf">
+      <Link>Assets\Fonts\Math\sbi10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\si10.ttf">
-      <Link>res\fonts\latin\si10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\si10.ttf">
+      <Link>Assets\Fonts\Math\si10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\ss10.ttf">
-      <Link>res\fonts\latin\ss10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\ss10.ttf">
+      <Link>Assets\Fonts\Math\ss10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\tt10.ttf">
-      <Link>res\fonts\latin\tt10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\tt10.ttf">
+      <Link>Assets\Fonts\Math\tt10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\cmbsy10.ttf">
-      <Link>res\fonts\maths\cmbsy10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\cmbsy10.ttf">
+      <Link>Assets\Fonts\Math\cmbsy10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\cmsy10.ttf">
-      <Link>res\fonts\maths\cmsy10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\cmsy10.ttf">
+      <Link>Assets\Fonts\Math\cmsy10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\msam10.ttf">
-      <Link>res\fonts\maths\msam10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\msam10.ttf">
+      <Link>Assets\Fonts\Math\msam10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\msbm10.ttf">
-      <Link>res\fonts\maths\msbm10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\msbm10.ttf">
+      <Link>Assets\Fonts\Math\msbm10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\rsfs10.ttf">
-      <Link>res\fonts\maths\rsfs10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\rsfs10.ttf">
+      <Link>Assets\Fonts\Math\rsfs10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\special.ttf">
-      <Link>res\fonts\maths\special.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\special.ttf">
+      <Link>Assets\Fonts\Math\special.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\stmary10.ttf">
-      <Link>res\fonts\maths\stmary10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\stmary10.ttf">
+      <Link>Assets\Fonts\Math\stmary10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmbx10.ttf">
-      <Link>res\fonts\latin\optional\cmbx10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmbx10.ttf">
+      <Link>Assets\Fonts\Math\cmbx10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmbxti10.ttf">
-      <Link>res\fonts\latin\optional\cmbxti10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmbxti10.ttf">
+      <Link>Assets\Fonts\Math\cmbxti10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmss10.ttf">
-      <Link>res\fonts\latin\optional\cmss10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmss10.ttf">
+      <Link>Assets\Fonts\Math\cmss10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmssbx10.ttf">
-      <Link>res\fonts\latin\optional\cmssbx10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmssbx10.ttf">
+      <Link>Assets\Fonts\Math\cmssbx10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmssi10.ttf">
-      <Link>res\fonts\latin\optional\cmssi10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmssi10.ttf">
+      <Link>Assets\Fonts\Math\cmssi10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmti10.ttf">
-      <Link>res\fonts\latin\optional\cmti10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmti10.ttf">
+      <Link>Assets\Fonts\Math\cmti10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmtt10.ttf">
-      <Link>res\fonts\latin\optional\cmtt10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmtt10.ttf">
+      <Link>Assets\Fonts\Math\cmtt10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\euler\eufb10.ttf">
-      <Link>res\fonts\euler\eufb10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\euler\eufb10.ttf">
+      <Link>Assets\Fonts\Math\eufb10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\euler\eufm10.ttf">
-      <Link>res\fonts\euler\eufm10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\euler\eufm10.ttf">
+      <Link>Assets\Fonts\Math\eufm10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\optional\dsrom10.ttf">
-      <Link>res\fonts\maths\optional\dsrom10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\optional\dsrom10.ttf">
+      <Link>Assets\Fonts\Math\dsrom10.ttf</Link>
     </Content>
     <Content Include="Assets\Ton\wordlist_en.txt" />
     <Content Include="Assets\Animations\WalletImport.tgs" />

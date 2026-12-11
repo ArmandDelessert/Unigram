@@ -376,7 +376,7 @@
          the engine has no project to arrive from, and copy-local never reaches the package layout. -->
     <Content Include="$(TelegramRoot)Telegram.Rust\bin\$(Platform)\wallet_engine.dll" Link="wallet_engine.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\Libraries\libprisma\rust\grammars.dat" Link="Assets\grammars.dat" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\Libraries\MicroTeX\res\fonts\**\*.ttf" Link="res\fonts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Libraries\tmath\replay\fonts\**\*.ttf" Link="Assets\Fonts\Math\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The widget sandbox's bundles, which WidgetView.LoadResources reads. -->
     <Content Include="..\Libraries\widget-sandbox\packages\desktop\WidgetJS\**\*.*" Link="WidgetJS\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Assets\i420.hlsl" />

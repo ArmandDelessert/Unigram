@@ -12,10 +12,12 @@ crate-type = ["staticlib"]
 [dependencies]
 libprisma = { path = "../Libraries/libprisma/rust", features = ["c-api"] }
 tlottie = { path = "../Libraries/tlottie", features = ["c-api"] }
+tmath-c = { path = "../Libraries/tmath/ffi" }
 
 # The dependencies' own profiles are ignored: cargo takes only the root's. Thin, because fat LTO
-# makes some of these libraries more than twice as slow.
+# makes some of these libraries more than twice as slow. Unwinding, because tmath catches its panics.
 [profile.release]
 opt-level = 3
 lto = "thin"
 codegen-units = 1
+panic = "unwind"

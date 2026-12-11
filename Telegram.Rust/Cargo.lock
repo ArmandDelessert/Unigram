@@ -29,8 +29,20 @@ version = "0.1.0"
 dependencies = [
  "libprisma",
  "tlottie",
+ "tmath-c",
 ]
 
 [[package]]
 name = "tlottie"
 version = "1.0.6"
+
+[[package]]
+name = "tmath"
+version = "0.1.0"
+
+[[package]]
+name = "tmath-c"
+version = "0.1.0"
+dependencies = [
+ "tmath",
+]

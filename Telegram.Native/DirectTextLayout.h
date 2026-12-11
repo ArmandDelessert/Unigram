@@ -30,7 +30,7 @@ namespace abi
 namespace winrt::Telegram::Native::implementation
 {
     // Only ever held by an InlineObject, and only from the implementation file: kept out of
-    // this header so that MicroTeX does not reach everything that includes it.
+    // this header so that tmath does not reach everything that includes it.
     struct RichMathSurface;
 
     // The box an element the text flows around takes: DirectWrite asks for the metrics and,
