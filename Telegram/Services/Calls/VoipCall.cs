@@ -932,6 +932,9 @@ namespace Telegram.Services.Calls
 
         private async Task InitializeSystemCallAsync(User user, bool outgoing)
         {
+            // Out of VoipCoordinator's _activeLock: the calls below are out of process and may hang.
+            await Task.Yield();
+
             try
             {
                 // GetDefault may throw already
