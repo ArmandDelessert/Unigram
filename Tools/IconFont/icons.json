@@ -180,7 +180,7 @@
     {"name": "ic_fluent_airplane_24_regular", "code": "E950", "src": "fluent:airplane_24_regular"},
     {"name": "ic_fluent_briefcase_24_filled", "code": "E951", "src": "fluent:briefcase_24_filled"},
     {"name": "ic_fluent_briefcase_24_regular", "code": "E952", "src": "fluent:briefcase_24_regular"},
-    {"name": "ic_fluent_chat_multiple_24_filled", "code": "E953", "src": "fluent:chat_multiple_24_filled"},
+    {"name": "tl_fluent_chat_multiple_24_filled", "code": "E953", "src": "icons/tl_fluent_chat_multiple_24_filled.svg"},
     {"name": "ic_fluent_chat_multiple_24_regular", "code": "E954", "src": "fluent:chat_multiple_24_regular"},
     {"name": "ic_fluent_share_screen_stop_20_filled", "code": "E955", "src": "fluent:share_screen_stop_20_filled"},
     {"name": "ic_fluent_share_screen_start_20_filled", "code": "E956", "src": "fluent:share_screen_start_20_filled"},
