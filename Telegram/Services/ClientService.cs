@@ -1652,7 +1652,13 @@ namespace Telegram.Services
                 if (_tonWalletState == null && !_requestedWalletState)
                 {
                     _requestedWalletState = true;
-                    Send(new LoadTonWalletState());
+                    Send(new LoadTonWalletState(), result =>
+                    {
+                        if (result is Error)
+                        {
+                            _requestedWalletState = false;
+                        }
+                    });
                 }
 
                 return _tonWalletState;
