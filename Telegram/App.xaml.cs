@@ -195,11 +195,12 @@ namespace Telegram
             var update = activeSession.Resolve<ICloudUpdateService>();
             var service = activeSession.Resolve<IClientService>();
 
+            var commandLine = GetCommandLine(args);
             var state = await service.GetAuthorizationStateAsync();
 
             if (args is not ShareTargetActivatedEventArgs share)
             {
-                window.Activate(args, navigation, state);
+                window.Activate(args, commandLine, navigation, state);
 
                 _ = Task.Run(() => OnStartSync(startKind, update));
 
@@ -213,6 +214,25 @@ namespace Telegram
             {
                 sharePage.Activate(share, navigation, state);
             }
+        }
+
+        // The operation is a proxy into the process that launched the app, which is only held
+        // alive until the activation handler returns: it can't be read past an await.
+        private static string GetCommandLine(IActivatedEventArgs args)
+        {
+            if (args is CommandLineActivatedEventArgs commandLine)
+            {
+                try
+                {
+                    return commandLine.Operation.Arguments;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error(ex);
+                }
+            }
+
+            return null;
         }
 
 #if WINUI3

@@ -1516,7 +1516,7 @@ namespace Telegram.Navigation
         // and only the title bar it used to sit beside is per host.
         #region Legacy code
 
-        public async void Activate(IActivatedEventArgs args, INavigationService service, AuthorizationState state)
+        public async void Activate(IActivatedEventArgs args, string commandLine, INavigationService service, AuthorizationState state)
         {
             try
             {
@@ -1524,7 +1524,7 @@ namespace Telegram.Navigation
                 {
                     case AuthorizationStateReady:
                         //App.Current.NavigationService.Navigate(typeof(Views.MainPage));
-                        Activate(args, service);
+                        Activate(args, commandLine, service);
                         break;
                     case AuthorizationStateWaitPhoneNumber:
                     case AuthorizationStateWaitOtherDeviceConfirmation:
@@ -1580,7 +1580,7 @@ namespace Telegram.Navigation
             }
         }
 
-        private async void Activate(IActivatedEventArgs args, INavigationService service)
+        private async void Activate(IActivatedEventArgs args, string commandLine, INavigationService service)
         {
             service ??= RootNavigationService;
 
@@ -1642,9 +1642,9 @@ namespace Telegram.Navigation
                     }
                 }
             }
-            else if (args is CommandLineActivatedEventArgs commandLine)
+            else if (args is CommandLineActivatedEventArgs)
             {
-                Activate(commandLine.Operation.Arguments, service);
+                Activate(commandLine, service);
             }
             else if (args is IToastNotificationActivatedEventArgs toastNotificationActivated)
             {
