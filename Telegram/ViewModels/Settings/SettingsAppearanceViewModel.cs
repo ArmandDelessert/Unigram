@@ -37,7 +37,7 @@ namespace Telegram.ViewModels.Settings
 
             var fonts = Direct2D.Current.GetSystemFontFamilies(new[] { LocaleService.Current.Id, NativeUtils.GetCurrentCulture() })
                 .OrderBy(x => x)
-                .Select(x => new SettingsOptionFontFamily(x, x, x));
+                .Select(x => new SettingsOptionFontFamily(x, x, Theme.EscapeFontFamily(x)));
 
             FontFamilyOptions = new List<SettingsOptionFontFamily>(fonts);
 #if WINUI3

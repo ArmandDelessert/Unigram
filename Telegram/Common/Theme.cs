@@ -90,6 +90,10 @@ namespace Telegram.Common
                 xamlAutoFontFamilyValue = FontFamily.XamlAutoFontFamily.Source;
                 xamlAutoFontFamilyDefault = true;
             }
+            else
+            {
+                xamlAutoFontFamilyValue = EscapeFontFamily(xamlAutoFontFamilyValue);
+            }
 
             if (xamlAutoFontFamilyValue == "Segoe UI Variable")
             {
@@ -133,6 +137,16 @@ namespace Telegram.Common
             this["EmojiThemeFontFamilyWithRounded"] = new FontFamily(XamlAutoFontFamily + comma + "ms-appx:///Assets/Fonts/Nunito.ttf#Nunito Bold" + comma + "ms-appx:///Assets/Fonts/Telegram.ttf#Telegram");
             this["EmojiThemeFontFamilyWithSerif"] = new FontFamily(emojiFontFamily + comma + "Times New Roman");
             this["EmojiThemeFontFamilyWithMonospace"] = _monospaceFontFamily;
+        }
+
+        /// <summary>
+        /// The name of an installed font in <see cref="FontFamily"/> syntax, where a comma separates
+        /// families, a hash a file from its family, and a percent sign starts a hexadecimal escape:
+        /// one that is not an escape fails the measure of whatever text uses it.
+        /// </summary>
+        public static string EscapeFontFamily(string name)
+        {
+            return name.Replace("%", "%25").Replace("#", "%23").Replace(",", ",,");
         }
 
         // The font the user picked, which is a plain string and so genuinely global. The
