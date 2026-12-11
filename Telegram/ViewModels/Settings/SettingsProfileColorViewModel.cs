@@ -73,14 +73,16 @@ namespace Telegram.ViewModels.Settings
         {
             private readonly IClientService _clientService;
             private readonly AvailableGift _gift;
+            private readonly bool _hasColors;
 
             private string _nextOffset = string.Empty;
             private bool _hasMoreItems = true;
 
-            public AvailableGiftsCollection(IClientService clientService, AvailableGift gift)
+            public AvailableGiftsCollection(IClientService clientService, AvailableGift gift, bool hasColors)
             {
                 _clientService = clientService;
                 _gift = gift;
+                _hasColors = hasColors;
 
                 _hasMoreItems = gift != null;
             }
@@ -99,6 +101,12 @@ namespace Telegram.ViewModels.Settings
                 {
                     foreach (var gift in gifts.Gifts)
                     {
+                        // Not every gift of a collection that can set the name's colors has any.
+                        if (_hasColors && gift.Gift.Colors == null)
+                        {
+                            continue;
+                        }
+
                         Add(gift);
                         totalCount++;
                     }
@@ -245,7 +253,7 @@ namespace Telegram.ViewModels.Settings
 
         private async void InitializeAvailableGifts(bool hasColors)
         {
-            Collections.Add(new AvailableGiftsCollection(ClientService, null));
+            Collections.Add(new AvailableGiftsCollection(ClientService, null, hasColors));
 
             var response = await ClientService.SendAsync(new GetAvailableGifts());
             if (response is AvailableGifts gifts)
@@ -261,12 +269,12 @@ namespace Telegram.ViewModels.Settings
                     {
                         if (gift.Gift.HasColors)
                         {
-                            Collections.Add(new AvailableGiftsCollection(ClientService, gift));
+                            Collections.Add(new AvailableGiftsCollection(ClientService, gift, hasColors));
                         }
                     }
                     else
                     {
-                        Collections.Add(new AvailableGiftsCollection(ClientService, gift));
+                        Collections.Add(new AvailableGiftsCollection(ClientService, gift, hasColors));
                     }
                 }
             }
