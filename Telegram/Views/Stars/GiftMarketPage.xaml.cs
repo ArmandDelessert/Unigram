@@ -225,7 +225,7 @@ namespace Telegram.Views.Stars
             {
                 var receivedGift = new ReceivedGift(gift.ReceivedGiftId, null, null, 0, false, false, false, false, false, false, false, 0, new SentGiftUpgraded(gift.Gift), Array.Empty<int>(), 0, 0, false, 0, 0, 0, 0, 0, string.Empty, 0);
 
-                var confirm = await ViewModel.ShowPopupAsync(new ReceivedGiftPopup(ViewModel.ClientService, ViewModel.NavigationService, receivedGift, gift.Gift.OwnerId, null));
+                var confirm = await ViewModel.ShowPopupAsync(new ReceivedGiftPopup(ViewModel.ClientService, ViewModel.NavigationService, receivedGift, gift.Gift.OwnerId, null, fromMarket: true));
                 if (confirm == ModalPopupResult.Primary)
                 {
                     ViewModel.Remove(gift);

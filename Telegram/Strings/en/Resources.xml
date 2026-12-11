@@ -5332,6 +5332,8 @@
     <string name="PricePerYear">{0}/year</string>
     <string name="GiftPremiumListFeaturesAndTerms">You can review the list of features and more details about Telegram Premium *here*.</string>
     <string name="GiftPremium">Gift Premium</string>
+    <string name="GiftPremiumFrequentContacts">Frequent Contacts</string>
+    <string name="BirthdayToday">&#127874; Birthday today</string>
 
     <string name="SendAGift">Send a Gift</string>
     <string name="GiftMarket">Gift Market</string>
@@ -13988,6 +13990,11 @@
     <string name="ChannelAddedToChatsBulletin">**{0}** added to **Chats**.</string>
     <string name="ChannelRemovedFromNewsBulletin">**{0}** removed from **News**.</string>
     <string name="ChannelRemovedFromChatsBulletin">**{0}** removed from **Chats**.</string>
+
+    <!--NOT FINAL: buying a gift from the Gift Market for someone else. Replace with the final
+        strings once they ship, and remove this block.-->
+    <string name="GiftMarketSendAsGift">Send as a Gift</string>
+    <string name="GiftMarketChooseRecipient">Choose Recipient</string>
 
     <!--NOT FINAL: adding a chat to a community. Replace with the final strings once they ship,
         and remove this block.-->

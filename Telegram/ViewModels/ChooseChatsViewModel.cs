@@ -57,6 +57,11 @@ namespace Telegram.ViewModels
             }
         }
 
+        /// <summary>
+        /// Chats the popup already lists above the others, left out of <see cref="Items"/>.
+        /// </summary>
+        public HashSet<long> HeaderChatIds { get; set; }
+
         private ChooseChatsConfiguration _configuration;
         public ChooseChatsConfiguration Configuration => _configuration;
 
@@ -446,7 +451,7 @@ namespace Telegram.ViewModels
 
                 foreach (var chat in list)
                 {
-                    if (_tracker.Filter(chat))
+                    if (_tracker.Filter(chat) && HeaderChatIds?.Contains(chat.Id) is not true)
                     {
                         Items.Add(chat);
                     }

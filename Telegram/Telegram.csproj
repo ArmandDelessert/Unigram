@@ -425,6 +425,9 @@
     <Compile Include="Controls\Gifts\GiftAttributeGauge.xaml.cs">
       <DependentUpon>GiftAttributeGauge.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Gifts\GiftRecipientsView.xaml.cs">
+      <DependentUpon>GiftRecipientsView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\Gifts\GiftResaleFilterView.xaml.cs">
       <DependentUpon>GiftResaleFilterView.xaml</DependentUpon>
     </Compile>
@@ -3690,6 +3693,10 @@
     <Page Include="Controls\Gifts\GiftAttributeGauge.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Gifts\GiftRecipientsView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Controls\Gifts\GiftResaleFilterView.xaml">
       <Generator>MSBuild:Compile</Generator>
