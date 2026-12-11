@@ -4317,7 +4317,6 @@ namespace Telegram.Views
             // animation, so input has to stop now: a click landing in between finds a null Chat.
             TopicListPresenter.IsHitTestVisible = show;
 
-            MasterDetail.CornerRadius = new CornerRadius(show ? 0 : 8, 0, 0, 0);
             Canvas.SetZIndex(ChatsRoot, show ? 1 : 0);
 
             if (show)
