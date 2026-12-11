@@ -2492,11 +2492,9 @@ namespace Telegram.Services
                     var response = await SendAsync(new CreatePrivateChat(senderUser.UserId, false));
                     chat = response as Chat;
                 }
-
-                return chat;
             }
 
-            return null;
+            return chat;
         }
 
         public IEnumerable<Chat> GetChats(IEnumerable<long> ids)
