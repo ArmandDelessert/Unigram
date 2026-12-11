@@ -422,7 +422,18 @@ namespace Telegram.Navigation
         public string Title
         {
             get => ApplicationView.GetForCurrentView().Title;
-            set => ApplicationView.GetForCurrentView().Title = value;
+            set
+            {
+                try
+                {
+                    ApplicationView.GetForCurrentView().Title = value;
+                }
+                catch (Exception ex)
+                {
+                    // Fails once the system has detached the view, which the app is not told about.
+                    Logger.Error(ex);
+                }
+            }
         }
 
         public Rect Bounds => _window.CoreWindow.Bounds;
@@ -638,28 +649,36 @@ namespace Telegram.Navigation
                 buttonPressed = Color.FromArgb(51, 0, 0, 0);
             }
 
-            // Desktop Title Bar
-            var titleBar = Windows.UI.ViewManagement.ApplicationView.GetForCurrentView().TitleBar;
-            CoreApplication.GetCurrentView().TitleBar.ExtendViewIntoTitleBar = true;
+            try
+            {
+                // Desktop Title Bar
+                var titleBar = Windows.UI.ViewManagement.ApplicationView.GetForCurrentView().TitleBar;
+                CoreApplication.GetCurrentView().TitleBar.ExtendViewIntoTitleBar = true;
 
-            // Background
-            //titleBar.BackgroundColor = background;
-            //titleBar.InactiveBackgroundColor = background;
+                // Background
+                //titleBar.BackgroundColor = background;
+                //titleBar.InactiveBackgroundColor = background;
 
-            // Foreground
-            titleBar.ForegroundColor = foreground;
-            titleBar.ButtonForegroundColor = foreground;
-            titleBar.ButtonHoverForegroundColor = foreground;
+                // Foreground
+                titleBar.ForegroundColor = foreground;
+                titleBar.ButtonForegroundColor = foreground;
+                titleBar.ButtonHoverForegroundColor = foreground;
 
-            // Buttons
-            //titleBar.ButtonBackgroundColor = background;
-            //titleBar.ButtonInactiveBackgroundColor = background;
-            titleBar.ButtonBackgroundColor = Colors.Transparent;
-            titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+                // Buttons
+                //titleBar.ButtonBackgroundColor = background;
+                //titleBar.ButtonInactiveBackgroundColor = background;
+                titleBar.ButtonBackgroundColor = Colors.Transparent;
+                titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
-            // Buttons feedback
-            titleBar.ButtonPressedBackgroundColor = buttonPressed;
-            titleBar.ButtonHoverBackgroundColor = buttonHover;
+                // Buttons feedback
+                titleBar.ButtonPressedBackgroundColor = buttonPressed;
+                titleBar.ButtonHoverBackgroundColor = buttonHover;
+            }
+            catch (Exception ex)
+            {
+                // Same as Title: the system can detach the view first.
+                Logger.Error(ex);
+            }
         }
 
         private void ClearTitleBar(ApplicationView view)
