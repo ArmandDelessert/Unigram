@@ -605,7 +605,15 @@ postEvent: function(eventType, eventData) {
 
         public override void Reload()
         {
-            View?.CoreWebView2?.Reload();
+            try
+            {
+                View?.CoreWebView2?.Reload();
+            }
+            catch (Exception ex)
+            {
+                // Throws once the browser process has exited, as it can on its own.
+                Logger.Error(ex);
+            }
         }
 
         public override void Close()
