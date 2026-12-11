@@ -2716,10 +2716,35 @@ namespace Telegram.Common
             return new FormattedText(text.ToString(), entities);
         }
 
+        /// <summary>
+        /// The text without the entities a message can't carry: what is selected in a rich message has
+        /// all those it is drawn with, and the ones that are client-only can't be sent.
+        /// </summary>
+        public static FormattedText GetMessageText(FormattedText text)
+        {
+            if (text?.Entities == null)
+            {
+                return text;
+            }
+
+            MutableVector<TextEntity> entities = null;
+
+            for (int i = text.Entities.Count - 1; i >= 0; i--)
+            {
+                if (!IsMessageEntity(text.Entities[i].Type))
+                {
+                    entities ??= new MutableVector<TextEntity>(text.Entities);
+                    entities.RemoveAt(i);
+                }
+            }
+
+            return entities != null ? new FormattedText(text.Text, entities) : text;
+        }
+
         // Entity types a message FormattedText can carry. Excludes the IV-only entities that Flatten can
-        // emit (subscript/superscript/marked/mathematical-expression/icon/button) — see the supported set
-        // in td_api (textEntityType*). Button is client-only on top of that: it exists nowhere in the
-        // schema, so it can never leave the client.
+        // emit (subscript/superscript/marked/mathematical-expression/icon/button/cached) — see the supported
+        // set in td_api (textEntityType*). They are client-only: none of them exists in the schema, so they
+        // can never leave the client.
         private static bool IsMessageEntity(TextEntityType type)
         {
             switch (type)
@@ -2730,6 +2755,7 @@ namespace Telegram.Common
                 case TextEntityTypeMathematicalExpression:
                 case TextEntityTypeIcon:
                 case TextEntityTypeButton:
+                case TextEntityTypeCached:
                     return false;
                 default:
                     return true;
