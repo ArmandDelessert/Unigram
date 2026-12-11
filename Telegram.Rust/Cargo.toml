@@ -1,0 +1,20 @@
+[package]
+name = "telegram-rust"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Every Rust library Telegram.Native links, as one static library: two cannot go into one DLL, since
+# each carries its own copy of std and the copies define the same symbols.
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+tlottie = { path = "../Libraries/tlottie", features = ["c-api"] }
+
+# The dependencies' own profiles are ignored: cargo takes only the root's. Thin, because fat LTO
+# makes some of these libraries more than twice as slow.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -4,10 +4,10 @@
 
 .DESCRIPTION
   Checks the toolchain, initializes the submodules, finds or clones vcpkg, applies the tdjson patch
-  to TDLib, builds TDLib for every requested triplet, builds wallet-engine and, for the windows
-  target, builds our Microsoft.ui.xaml.dll, which the WinUI app cannot run without. Each step is skipped
-  when its output is already up to date, so running it again after pulling is cheap; -WhatIf shows
-  what it would do without doing any of it.
+  to TDLib, builds TDLib for every requested triplet and, for the windows target, builds our
+  Microsoft.ui.xaml.dll, which the WinUI app cannot run without. Each step is skipped when its output
+  is already up to date, so running it again after pulling is cheap; -WhatIf shows what it would do
+  without doing any of it.
 
   The vcpkg packages themselves are installed by the TDLib build, into the same per-triplet roots
   Visual Studio uses, so the first build from the IDE finds them ready.
@@ -25,12 +25,9 @@ param (
   [string[]]$Arch,
   # uwp is the TDLib Telegram.slnx and Telegram.Modern.slnx take, windows the one Telegram.WinUI.slnx takes.
   [string[]]$Target = @("uwp", "windows"),
-  # A wallet-engine clone to build from; ..\wallet-engine next to this repository by default.
-  [string]$WalletEngineRoot,
   # A clone of our WinUI fork to build XAML from; ..\winui next to this repository by default.
   [string]$WinUIRoot,
   [switch]$SkipTdlib,
-  [switch]$SkipWalletEngine,
   # For whoever builds the fork themselves and points TelegramXaml at it.
   [switch]$SkipWinUI,
   # Rebuilds outputs that are up to date, or that were built outside this script and so carry no stamp.
@@ -39,12 +36,6 @@ param (
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 3
-
-# Telegram/Services/Wallet/Generated/wallet_engine.cs was generated from this commit. UniFFI checks
-# every function's checksum against the library on first use, so a DLL from any other commit fails
-# at runtime, not at build time: bump the two together.
-$WalletEngineRepository = "https://github.com/i582/wallet-engine.git"
-$WalletEngineCommit = "e59e0d89d7ee90c388bf36e3334c5b276f396697"
 
 # The WinUI app draws text and 3D scenes through a per-element render callback that only this
 # build of Microsoft.ui.xaml.dll has, so a commit the app relies on is a bump here.
@@ -56,14 +47,8 @@ $VcpkgRepository = "https://github.com/microsoft/vcpkg.git"
 $Root = $PSScriptRoot
 $TdlibRoot = Join-Path $Root "Libraries\tdlib"
 $TdjsonRoot = Join-Path $Root "Libraries\tdjson"
-$WalletOutputRoot = Join-Path $Root "Libraries\wallet-engine"
 $WinUIOutputRoot = Join-Path $Root "Libraries\winui"
 $StampName = "bootstrap.stamp"
-
-if (-not $WalletEngineRoot) {
-  $WalletEngineRoot = Join-Path (Split-Path $Root -Parent) "wallet-engine"
-}
-$WalletEngineRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($WalletEngineRoot)
 
 if (-not $WinUIRoot) {
   $WinUIRoot = Join-Path (Split-Path $Root -Parent) "winui"
@@ -318,7 +303,7 @@ if (-not $SkipTdlib) {
   }
 }
 
-# Asked even with -SkipWalletEngine: Telegram.Native.Widgets builds the Nova engine with cargo in every solution.
+# Telegram.Rust builds with cargo in every solution.
 if (-not (Get-Command rustup -ErrorAction SilentlyContinue) -or -not (Get-Command cargo -ErrorAction SilentlyContinue)) {
   $missing.Add("Rust, through rustup (https://rustup.rs), with cargo on PATH")
 }
@@ -482,68 +467,6 @@ if (-not $SkipTdlib) {
 }
 
 # ---------------------------------------------------------------------------------------------------
-if (-not $SkipWalletEngine) {
-  Write-Step "Building wallet-engine"
-
-  $walletStamp = "wallet-engine=$WalletEngineCommit"
-  $triples = @{ "x64" = "x86_64-pc-windows-msvc"; "ARM64" = "aarch64-pc-windows-msvc" }
-
-  $needed = New-Object System.Collections.Generic.List[string]
-  foreach ($a in $ArchList) {
-    $state = Get-OutputState (Join-Path $WalletOutputRoot $a) "wallet_engine.dll" $walletStamp
-    if (Test-ShouldBuild "wallet_engine $a" $state) {
-      $needed.Add($a)
-    }
-  }
-
-  if ($needed.Count -gt 0) {
-    if (-not (Test-Path -LiteralPath $WalletEngineRoot)) {
-      if ($PSCmdlet.ShouldProcess($WalletEngineRoot, "git clone $WalletEngineRepository")) {
-        Invoke-Native git @("clone", $WalletEngineRepository, $WalletEngineRoot)
-        Invoke-Native git @("-C", $WalletEngineRoot, "-c", "advice.detachedHead=false", "checkout", "--detach", $WalletEngineCommit)
-      }
-    } else {
-      # A clone that already exists is somebody's, so it is never moved, only checked.
-      $head = Get-NativeOutput git @("-C", $WalletEngineRoot, "rev-parse", "HEAD")
-      if ($head -ne $WalletEngineCommit) {
-        throw "$WalletEngineRoot is at $head, but the bindings in Telegram\Services\Wallet\Generated were generated from $WalletEngineCommit. Check that commit out there, or pass -WalletEngineRoot with another clone."
-      }
-      if (Get-NativeOutput git @("-C", $WalletEngineRoot, "status", "--porcelain", "--untracked-files=no")) {
-        Write-Warning "$WalletEngineRoot has local changes, which go into the build."
-      }
-      Write-Note "wallet-engine: $WalletEngineRoot"
-    }
-
-    if ($PSCmdlet.ShouldProcess("$($needed -join ', ')", "cargo build wallet-engine")) {
-      # The target has to be added to the toolchain wallet-engine pins, not to the default one:
-      # otherwise the cross build fails with "can't find crate for core" across unrelated crates.
-      $toolchainFile = [System.IO.File]::ReadAllText((Join-Path $WalletEngineRoot "rust-toolchain.toml"))
-      if ($toolchainFile -notmatch 'channel\s*=\s*"([^"]+)"') {
-        throw "No toolchain channel in $WalletEngineRoot\rust-toolchain.toml."
-      }
-      $toolchain = $Matches[1]
-      Invoke-Native rustup @("toolchain", "install", $toolchain, "--profile", "minimal")
-
-      Push-Location $WalletEngineRoot
-      try {
-        foreach ($a in $needed) {
-          $triple = $triples[$a]
-          Invoke-Native rustup @("target", "add", $triple, "--toolchain", $toolchain)
-          Invoke-Native cargo @("build", "--locked", "--release", "-p", "wallet-engine", "--lib", "--target", $triple)
-
-          $folder = Join-Path $WalletOutputRoot $a
-          New-Item -ItemType Directory -Force -Path $folder | Out-Null
-          Copy-Item -LiteralPath (Join-Path $WalletEngineRoot "target\$triple\release\wallet_engine.dll") -Destination $folder -Force
-          Write-Stamp $folder $walletStamp
-        }
-      } finally {
-        Pop-Location
-      }
-    }
-  }
-}
-
-# ---------------------------------------------------------------------------------------------------
 if ($TargetList.Contains("windows") -and -not $SkipWinUI) {
   Write-Step "Building XAML for WinUI"
 
@@ -570,7 +493,7 @@ if ($TargetList.Contains("windows") -and -not $SkipWinUI) {
         Invoke-Native git @("-C", $WinUIRoot, "-c", "advice.detachedHead=false", "checkout", "--detach", "FETCH_HEAD")
       }
     } else {
-      # As with wallet-engine, a clone that already exists is somebody's, so it is only checked.
+      # A clone that already exists is somebody's, so it is never moved, only checked.
       $head = Get-NativeOutput git @("-C", $WinUIRoot, "rev-parse", "HEAD")
       if ($head -ne $WinUICommit) {
         throw "$WinUIRoot is at $head, but this repository builds against $WinUICommit. Check that commit out there, pass -WinUIRoot with another clone, or pass -SkipWinUI and set TelegramXaml to your own build."

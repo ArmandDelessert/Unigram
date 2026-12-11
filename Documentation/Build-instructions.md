@@ -7,9 +7,9 @@ The following tools and SDKs are mandatory for the project development:
         * C++ Clang Compiler for Windows
     * Universal Windows Platform deveopment
 	    * Windows 11 SDK (10.0.26100.0)
-* [Rust](https://rustup.rs), through rustup, with `cargo` on PATH. Message widgets build their
-  JavaScript engine from `Libraries\nova-safe`: rustup installs the toolchain it pins and the build
-  adds each platform's target, so the first build of a platform takes a few minutes longer.
+* [Rust](https://rustup.rs), through rustup, with `cargo` on PATH. `Telegram.Rust` builds the libraries
+  written in it: rustup installs the toolchains they pin and the build adds each platform's target,
+  so the first build of a platform takes a few minutes longer.
  
 ## Getting started
 
@@ -36,7 +36,7 @@ namespace Telegram
 6. Run `Bootstrap.ps1` from the repository root. It needs [CMake and PHP](#tdlib) and
    [Rust](https://rustup.rs) on PATH, and does everything the sections below describe: it
    initializes the submodules, finds or clones vcpkg, applies `Libraries\tdjson\tdjson.patch` to
-   TDLib, builds TDLib for both the UWP and the desktop triplets, builds wallet-engine, and builds
+   TDLib, builds TDLib for both the UWP and the desktop triplets, and builds
    [the WinUI app's XAML](#winui-xaml).
    ```shell
    > powershell -ExecutionPolicy ByPass -File .\Bootstrap.ps1

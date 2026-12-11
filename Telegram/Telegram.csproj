@@ -5561,7 +5561,7 @@
          related-file discovery and the .pdb has to be named explicitly. Without it the appxsym
          carries no tdjson symbols and every crash inside TDLib is unresolvable. -->
     <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\tdjson\$(TelegramVcpkgTriplet)\tdjson.pdb" />
-    <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\wallet-engine\$(Platform)\wallet_engine.dll" />
+    <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Telegram.Rust\bin\$(Platform)\wallet_engine.dll" />
     <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\tdjson\$(TelegramVcpkgTriplet)\libcrypto-3$(OpenSSLPlatform).dll" />
     <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\tdjson\$(TelegramVcpkgTriplet)\libssl-3$(OpenSSLPlatform).dll" />
     <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\tdjson\$(TelegramVcpkgTriplet)\zlib1.dll" />

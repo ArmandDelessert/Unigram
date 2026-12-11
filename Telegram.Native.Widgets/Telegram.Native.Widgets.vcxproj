@@ -39,9 +39,6 @@
     <TwLitehtml>$(MSBuildThisFileDirectory)..\Libraries\twidget\litehtml\</TwLitehtml>
     <TwPlatforms>$(MSBuildThisFileDirectory)..\Libraries\twidget\platforms\</TwPlatforms>
     <TwNova>$(MSBuildThisFileDirectory)..\Libraries\nova-safe\</TwNova>
-    <TwNovaTarget Condition="'$(Platform)' == 'ARM64'">aarch64-pc-windows-msvc</TwNovaTarget>
-    <TwNovaTarget Condition="'$(Platform)' != 'ARM64'">x86_64-pc-windows-msvc</TwNovaTarget>
-    <TwNovaLibrary>$(TwNova)target\$(TwNovaTarget)\release\nova_embed_ffi.lib</TwNovaLibrary>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TelegramWinUI)' == 'true'">
     <IntDir>$(Platform)\$(Configuration)\WinUI\</IntDir>
@@ -106,7 +103,7 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateWindowsMetadata>false</GenerateWindowsMetadata>
-      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dwrite.lib;windowscodecs.lib;dxguid.lib;bcrypt.lib;$(TwNovaLibrary);kernel32.lib;ntdll.lib;userenv.lib;ws2_32.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dwrite.lib;windowscodecs.lib;dxguid.lib;bcrypt.lib;..\Telegram.Rust\bin\$(Platform)\nova_embed_ffi.lib;kernel32.lib;ntdll.lib;userenv.lib;ws2_32.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ModuleDefinitionFile>Telegram.Native.Widgets.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
@@ -198,6 +195,13 @@
       <ForcedIncludeFiles Condition="'%(Filename)' == 'engine_platform'">$(MSBuildThisFileDirectory)AppPartition.h</ForcedIncludeFiles>
     </ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Telegram.Rust\Telegram.Rust.vcxproj">
+      <Project>{c2e0b7d4-5a39-4f61-9b8e-71d6f0a3c845}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets" Condition="Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets')" />
@@ -222,17 +226,6 @@
     <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.props'))" />
     <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.targets'))" />
     <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets'))" />
-  </Target>
-  <!-- Always a release Nova, in Debug too, as widget-sandbox links it: a debug one recurses far less deep in a
-       JSThread's stack. cargo itself decides whether anything changed. -->
-  <Target Name="TwNovaCargo" BeforeTargets="Link">
-    <Exec Command="where /q rustup &amp;&amp; where /q cargo" IgnoreExitCode="true" StandardOutputImportance="low">
-      <Output TaskParameter="ExitCode" PropertyName="TwRustFound" />
-    </Exec>
-    <Error Condition="'$(TwRustFound)' != '0'" Text="Message widgets build the Nova engine with Rust: install rustup from https://rustup.rs, with cargo on PATH." />
-    <!-- rustup installs the toolchain nova-safe's rust-toolchain.toml pins on first use, but no target beyond the host's. -->
-    <Exec Command="rustup target add $(TwNovaTarget)" WorkingDirectory="$(TwNova)" StandardOutputImportance="low" />
-    <Exec Command="cargo rustc --release --locked --package nova_embed_ffi --lib --crate-type staticlib --target $(TwNovaTarget) --target-dir &quot;$(TwNova)target&quot;" WorkingDirectory="$(TwNova)" IgnoreStandardErrorWarningFormat="true" />
   </Target>
   <!-- The profile's UA layer for TwidgetCore's master CSS, read from widget-sandbox as twidget's CMake reads it. -->
   <Target Name="TwUaStylesheet" BeforeTargets="ClCompile" Inputs="$(TwSandbox)packages\core\profile.json;$(MSBuildThisFileDirectory)ua_stylesheet.ps1" Outputs="$(IntDir)generated\tw_ua_stylesheet.h">
