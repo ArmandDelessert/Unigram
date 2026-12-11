@@ -1,9 +1,8 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <!--
-  Message widgets: widget-sandbox's desktop core (the Nova engine, the trusted validator, WidgetHost)
-  with twidget's TwidgetCore and its litehtml fork behind the Renderer seam, painted by Direct2D onto a
-  composition surface. Everything third party is compiled straight from the submodules, unmodified;
-  Nova is the static library cargo builds from Libraries\nova-safe.
+  Message widgets: the engine that runs and lays them out is Rust (Telegram.Rust\widgets), painted here
+  by Direct2D onto a composition surface with twidget's painter. What C++ the submodules still give is
+  compiled straight from them, unmodified.
 -->
 <Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <!-- Which app this component is built for: see Telegram.Native.vcxproj. -->
@@ -36,9 +35,8 @@
     <TwSandbox>$(MSBuildThisFileDirectory)..\Libraries\widget-sandbox\</TwSandbox>
     <TwDesktop>$(TwSandbox)packages\desktop\</TwDesktop>
     <TwCore>$(MSBuildThisFileDirectory)..\Libraries\twidget\core\</TwCore>
-    <TwLitehtml>$(MSBuildThisFileDirectory)..\Libraries\twidget\litehtml\</TwLitehtml>
     <TwPlatforms>$(MSBuildThisFileDirectory)..\Libraries\twidget\platforms\</TwPlatforms>
-    <TwNova>$(MSBuildThisFileDirectory)..\Libraries\nova-safe\</TwNova>
+    <TwEngine>$(MSBuildThisFileDirectory)..\Telegram.Rust\widgets\</TwEngine>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TelegramWinUI)' == 'true'">
     <IntDir>$(Platform)\$(Configuration)\WinUI\</IntDir>
@@ -93,17 +91,17 @@
       <WarningLevel>Level3</WarningLevel>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(GeneratedFilesDir);$(IntDir)generated;$(TwDesktop)sandbox\include;$(TwNova)nova_embed_ffi\include;$(TwCore)src;$(TwCore)include;$(TwPlatforms)windows;$(TwLitehtml)include;$(TwLitehtml)include\litehtml;$(TwLitehtml)src;$(TwLitehtml)gumbo-include;$(TwDesktop)renderer\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_WINRT_DLL;_CRT_SECURE_NO_WARNINGS;NOMINMAX;TW_LITEHTML_TWIDGET;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(GeneratedFilesDir);$(TwEngine)include;$(TwDesktop)sandbox\include;$(TwCore)src;$(TwPlatforms)windows;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WINRT_DLL;_CRT_SECURE_NO_WARNINGS;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalUsingDirectories>$(WindowsSDK_WindowsMetadata);$(AdditionalUsingDirectories)</AdditionalUsingDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
-    <!-- After Nova, the libraries rustc's "print native-static-libs" lists for nova_embed_ffi. -->
+    <!-- After the engine, the libraries rustc's "print native-static-libs" lists for it. -->
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateWindowsMetadata>false</GenerateWindowsMetadata>
-      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dwrite.lib;windowscodecs.lib;dxguid.lib;bcrypt.lib;..\Telegram.Rust\bin\$(Platform)\nova_embed_ffi.lib;kernel32.lib;ntdll.lib;userenv.lib;ws2_32.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dwrite.lib;windowscodecs.lib;dxguid.lib;bcrypt.lib;..\Telegram.Rust\bin\$(Platform)\telegram_widgets.lib;kernel32.lib;ntdll.lib;userenv.lib;ws2_32.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ModuleDefinitionFile>Telegram.Native.Widgets.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
@@ -159,36 +157,14 @@
   <ItemGroup>
     <None Include="packages.config" />
     <None Include="Telegram.Native.Widgets.def" />
-    <None Include="ua_stylesheet.ps1" />
   </ItemGroup>
   <ItemGroup>
-    <TwGumboSource Include="$(TwLitehtml)src\gumbo\*.c" />
-    <TwLitehtmlSource Include="$(TwLitehtml)src\*.cpp" />
-    <TwCoreSource Include="$(TwDesktop)sandbox\src\*.cpp;$(TwCore)src\*.cpp;$(TwPlatforms)windows\d2d_backend.cpp" />
-    <ClCompile Include="@(TwGumboSource)">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <SDLCheck>false</SDLCheck>
-      <CompileAs>CompileAsC</CompileAs>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <AdditionalIncludeDirectories>$(TwLitehtml)src\gumbo\visualc\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <Optimization>MaxSpeed</Optimization>
-      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
-      <ObjectFileName>$(IntDir)gumbo\</ObjectFileName>
-    </ClCompile>
-    <ClCompile Include="@(TwLitehtmlSource)">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <SDLCheck>false</SDLCheck>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <Optimization>MaxSpeed</Optimization>
-      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
-      <ObjectFileName>$(IntDir)litehtml\</ObjectFileName>
-    </ClCompile>
-    <!-- 4996: widget_host.cpp still raises the deprecated onGestureClaim and onBridgeCall for older hosts. -->
-    <ClCompile Include="@(TwCoreSource)">
+    <TwSource Include="$(TwDesktop)sandbox\src\engine_platform.cpp;$(TwDesktop)sandbox\src\icu_intl.cpp;$(TwDesktop)sandbox\src\intl.cpp" />
+    <TwSource Include="$(TwCore)src\compositor.cpp;$(TwCore)src\filters.cpp;$(TwCore)src\png.cpp;$(TwCore)src\wire.cpp;$(TwPlatforms)windows\d2d_backend.cpp" />
+    <ClCompile Include="@(TwSource)">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <SDLCheck>false</SDLCheck>
       <WarningLevel>Level3</WarningLevel>
-      <DisableSpecificWarnings>4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
       <Optimization>MaxSpeed</Optimization>
       <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
       <ObjectFileName>$(IntDir)core\</ObjectFileName>
@@ -226,9 +202,5 @@
     <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.props'))" />
     <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.WindowsAppSDK.WinUI.2.3.9\build\native\Microsoft.WindowsAppSDK.WinUI.targets'))" />
     <Error Condition="'$(TelegramWinUI)' == 'true' And !Exists('..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Web.WebView2.1.0.4129.50\build\native\Microsoft.Web.WebView2.targets'))" />
-  </Target>
-  <!-- The profile's UA layer for TwidgetCore's master CSS, read from widget-sandbox as twidget's CMake reads it. -->
-  <Target Name="TwUaStylesheet" BeforeTargets="ClCompile" Inputs="$(TwSandbox)packages\core\profile.json;$(MSBuildThisFileDirectory)ua_stylesheet.ps1" Outputs="$(IntDir)generated\tw_ua_stylesheet.h">
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)ua_stylesheet.ps1&quot; &quot;$(TwSandbox)packages\core\profile.json&quot; &quot;$(IntDir)generated\tw_ua_stylesheet.h&quot;" />
   </Target>
 </Project>

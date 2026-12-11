@@ -2,12 +2,12 @@
 <!--
   Builds every Rust library the app uses, with cargo, into bin\<platform>:
 
-    telegram_rust.lib   this folder's crate, which Telegram.Native links
-    nova_embed_ffi.lib  the widgets' JavaScript engine, which Telegram.Native.Widgets links
-    wallet_engine.dll   which the app calls
+    telegram_rust.lib     this folder's crate, which Telegram.Native links
+    telegram_widgets.lib  widgets\'s crate, the widgets' engine, which Telegram.Native.Widgets links
+    wallet_engine.dll     which the app calls
 
-  They are three because their workspaces pin different toolchains and dependencies, and each
-  goes into a binary of its own. A new library for Telegram.Native is a dependency in Cargo.toml.
+  They are three because each goes into a binary of its own. A new library for Telegram.Native is a
+  dependency in Cargo.toml.
 -->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
@@ -51,6 +51,12 @@
     <None Include="Cargo.toml" />
     <None Include="rust-toolchain.toml" />
     <None Include="src\lib.rs" />
+    <None Include="widgets\Cargo.toml" />
+    <None Include="widgets\include\telegram_widgets.h" />
+    <None Include="widgets\src\document.rs" />
+    <None Include="widgets\src\ffi.rs" />
+    <None Include="widgets\src\lib.rs" />
+    <None Include="widgets\src\widget.rs" />
   </ItemGroup>
   <ItemGroup>
     <RustLibrary Include="telegram_rust.lib">
@@ -58,9 +64,9 @@
       <Package>telegram-rust</Package>
       <CrateType>staticlib</CrateType>
     </RustLibrary>
-    <RustLibrary Include="nova_embed_ffi.lib">
-      <Workspace>$(RustLibraries)nova-safe\</Workspace>
-      <Package>nova_embed_ffi</Package>
+    <RustLibrary Include="telegram_widgets.lib">
+      <Workspace>$(MSBuildThisFileDirectory)</Workspace>
+      <Package>telegram-widgets</Package>
       <CrateType>staticlib</CrateType>
     </RustLibrary>
     <!-- Telegram\Services\Wallet\Generated\wallet_engine.cs was generated from the commit this

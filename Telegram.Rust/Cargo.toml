@@ -1,3 +1,7 @@
+[workspace]
+members = ["widgets"]
+resolver = "3"
+
 [package]
 name = "telegram-rust"
 version = "0.1.0"
@@ -21,3 +25,11 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 panic = "unwind"
+
+# Nova's own copies of crates, with their unsafe code removed: cargo takes a workspace's patches only
+# from its root, so nova-safe's are repeated here.
+[patch.crates-io]
+bitflags = { path = "../Libraries/nova-safe/oxc/vendor/bitflags" }
+cow-utils = { path = "../Libraries/nova-safe/oxc/vendor/cow-utils" }
+num-traits = { path = "../Libraries/nova-safe/num-traits" }
+unicode-id-start = { path = "../Libraries/nova-safe/oxc/vendor/unicode-id-start" }
