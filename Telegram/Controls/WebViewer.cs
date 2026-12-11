@@ -215,7 +215,15 @@ namespace Telegram.Controls
         {
             if (await EnsureInitializedAsync())
             {
-                _presenter.Navigate(uri);
+                try
+                {
+                    _presenter.Navigate(uri);
+                }
+                catch (Exception ex) when (ex is ArgumentException or FormatException)
+                {
+                    // The address comes from a bot or a page, and need not be a valid absolute one.
+                    Logger.Error("Invalid address");
+                }
             }
         }
 
