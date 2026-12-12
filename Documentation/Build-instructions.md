@@ -96,8 +96,8 @@ inline assembly that MSVC cannot compile: built with MSVC it is almost entirely 
 NEON at all on ARM64. The port builds it with the clang-cl that ships with Visual Studio, which is
 why the **C++ Clang Compiler for Windows** component is required.
 
-TDLib is built from the same manifest and into the same roots, so the openssl and zlib it links
-are the ones the app ships.
+TDLib is built from the same manifest and into the same roots, so the zlib it links is the one the
+app ships. The BoringSSL it links is the one inside `webrtc.lib`.
 
 ### TDLib
 In order to communicate with Telegram servers, Unigram uses TDLib. It comes as a submodule and is
@@ -121,8 +121,8 @@ Then, from `Libraries\tdjson`:
 ```
 
 The script finds vcpkg exactly as the rest of the build does — it asks MSBuild to evaluate
-`Directory.Build.props` — and builds against the manifest in the repository root, so openssl
-and zlib are the same builds the app links. Both architectures are built by default; pass
+`Directory.Build.props` — and builds against the manifest in the repository root, so zlib
+and WebRTC's BoringSSL are the same builds the app links. Both architectures are built by default; pass
 `-arch x64` or `-arch ARM64` for one of them.
 
 ### WebRTC

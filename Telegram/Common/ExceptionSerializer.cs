@@ -485,8 +485,6 @@ namespace Telegram.Common
             "clrcompression",
             "dav1d",
             "jpeg62",
-            "libcrypto-3-x64",
-            "libssl-3-x64",
             "libyuv",
             "lz4",
             "Microsoft.Graphics.Canvas",

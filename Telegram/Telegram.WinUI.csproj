@@ -514,18 +514,12 @@
     <ProjectReference Include="..\Telegram.WinUI.Rewriter\Telegram.WinUI.Rewriter.csproj" ReferenceOutputAssembly="false" Private="false" GlobalPropertiesToRemove="Platform;RuntimeIdentifier;PublishAot;SelfContained" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <OpenSSLPlatform>-$(Platform)</OpenSSLPlatform>
-  </PropertyGroup>
-
   <!-- tdjson.pdb by name, like the other flavours: it arrives as a copy local path rather than a
        Reference, so RAR never runs its related-file discovery and without this the symbols are
        missing from every TDLib crash. -->
   <ItemGroup>
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\tdjson.dll" />
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\tdjson.pdb" />
-    <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\libcrypto-3$(OpenSSLPlatform).dll" />
-    <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\libssl-3$(OpenSSLPlatform).dll" />
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\zlib1.dll" />
   </ItemGroup>
 

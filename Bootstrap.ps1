@@ -412,7 +412,7 @@ if (-not $SkipTdlib) {
   Write-Step "Building TDLib"
 
   # Everything that changes tdjson.dll: the TDLib commit, its working tree (the patch and any local
-  # edits), the openssl and zlib vcpkg.json resolves, and the flags build.ps1 passes.
+  # edits), the zlib vcpkg.json resolves, the BoringSSL in webrtc.lib, and the flags build.ps1 passes.
   $diff = Join-Path ([System.IO.Path]::GetTempPath()) "bootstrap-tdlib-$PID.diff"
   try {
     Invoke-Native git @("-C", $TdlibRoot, "diff", "HEAD", "--binary", "--output=$diff")
@@ -420,6 +420,7 @@ if (-not $SkipTdlib) {
       "tdlib=$(Get-NativeOutput git @("-C", $TdlibRoot, "rev-parse", "HEAD"))",
       "worktree=$(Get-FileSha $diff)",
       "vcpkg.json=$(Get-FileSha (Join-Path $Root "vcpkg.json"))",
+      "webrtc=$(Get-FileSha (Join-Path $Root "Libraries\vcpkg-ports\webrtc\portfile.cmake"))",
       "build.ps1=$(Get-FileSha (Join-Path $TdjsonRoot "build.ps1"))"
     ) -join "`r`n"
   } finally {
