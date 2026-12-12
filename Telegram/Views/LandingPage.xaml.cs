@@ -30,9 +30,6 @@ namespace Telegram.Views
         // but not for longer than this when a request is slow.
         private static readonly TimeSpan RevealTimeout = TimeSpan.FromSeconds(2);
 
-        private static readonly TimeSpan ShowDuration = TimeSpan.FromMilliseconds(400);
-        private static readonly TimeSpan HideDuration = TimeSpan.FromMilliseconds(250);
-
         private INavigationService _navigationService;
         private IClientService _clientService;
         private IEventAggregator _aggregator;
@@ -179,14 +176,13 @@ namespace Telegram.Views
             ElementComposition.GetElementVisual(SelectChat).Opacity = show ? 1 : 0;
         }
 
-        // The tips spring in from a tenth of their size and fade out flat, while the line under
-        // them cross-fades the other way.
+        // The tips fade with a slight zoom, while the line under them cross-fades the other way.
         private void ShowHideTips(bool show, bool animate)
         {
             var tips = ElementComposition.GetElementVisual(Tips);
             var selectChat = ElementComposition.GetElementVisual(SelectChat);
 
-            var scale = show ? Vector3.One : new Vector3(0.1f, 0.1f, 1);
+            var scale = show ? Vector3.One : new Vector3(0.96f, 0.96f, 1);
 
             Tips.IsHitTestVisible = show;
             Tips.SetActive(show && !IsCovered);
@@ -211,20 +207,11 @@ namespace Telegram.Views
             var compositor = tips.Compositor;
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
 
-            var duration = show ? ShowDuration : HideDuration;
+            var duration = Constants.FastAnimation;
 
             var scaleAnimation = compositor.CreateVector3KeyFrameAnimation();
+            scaleAnimation.InsertKeyFrame(1, scale);
             scaleAnimation.Duration = duration;
-
-            if (show)
-            {
-                // Overshoots slightly before settling.
-                scaleAnimation.InsertKeyFrame(1, scale, compositor.CreateCubicBezierEasingFunction(new Vector2(0.34f, 1.56f), new Vector2(0.64f, 1)));
-            }
-            else
-            {
-                scaleAnimation.InsertKeyFrame(1, scale);
-            }
 
             var opacity = compositor.CreateScalarKeyFrameAnimation();
             opacity.InsertKeyFrame(1, show ? 1 : 0);
