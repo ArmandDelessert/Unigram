@@ -682,7 +682,8 @@ namespace Telegram.Services.Calls
                 EnableP2p = ready.Protocol.UdpP2p && ready.AllowP2p,
                 VideoCapture = _camera,
                 AudioInputId = _audioInputId,
-                AudioOutputId = _audioOutputId
+                AudioOutputId = _audioOutputId,
+                OpusDnnWeightsPath = OpusDnnWeights.GetPath(ClientService)
             };
 
             var manager = new VoipManager();

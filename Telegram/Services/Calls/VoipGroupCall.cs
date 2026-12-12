@@ -152,7 +152,9 @@ namespace Telegram.Services.Calls
                 //AudioInputId = _inputWatcher.GetAndUpdateAsync().Result,
                 //AudioOutputId = _outputWatcher.GetAndUpdateAsync().Result,
                 IsNoiseSuppressionEnabled = AppSettings.VoIP.IsNoiseSuppressionEnabled,
-                IsReferenceImpl = UseReferenceImpl
+                IsReferenceImpl = UseReferenceImpl,
+                OpusDnnWeightsPath = OpusDnnWeights.GetPath(ClientService),
+                DredFixedPacketLossPercent = DredFixedPacketLossPercent
             };
 
             lock (_managerLock)
@@ -306,7 +308,9 @@ namespace Telegram.Services.Calls
                 //AudioInputId = _inputWatcher.GetAndUpdateAsync().Result,
                 //AudioOutputId = _outputWatcher.GetAndUpdateAsync().Result,
                 IsNoiseSuppressionEnabled = AppSettings.VoIP.IsNoiseSuppressionEnabled,
-                IsReferenceImpl = UseReferenceImpl
+                IsReferenceImpl = UseReferenceImpl,
+                OpusDnnWeightsPath = OpusDnnWeights.GetPath(ClientService),
+                DredFixedPacketLossPercent = DredFixedPacketLossPercent
             };
 
             lock (_managerLock)
@@ -370,7 +374,9 @@ namespace Telegram.Services.Calls
                 //AudioInputId = _inputWatcher.GetAndUpdateAsync().Result,
                 //AudioOutputId = _outputWatcher.GetAndUpdateAsync().Result,
                 IsNoiseSuppressionEnabled = AppSettings.VoIP.IsNoiseSuppressionEnabled,
-                IsReferenceImpl = UseReferenceImpl
+                IsReferenceImpl = UseReferenceImpl,
+                OpusDnnWeightsPath = OpusDnnWeights.GetPath(ClientService),
+                DredFixedPacketLossPercent = DredFixedPacketLossPercent
             };
 
             lock (_managerLock)
@@ -2068,6 +2074,14 @@ namespace Telegram.Services.Calls
 
         // The server can roll group calls back to the custom engine.
         private bool UseReferenceImpl => ClientService.Config.GetNamedBoolean("unigram_calls_group_reference_impl", true);
+
+        // Either a switch or the figure itself.
+        private int DredFixedPacketLossPercent => ClientService.Config.GetNamedValue("group_call_dred_loss")?.Value switch
+        {
+            JsonValueBoolean value => value.Value ? 25 : 0,
+            JsonValueNumber value => (int)Math.Clamp(value.Value, 0, 100),
+            _ => 25
+        };
 
         /// <summary>
         /// Invite link for the group call; for group calls that aren't bound to a chat.
