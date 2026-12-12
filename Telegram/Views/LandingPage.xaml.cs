@@ -8,6 +8,8 @@
 using System;
 using System.Numerics;
 using System.Threading.Tasks;
+using Telegram.Common;
+using Telegram.Controls;
 using Telegram.Controls.Media;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
@@ -34,6 +36,8 @@ namespace Telegram.Views
         private INavigationService _navigationService;
         private IClientService _clientService;
         private IEventAggregator _aggregator;
+
+        private MasterDetailView _masterDetail;
 
         private bool _revealed;
 
@@ -77,11 +81,48 @@ namespace Telegram.Views
             UpdateTips(false);
         }
 
-        // The page is laid out only where it is seen: a single column covers it with the chat list,
-        // and the tips are not realized, or asked for anything, until it is not covered.
-        private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+        // A single column lays the page out at full size under the chat list, whose background
+        // lets it show through, so it shows nothing there. The state is Unknown until the first
+        // arrange, which counts as covered, so the tips are not realized for a column that
+        // turns out to be single.
+        private bool IsCovered => _masterDetail?.CurrentState is not (MasterDetailState.Compact or MasterDetailState.Expanded);
+
+        private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            if (Tips == null)
+            _masterDetail = this.GetParent<MasterDetailView>();
+
+            if (_masterDetail != null)
+            {
+                _masterDetail.ViewStateChanged += OnViewStateChanged;
+            }
+
+            UpdateCovered();
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            if (_masterDetail != null)
+            {
+                _masterDetail.ViewStateChanged -= OnViewStateChanged;
+                _masterDetail = null;
+            }
+        }
+
+        private void OnViewStateChanged(object sender, EventArgs e)
+        {
+            UpdateCovered();
+        }
+
+        private void UpdateCovered()
+        {
+            var covered = IsCovered;
+            LayoutRoot.Visibility = covered ? Visibility.Collapsed : Visibility.Visible;
+
+            if (covered)
+            {
+                Tips?.SetActive(false);
+            }
+            else
             {
                 UpdateTips(false);
             }
@@ -98,9 +139,14 @@ namespace Telegram.Views
             var collapsed = AppSettings.AreLandingTipsCollapsed;
             ToggleTips.Glyph = collapsed ? Icons.LightbulbFilled : Icons.Dismiss;
 
+            if (IsCovered)
+            {
+                return;
+            }
+
             if (Tips == null)
             {
-                if (collapsed || _navigationService == null || ActualWidth == 0)
+                if (collapsed || _navigationService == null)
                 {
                     ShowHideSelectChat(true);
                     return;
@@ -143,7 +189,7 @@ namespace Telegram.Views
             var scale = show ? Vector3.One : new Vector3(0.1f, 0.1f, 1);
 
             Tips.IsHitTestVisible = show;
-            Tips.SetActive(show);
+            Tips.SetActive(show && !IsCovered);
 
             if (show)
             {

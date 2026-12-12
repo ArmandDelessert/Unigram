@@ -6,9 +6,10 @@
                            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                            xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                            mc:Ignorable="d"
-                           SizeChanged="OnSizeChanged">
+                           Loaded="OnLoaded"
+                           Unloaded="OnUnloaded">
 
-    <Grid>
+    <Grid x:Name="LayoutRoot">
         <Border x:Name="SelectChat"
                 Background="{ThemeResource MessageServiceBackgroundBrush}"
                 CornerRadius="{ThemeResource MessageServiceCornerRadius}"
