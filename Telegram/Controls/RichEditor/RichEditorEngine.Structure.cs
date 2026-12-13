@@ -357,15 +357,18 @@ namespace Telegram.Controls.RichEditor
                 return;
             }
 
+            SetTextKind(kind, headingSize, Start.Leaf.Index, End.Leaf.Index);
+        }
+
+        private void SetTextKind(RichBlockKind kind, int headingSize, int first, int last)
+        {
             BeginChange();
 
-            var start = Start;
-            var end = End;
             var leaves = _document.Leaves;
 
             RichParagraphBlock code = null;
 
-            for (int i = start.Leaf.Index; i <= end.Leaf.Index; i++)
+            for (int i = first; i <= last; i++)
             {
                 var leaf = leaves[i];
                 if (leaf.Role != RichLeafRole.Text)
@@ -420,6 +423,54 @@ namespace Telegram.Controls.RichEditor
             }
 
             EndChange();
+        }
+
+        /// <summary>
+        /// Monospace in a message: whole lines, or a selection across lines, become one code block
+        /// (or stop being code), while part of a line, or text already marked, toggles inline code.
+        /// In a rich message, which has a code block command of its own, it is only the mark.
+        /// </summary>
+        public void ToggleMonospace()
+        {
+            if (Schema == null || !Schema.AllowsCode || _node != null || IsSelectionEmpty)
+            {
+                ToggleMark(RichMarks.Monospace);
+                return;
+            }
+
+            var start = Start;
+            var end = End;
+            var leaves = _document.Leaves;
+            var first = start.Leaf.Index;
+            var last = end.Leaf.Index;
+
+            // A selection of whole lines made with the keyboard ends at the start of the next
+            // line, which is not part of it.
+            if (end.Offset == 0 && last > first)
+            {
+                last--;
+                end = new RichPosition(leaves[last], leaves[last].Length);
+            }
+
+            var lines = last > first || (start.Offset == 0 && end.Offset == end.Leaf.Length);
+            if (!lines || (GetSelectionMarks() & RichMarks.Monospace) != 0)
+            {
+                ToggleMark(RichMarks.Monospace);
+                return;
+            }
+
+            var code = true;
+
+            for (int i = first; i <= last; i++)
+            {
+                if (leaves[i].Role == RichLeafRole.Text && leaves[i].Owner is not RichParagraphBlock { Kind: RichBlockKind.Preformatted })
+                {
+                    code = false;
+                    break;
+                }
+            }
+
+            SetTextKind(code ? RichBlockKind.Paragraph : RichBlockKind.Preformatted, 2, first, last);
         }
 
         /// <summary>

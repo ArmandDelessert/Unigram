@@ -1310,7 +1310,7 @@ namespace Telegram.Controls.RichEditor
                         _engine.ToggleMark(RichMarks.Strikethrough);
                         return true;
                     case VirtualKey.M when shift:
-                        _engine.ToggleMark(RichMarks.Monospace);
+                        _engine.ToggleMonospace();
                         return true;
                     case VirtualKey.P when shift:
                         _engine.ToggleMark(RichMarks.Spoiler);

@@ -950,7 +950,7 @@ namespace Telegram.Controls.RichEditor
 
         private void ToggleStrikethrough() => _engine.ToggleMark(RichMarks.Strikethrough);
 
-        private void ToggleMonospace() => _engine.ToggleMark(RichMarks.Monospace);
+        private void ToggleMonospace() => _engine.ToggleMonospace();
 
         private void ToggleSpoiler() => _engine.ToggleMark(RichMarks.Spoiler);
 
