@@ -1173,6 +1173,7 @@ namespace Telegram.Controls.Cells
             }
         }
 
+        private Visual _onlineStatusVisual;
         private bool _onlineStatusCollapsed = true;
         private bool _onlineStatusActiveCall;
 
@@ -1187,6 +1188,8 @@ namespace Telegram.Controls.Cells
             {
                 return;
             }
+
+            var collapsed = _onlineStatusCollapsed;
 
             _onlineStatusCollapsed = !show;
             ShowHideAutoDelete(autoDeleteTime, animate);
@@ -1229,37 +1232,57 @@ namespace Telegram.Controls.Cells
                 _onlineStatusActiveCall = activeCall;
             }
 
-            if (!animate)
+            if (animate)
+            {
+                OnlineBadge.Visibility = Visibility.Visible;
+
+                if (_onlineStatusVisual == null)
+                {
+                    _onlineStatusVisual = ElementComposition.GetElementVisual(OnlineBadge);
+
+                    if (show && collapsed)
+                    {
+                        _onlineStatusVisual.Scale = Vector3.Zero;
+                        _onlineStatusVisual.Opacity = 0;
+                    }
+                }
+
+                var visual = _onlineStatusVisual;
+                visual.CenterPoint = new Vector3(activeCall ? 10 : 6);
+
+                var batch = visual.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+                batch.Completed += (s, args) =>
+                {
+                    if (_onlineStatusCollapsed)
+                    {
+                        OnlineBadge.Visibility = Visibility.Collapsed;
+                    }
+                };
+
+                var scale = visual.Compositor.CreateVector3KeyFrameAnimation();
+                scale.InsertKeyFrame(1, new Vector3(show ? 1 : 0));
+
+                var opacity = visual.Compositor.CreateScalarKeyFrameAnimation();
+                opacity.InsertKeyFrame(1, show ? 1 : 0);
+
+                visual.StartAnimation("Scale", scale);
+                visual.StartAnimation("Opacity", opacity);
+
+                batch.End();
+            }
+            else
             {
                 OnlineBadge.Visibility = show
                     ? Visibility.Visible
                     : Visibility.Collapsed;
-            }
 
-            OnlineBadge.Visibility = Visibility.Visible;
-
-            var visual = ElementComposition.GetElementVisual(OnlineBadge);
-            visual.CenterPoint = new Vector3(activeCall ? 10 : 6);
-
-            var batch = visual.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
-            batch.Completed += (s, args) =>
-            {
-                if (_onlineStatusCollapsed)
+                // Only a badge that has been animated before has a visual to bring up to date.
+                if (_onlineStatusVisual != null)
                 {
-                    OnlineBadge.Visibility = Visibility.Collapsed;
+                    _onlineStatusVisual.Scale = new Vector3(show ? 1 : 0);
+                    _onlineStatusVisual.Opacity = show ? 1 : 0;
                 }
-            };
-
-            var scale = visual.Compositor.CreateVector3KeyFrameAnimation();
-            scale.InsertKeyFrame(1, new Vector3(show ? 1 : 0));
-
-            var opacity = visual.Compositor.CreateScalarKeyFrameAnimation();
-            opacity.InsertKeyFrame(1, show ? 1 : 0);
-
-            visual.StartAnimation("Scale", scale);
-            visual.StartAnimation("Opacity", opacity);
-
-            batch.End();
+            }
 
             if (show && activeCall)
             {
