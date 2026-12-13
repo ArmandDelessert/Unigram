@@ -4670,8 +4670,9 @@ namespace Telegram.Views
         }
 
         // A hole's origin crosses each island, and each element that moves it, by its layout offset
-        // rather than TransformToVisual: once XAML has picked up the Translation composition put on a
-        // hand-off visual it counts it in the transform, and the hole's expression adds it as well.
+        // rather than TransformToVisual: XAML counts the Translation and Offset composition puts on a
+        // hand-off visual in the transform, as last reported back to it, which trails the visual - a
+        // read as an animation ends can keep a value from partway through. The expressions add them.
         private static Vector2 LayoutOffset(UIElement element)
         {
             var offset = element.ActualOffset;
@@ -4706,7 +4707,9 @@ namespace Telegram.Views
             }
 
             var size = new Vector2(ChatsList.ActualSize.X, (float)ChatsList.Margin.Top);
-            var title = TitleBarrr.TransformToVector2(ChatsGhost).Y + TitleBarrr.ActualSize.Y;
+            // Crossed into the copy by layout offsets, as the holes are.
+            var ghost = LayoutOffset(ChatsRoot) + LayoutOffset(DialogsPanel) + LayoutOffset(ChatsPanel) + LayoutOffset(ChatsGhost);
+            var title = TitleBarrr.TransformToVector2(RootGrid).Y + TitleBarrr.ActualSize.Y - ghost.Y;
 
             if (size == _chatsGhostSize && title == _chatsGhostTitle)
             {
