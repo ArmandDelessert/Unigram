@@ -346,7 +346,10 @@ namespace Telegram.Controls.RichEditor
         // Block kinds
         // =====================================================================================
 
-        /// <summary>Paragraph, heading (with <paramref name="headingSize"/>), code or footer, for every line selected.</summary>
+        /// <summary>
+        /// Paragraph, heading (with <paramref name="headingSize"/>), code or footer, for every line
+        /// selected. Code is one block for consecutive lines, not a block each.
+        /// </summary>
         public void SetTextKind(RichBlockKind kind, int headingSize = 2)
         {
             if (_node != null || (Schema != null && !Schema.AllowsTextKind(kind)))
@@ -359,6 +362,8 @@ namespace Telegram.Controls.RichEditor
             var start = Start;
             var end = End;
             var leaves = _document.Leaves;
+
+            RichParagraphBlock code = null;
 
             for (int i = start.Leaf.Index; i <= end.Leaf.Index; i++)
             {
@@ -375,6 +380,10 @@ namespace Telegram.Controls.RichEditor
                     if (kind == RichBlockKind.Heading)
                     {
                         text.HeadingSize = headingSize;
+                    }
+                    else if (kind == RichBlockKind.Preformatted)
+                    {
+                        code = JoinCodeLine(code, text);
                     }
                 }
                 else if (leaf.Owner is RichTextQuote quote)
@@ -401,10 +410,57 @@ namespace Telegram.Controls.RichEditor
                             _focus = new RichPosition(leaf, leaf.Length);
                         }
                     }
+
+                    // After the credit: it is placed after the block, which the join removes.
+                    if (kind == RichBlockKind.Preformatted)
+                    {
+                        code = JoinCodeLine(code, block);
+                    }
                 }
             }
 
             EndChange();
+        }
+
+        /// <summary>
+        /// Appends <paramref name="block"/> to <paramref name="previous"/> as its next line when it
+        /// directly follows it, and returns the block that later lines join. Lines turned into code
+        /// together are one block of code: pasted code arrives as a paragraph per line.
+        /// </summary>
+        private RichParagraphBlock JoinCodeLine(RichParagraphBlock previous, RichParagraphBlock block)
+        {
+            if (previous == null)
+            {
+                return block;
+            }
+
+            var container = _document.GetContainer(block, out int index);
+            if (index <= 0 || !ReferenceEquals(container[index - 1], previous))
+            {
+                return block;
+            }
+
+            // The leaf's owner is stamped at the next reindex, so a quote just replaced still
+            // names the quote: the block is passed in rather than read off the leaf.
+            var target = previous.Text;
+            var line = block.Text;
+            var offset = target.Length + 1;
+
+            target.Insert(target.Length, "\n", RichMarks.None, null);
+            target.Append(line);
+            container.RemoveAt(index);
+
+            if (ReferenceEquals(_anchor.Leaf, line))
+            {
+                _anchor = new RichPosition(target, _anchor.Offset + offset);
+            }
+
+            if (ReferenceEquals(_focus.Leaf, line))
+            {
+                _focus = new RichPosition(target, _focus.Offset + offset);
+            }
+
+            return previous;
         }
 
         public void SetLanguage(RichParagraphBlock block, string language)
