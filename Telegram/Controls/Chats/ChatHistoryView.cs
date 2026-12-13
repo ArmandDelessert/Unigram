@@ -269,7 +269,59 @@ namespace Telegram.Controls.Chats
         /// </remarks>
         internal void TrackMutation()
         {
-            _anchorCount++;
+            if (_anchorCount++ == 0)
+            {
+                CaptureAnchorRow();
+            }
+        }
+
+        // The panel moves the offset by the unrounded height of what landed above its anchor, while the rows
+        // are arranged on the pixel grid, so an anchored batch leaves every row up to a device pixel off.
+        private SelectorItem _snapContainer;
+        private object _snapItem;
+        private double _snapTop;
+
+        private void CaptureAnchorRow()
+        {
+            _snapContainer = null;
+            _snapItem = null;
+
+            var panel = _itemsPanelRoot;
+            var scroll = ScrollingHost;
+
+            if (panel == null || scroll == null || panel.FirstVisibleIndex < 0 || _anchorReleased || IsReversed || ScrollingDirection != PanelScrollingDirection.None)
+            {
+                return;
+            }
+
+            if (ContainerFromIndex(panel.FirstVisibleIndex) is SelectorItem container)
+            {
+                _snapContainer = container;
+                _snapItem = ItemFromContainer(container);
+                _snapTop = container.TransformToVisual(scroll).TransformPoint(default).Y;
+            }
+        }
+
+        private void SnapAnchorRow()
+        {
+            var container = _snapContainer;
+            var item = _snapItem;
+
+            _snapContainer = null;
+            _snapItem = null;
+
+            var scroll = ScrollingHost;
+            if (container == null || scroll == null || _anchorReleased || _holdPending || ItemFromContainer(container) != item)
+            {
+                return;
+            }
+
+            // Anything a pixel or more is the batch moving the view on purpose, as when following the end.
+            var shift = container.TransformToVisual(scroll).TransformPoint(default).Y - _snapTop;
+            if (Math.Abs(shift) >= 0.01 && Math.Abs(shift) < 1)
+            {
+                scroll.ChangeView(null, scroll.VerticalOffset + shift, null, true);
+            }
         }
 
         /// <summary>
@@ -285,6 +337,8 @@ namespace Telegram.Controls.Chats
             if (_anchorCount > 0)
             {
                 Logger.Info($"{_anchorCount} mutations, {(_anchorReleased ? "released" : "anchored")}, following: {IsFollowingEnd}");
+
+                SnapAnchorRow();
 
                 _anchorCount = 0;
                 _anchorAwaitsMutation = false;
