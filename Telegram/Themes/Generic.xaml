@@ -5038,6 +5038,8 @@
                 Value="True" />
         <Setter Property="FontFamily"
                 Value="{ThemeResource ContentControlThemeFontFamily}" />
+        <Setter Property="FontWeight"
+                Value="Normal" />
         <Setter Property="MinHeight"
                 Value="0" />
         <Setter Property="MinWidth"
@@ -5144,7 +5146,7 @@
                                           Grid.Column="1"
                                           Margin="{TemplateBinding Padding}"
                                           TextWrapping="NoWrap"
-                                          FontWeight="SemiBold"
+                                          FontWeight="{TemplateBinding FontWeight}"
                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                           ContentTransitions="{TemplateBinding ContentTransitions}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
