@@ -53,6 +53,7 @@
                                                    Foreground="White"
                                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
                                                    FontSize="24"
+                                                   AutomationProperties.AccessibilityView="Raw"
                                                    HorizontalAlignment="Center"
                                                    VerticalAlignment="Center" />
                                     </Border>

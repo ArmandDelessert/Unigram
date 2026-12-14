@@ -547,8 +547,25 @@ namespace Telegram.Controls.Cells
             {
                 return UpdateAutomation(_clientService, _savedMessagesTopic, _savedMessagesTopic.LastMessage);
             }
+            else if (_subtitleChat != null)
+            {
+                return UpdateAutomation(_clientService, _subtitleChat, _subtitle);
+            }
 
             return null;
+        }
+
+        private static string UpdateAutomation(IClientService clientService, Chat chat, string subtitle)
+        {
+            var type = clientService.TryGetUser(chat, out User user) && user.Type is UserTypeBot
+                ? Strings.Bot
+                : chat.Type is ChatTypeSupergroup { IsChannel: true }
+                ? Strings.AccDescrChannel
+                : Strings.AccDescrGroup;
+
+            return string.IsNullOrEmpty(subtitle)
+                ? $"{type}, {clientService.GetTitle(chat)}"
+                : $"{type}, {clientService.GetTitle(chat)}, {subtitle}";
         }
 
         private string UpdateAutomation(IClientService clientService, SavedMessagesTopic savedMessagesTopic, Message message)

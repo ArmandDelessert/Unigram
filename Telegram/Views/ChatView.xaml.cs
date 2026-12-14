@@ -6725,6 +6725,7 @@ namespace Telegram.Views
 
         // The community the header shows the chat as part of.
         private Community _community;
+        private string _communityName;
         private CompositionClip _communityClip;
 
         public void UpdateChatCommunity(Chat chat)
@@ -6743,6 +6744,15 @@ namespace Telegram.Views
             if ((community != null) != (_community != null))
             {
                 ShowHideCommunityBadge(community != null);
+            }
+
+            // The badge is the only sign of the community, and the photo opens it.
+            if (community?.Name != _communityName)
+            {
+                _communityName = community?.Name;
+                AutomationProperties.SetHelpText(Segments, community != null
+                    ? $"{Strings.CommunityTitle}, {community.Name}"
+                    : string.Empty);
             }
 
             _community = community;

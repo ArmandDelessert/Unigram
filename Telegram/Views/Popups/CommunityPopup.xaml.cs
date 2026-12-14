@@ -64,8 +64,16 @@ namespace Telegram.Views.Popups
 
         private string ConvertName(Community community)
         {
-            return community?.Name ?? string.Empty;
+            // The title row stands in for Title, so the dialog takes its name from here.
+            _name = community?.Name;
+            UpdateAutomationName();
+
+            return _name ?? string.Empty;
         }
+
+        private string _name;
+
+        protected override string AutomationName => _name;
 
         private Visibility ConvertSettings(Community community)
         {
@@ -217,6 +225,18 @@ namespace Telegram.Views.Popups
                 CloseSearch();
                 ViewModel.OpenMessage(message);
             }
+        }
+
+        private void OnSearchChoosingItemContainer(ListViewBase sender, ChoosingItemContainerEventArgs args)
+        {
+            if (args.ItemContainer == null)
+            {
+                args.ItemContainer = new TextListViewItem();
+                args.ItemContainer.Style = sender.ItemContainerStyle;
+                args.ItemContainer.ContentTemplate = sender.ItemTemplate;
+            }
+
+            args.IsContainerPrepared = true;
         }
 
         private void OnSearchContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)

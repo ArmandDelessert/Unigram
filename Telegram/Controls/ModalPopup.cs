@@ -1496,13 +1496,19 @@ namespace Telegram.Controls
         }
 
         /// <summary>
+        /// A popup that draws its own title row instead of setting Title returns that title, and
+        /// calls UpdateAutomationName when it changes.
+        /// </summary>
+        protected virtual string AutomationName => Title as string;
+
+        /// <summary>
         /// What Narrator reads the dialog out by. The title if there is one, and otherwise the
         /// subtitle cut short, which is ContentDialog's fallback to its content's plain text -
         /// see ContentDialog::GetPlainText, which truncates the same way.
         /// </summary>
-        private void UpdateAutomationName()
+        protected void UpdateAutomationName()
         {
-            var name = Title as string;
+            var name = AutomationName;
             name ??= string.Empty;
 
             // TODO: truncate?
