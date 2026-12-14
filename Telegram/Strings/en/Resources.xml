@@ -7645,6 +7645,11 @@
     <string name="MonetizationGraphImpressions">Ad impressions</string>
     <string name="MonetizationGraphRevenue">Ad rewards</string>
     <string name="MonetizationSelfWithdraw">Withdraw via Fragment</string>
+    <string name="MonetizationWithdraw">Collect via Fragment</string>
+    <string name="MonetizationStarsAds">Buy Ads</string>
+    <string name="MonetizationStarsBalance">Stars balance</string>
+    <string name="MonetizationStarsInfo">You can withdraw Stars using Fragment, or use Stars to advertise your channel. You cannot withdraw less than 1000 stars. **Learn more &gt;**</string>
+    <string name="MonetizationStarsInfoGroup">By withdrawing Stars using Fragment, you accept the **Terms of Service**.</string>
     <string name="ChartInTON">{0} in Grams</string>
     <string name="ChartInXTR">{0} in Stars</string>
     <string name="ChartInUSD">{0} in USD</string>
@@ -7979,6 +7984,7 @@
     <string name="BotStarsOverview">Proceeds overview</string>
     <string name="BotStarsOverviewAvailableBalance">Available balance</string>
     <string name="BotStarsOverviewTotalBalance">Total balance</string>
+    <string name="BotStarsOverviewTotalProceeds">Total lifetime proceeds</string>
 
     <string name="BotStarsAvailableBalance">Available balance</string>
     <string name="BotStarsOverviewInfo">Stars from your total balance can be used for ads or withdrawn as rewards 21 days after they are earned.</string>
