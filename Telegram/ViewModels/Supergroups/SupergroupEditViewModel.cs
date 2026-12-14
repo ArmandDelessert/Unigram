@@ -337,10 +337,16 @@ namespace Telegram.ViewModels.Supergroups
             }
             else if (chat.Type is ChatTypeBasicGroup basicGroup)
             {
-                var item = ClientService.GetBasicGroup(basicGroup.BasicGroupId);
                 var cache = ClientService.GetBasicGroupFull(basicGroup.BasicGroupId);
+                if (cache == null)
+                {
+                    // The request made on navigation may have failed or not answered yet.
+                    var response = await ClientService.SendAsync(new GetBasicGroupFullInfo(basicGroup.BasicGroupId));
+                    cache = response as BasicGroupFullInfo;
+                }
 
-                oldAbout = cache.Description;
+                // Without full info the description field was never filled, so saving it would wipe the real one.
+                oldAbout = cache?.Description;
             }
 
             if (!string.Equals(title, chat.Title))
@@ -352,7 +358,7 @@ namespace Telegram.ViewModels.Supergroups
                 }
             }
 
-            if (!string.Equals(about, oldAbout))
+            if (oldAbout != null && !string.Equals(about, oldAbout))
             {
                 var response = await ClientService.SendAsync(new SetChatDescription(chat.Id, about));
                 if (response is Error)
