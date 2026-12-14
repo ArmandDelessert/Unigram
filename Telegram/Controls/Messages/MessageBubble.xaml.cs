@@ -1555,6 +1555,7 @@ namespace Telegram.Controls.Messages
                 }
 
                 Markup.Visibility = Visibility.Visible;
+                Markup.MaxWidth = ContentPanel.MaxWidth;
                 Markup.Update(message);
 
                 if (!_hasReplyMarkup)
@@ -2258,7 +2259,7 @@ namespace Telegram.Controls.Messages
                 Message.SetText(message.ClientService, styledText, fontSize);
                 Message.SetQuery(_query);
 
-                ContentPanel.MaxWidth = Message.HasCodeBlocks ? double.PositiveInfinity : 432;
+                UpdateContentMaxWidth();
                 Message.Visibility = styledText.Text.Length > 0
                     ? Visibility.Visible
                     : Visibility.Collapsed;
@@ -2303,11 +2304,19 @@ namespace Telegram.Controls.Messages
                     }
             }
 
-            ContentPanel.MaxWidth = Message.HasCodeBlocks ? double.PositiveInfinity : 432;
+            UpdateContentMaxWidth();
             Message.Visibility = result ? Visibility.Visible : Visibility.Collapsed;
             //Footer.HorizontalAlignment = adjust ? HorizontalAlignment.Left : HorizontalAlignment.Right;
 
             Summary?.Visibility = Visibility.Collapsed;
+        }
+
+        private void UpdateContentMaxWidth()
+        {
+            var maxWidth = Message.HasCodeBlocks ? double.PositiveInfinity : 432;
+
+            ContentPanel.MaxWidth = maxWidth;
+            Markup?.MaxWidth = maxWidth;
         }
 
         private bool ReplaceEntities(MessageViewModel message, string text, Vector<TextEntity> entities, double fontSize = 0)
@@ -2318,7 +2327,7 @@ namespace Telegram.Controls.Messages
             Message.SetText(message.ClientService, text, entities, fontSize);
             Message.SetQuery(_query);
 
-            ContentPanel.MaxWidth = Message.HasCodeBlocks ? double.PositiveInfinity : 432;
+            UpdateContentMaxWidth();
 
             return text.Length > 0;
         }
