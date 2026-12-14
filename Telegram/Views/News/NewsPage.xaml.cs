@@ -113,7 +113,6 @@ namespace Telegram.Views.News
             ViewModel.Added.ReadPositionLoaded += OnReadPositionLoaded;
             ViewModel.InteractionInfoChanged += OnInteractionInfoChanged;
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
-            ViewModel.ForYou.InsertingAtTop += OnInsertingAtTop;
             ViewModel.Added.InsertingAtTop += OnInsertingAtTop;
             ViewModel.InterestsChanged += OnInterestsChanged;
             ViewModel.AdsLoaded += OnAdsLoaded;
@@ -429,7 +428,6 @@ namespace Telegram.Views.News
                 ViewModel.Added.ReadPositionLoaded -= OnReadPositionLoaded;
                 ViewModel.InteractionInfoChanged -= OnInteractionInfoChanged;
                 ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-                ViewModel.ForYou.InsertingAtTop -= OnInsertingAtTop;
                 ViewModel.Added.InsertingAtTop -= OnInsertingAtTop;
                 ViewModel.InterestsChanged -= OnInterestsChanged;
                 ViewModel.AdsLoaded -= OnAdsLoaded;
@@ -526,6 +524,10 @@ namespace Telegram.Views.News
                 UpdateState();
                 UpdateNewPosts();
                 SchedulePlaceAds();
+            }
+            else if (e.PropertyName == nameof(NewsForYouCollection.HasNewPosts))
+            {
+                UpdateNewPosts();
             }
         }
 
@@ -700,8 +702,8 @@ namespace Telegram.Views.News
         }
 
         // Added: New posts while there are newer posts the list does not hold, otherwise how many
-        // rows above the screen are newer than the read position. For you: New posts while rows a
-        // refresh put on top are above the screen.
+        // rows above the screen are newer than the read position. For you: New posts while it offers
+        // to start over, wherever the list is.
         private void UpdateNewPosts()
         {
             var count = 0;
@@ -716,11 +718,7 @@ namespace Telegram.Views.News
                         ? -1
                         : ViewModel.CountUnseen(first);
                 }
-                else if (first == 0)
-                {
-                    ViewModel.ForYou.NewOnTop = 0;
-                }
-                else if (ViewModel.ForYou.NewOnTop > 0)
+                else if (ViewModel.ForYou.HasNewPosts)
                 {
                     count = -1;
                 }
@@ -798,9 +796,14 @@ namespace Telegram.Views.News
             visual.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
         }
 
+        // For you starts over, with nothing of the old list to scroll back to.
         private void NewPosts_Click(object sender, RoutedEventArgs e)
         {
-            if (ViewModel.SelectedTab == NewsFeedTab.Added && ViewModel.Added.HasNewer)
+            if (ViewModel.SelectedTab == NewsFeedTab.ForYou)
+            {
+                ViewModel.Reload();
+            }
+            else if (ViewModel.Added.HasNewer)
             {
                 ViewModel.Added.ShowNewest();
             }
@@ -1441,6 +1444,8 @@ namespace Telegram.Views.News
                 for (int i = panel.FirstVisibleIndex; i <= last; i++)
                 {
                     var entry = items[i];
+                    entry.IsSeen = true;
+
                     if (entry.IsInterests || entry.IsSponsored)
                     {
                         continue;

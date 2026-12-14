@@ -38,7 +38,7 @@ namespace Telegram.ViewModels.News
             _clientService = clientService;
         }
 
-        protected int Generation => _generation;
+        public int Generation => _generation;
 
         /// <summary>
         /// Raised before rows go in above the top one or the top one is replaced, while the list
@@ -115,6 +115,20 @@ namespace Telegram.ViewModels.News
                 : hasMoreItems ? NewsFeedState.Loaded : NewsFeedState.Ended;
 
             return new IncrementalLoadResult(added, hasMoreItems);
+        }
+
+        // A page still in flight was asked for before what changed: it is dropped, and the list
+        // pages on from the rows that are left.
+        protected void ResumePaging()
+        {
+            _generation++;
+
+            HasMoreItems = false;
+            HasMoreItems = true;
+
+            State = Count == 0
+                ? NewsFeedState.Loading
+                : NewsFeedState.Loaded;
         }
 
         // A failed later page keeps the rows there are, and the list just stops.
@@ -218,15 +232,9 @@ namespace Telegram.ViewModels.News
     /// </summary>
     public partial class NewsForYouCollection : NewsFeedCollection
     {
-        // On coming back, the list is topped up with new recommendations at most this often.
-        private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(10);
-
         private readonly HashSet<MessageKey> _listed = new();
 
         private bool _refresh;
-        private bool _refreshingTop;
-
-        private DateTime _refreshed;
 
         // The list holds at most one interests block, and none once interests were saved.
         private NewsFeedEntry _interests;
@@ -237,17 +245,25 @@ namespace Telegram.ViewModels.News
         {
         }
 
-        public void Reload()
+        /// <summary>
+        /// Starts the list over. <paramref name="refresh"/> tells the server the user asked for it.
+        /// </summary>
+        public void Reload(bool refresh)
         {
-            _refresh = true;
+            _refresh = refresh;
             Restart();
         }
 
+        private bool _hasNewPosts;
+
         /// <summary>
-        /// How many rows the last refresh put on top, for the list to offer to scroll up to. The list
-        /// clears it once it is back at the top.
+        /// Whether the list offers to start over, its rows having been left long enough ago.
         /// </summary>
-        public int NewOnTop { get; set; }
+        public bool HasNewPosts
+        {
+            get => _hasNewPosts;
+            set => Set(ref _hasNewPosts, value);
+        }
 
         public bool HasInterests => _interests != null;
 
@@ -279,9 +295,56 @@ namespace Telegram.ViewModels.News
         {
             _listed.Clear();
             _interests = null;
-            _refreshingTop = false;
-            NewOnTop = 0;
+            HasNewPosts = false;
             base.Restart();
+        }
+
+        /// <summary>
+        /// Takes out the rows below the last one seen, which were picked before the server learned
+        /// what the user just told it, and pages on from there. Ads among them go back to the queue.
+        /// </summary>
+        public void DropUnseen(NewsSponsoredQueue ads)
+        {
+            if (Count == 0)
+            {
+                return;
+            }
+
+            var interests = false;
+
+            for (int i = Count - 1; i >= 0; i--)
+            {
+                var entry = this[i];
+                if (entry.IsSeen)
+                {
+                    break;
+                }
+
+                RemoveAt(i);
+
+                if (entry.IsSponsored)
+                {
+                    ads.Unplace(entry);
+                }
+                else if (entry.IsInterests)
+                {
+                    _interests = null;
+                    interests = true;
+                }
+                else
+                {
+                    // Free to come again in a later page.
+                    var first = entry.Messages[0];
+                    _listed.Remove(new MessageKey(first.ChatId, first.Id));
+                }
+            }
+
+            ResumePaging();
+
+            if (interests)
+            {
+                InterestsChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         private NewsFeedEntry CreateInterests(NewsfeedItem item)
@@ -313,11 +376,6 @@ namespace Telegram.ViewModels.News
                 return Failed();
             }
 
-            if (initial)
-            {
-                _refreshed = DateTime.Now;
-            }
-
             var added = 0u;
 
             var interests = false;
@@ -341,65 +399,6 @@ namespace Telegram.ViewModels.News
 
             return Loaded(added, recommendations.Items.Count > 0);
         }
-
-        /// <summary>
-        /// Puts new recommendations above the listed ones, if the list was last refreshed long enough
-        /// ago. The rows on screen stay where they are.
-        /// </summary>
-        public async Task RefreshTopAsync()
-        {
-            if (Count == 0 || _refreshingTop || DateTime.Now - _refreshed < RefreshInterval)
-            {
-                return;
-            }
-
-            _refreshingTop = true;
-
-            var generation = Generation;
-            var response = await _clientService.SendAsync(new GetRecommendedNewsfeed(PageSize, false));
-
-            if (generation != Generation)
-            {
-                return;
-            }
-
-            _refreshingTop = false;
-
-            if (response is not NewsfeedRecommendations recommendations)
-            {
-                return;
-            }
-
-            _refreshed = DateTime.Now;
-
-            var index = 0;
-            var interests = false;
-
-            foreach (var item in recommendations.Items)
-            {
-                var entry = CreateEntry(recommendations.RecommendationId, item, _listed) ?? CreateInterests(item);
-                if (entry != null)
-                {
-                    if (index == 0)
-                    {
-                        OnInsertingAtTop();
-                    }
-
-                    interests |= entry.IsInterests;
-
-                    Insert(index++, entry);
-                }
-            }
-
-            // The interests block is not a new post.
-            NewOnTop += interests ? index - 1 : index;
-
-            if (interests)
-            {
-                InterestsChanged?.Invoke(this, EventArgs.Empty);
-            }
-        }
-
     }
 
     /// <summary>

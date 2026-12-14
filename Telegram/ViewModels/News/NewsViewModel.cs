@@ -47,6 +47,13 @@ namespace Telegram.ViewModels.News
 
         private DispatcherTimer _searchTimer;
 
+        // For you, coming back after this long, offers to start over, and after the longer one
+        // starts over at once. Counted from when it was left, not from when its rows were loaded.
+        private static readonly TimeSpan OfferNewPostsAfter = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan ReloadAfter = TimeSpan.FromHours(1);
+
+        private DateTime _forYouLeft;
+
         public NewsViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator, IStorageService storageService)
             : base(clientService, settingsService, aggregator)
         {
@@ -99,12 +106,17 @@ namespace Telegram.ViewModels.News
                     {
                         SendRead();
                     }
+                    else
+                    {
+                        _forYouLeft = DateTime.UtcNow;
+                    }
 
                     _selectedTab = value;
+
+                    ShowTab();
+
                     RaisePropertyChanged();
                     RaisePropertyChanged(nameof(Items));
-
-                    RefreshTop();
                 }
             }
         }
@@ -135,8 +147,8 @@ namespace Telegram.ViewModels.News
             }
 
             // The page is cached, so coming back, or opening News again, finds the lists as they
-            // were left: only what is new goes on top.
-            RefreshTop();
+            // were left.
+            ShowTab();
 
             if (_timed is { Media: false, Seen: true })
             {
@@ -157,6 +169,11 @@ namespace Telegram.ViewModels.News
         protected override void OnNavigatedFrom(NavigationState suspensionState, bool suspending)
         {
             SendRead();
+
+            if (_selectedTab == NewsFeedTab.ForYou)
+            {
+                _forYouLeft = DateTime.UtcNow;
+            }
 
             // A link or an Instant View opened inside the app replaces this page.
             if (_timed is { Media: false })
@@ -235,7 +252,7 @@ namespace Telegram.ViewModels.News
             }
             else if (_selectedTab == NewsFeedTab.ForYou)
             {
-                ForYou.Reload();
+                ForYou.Reload(true);
                 LoadInterests();
             }
             else
@@ -244,15 +261,32 @@ namespace Telegram.ViewModels.News
             }
         }
 
-        private void RefreshTop()
+        // Added gets what is new on top. For you is kept, offered to start over or started over,
+        // by how long ago it was left.
+        private void ShowTab()
         {
-            if (_selectedTab == NewsFeedTab.ForYou)
-            {
-                _ = ForYou.RefreshTopAsync();
-            }
-            else
+            if (_selectedTab == NewsFeedTab.Added)
             {
                 _ = Added.RefreshTopAsync();
+                return;
+            }
+
+            var left = _forYouLeft;
+            _forYouLeft = default;
+
+            if (left == default || ForYou.Count == 0)
+            {
+                return;
+            }
+
+            var away = DateTime.UtcNow - left;
+            if (away >= ReloadAfter)
+            {
+                ForYou.Reload(false);
+            }
+            else if (away >= OfferNewPostsAfter)
+            {
+                ForYou.HasNewPosts = true;
             }
         }
 
@@ -779,16 +813,16 @@ namespace Telegram.ViewModels.News
 
         // An album is judged under its lowest message. Not interested takes the post out of the
         // recommendations at once, and there is no undo: the server has been told.
-        private void SetInterest(NewsFeedEntry entry, bool interesting)
+        private async void SetInterest(NewsFeedEntry entry, bool interesting)
         {
             var messages = entry.Messages;
             var first = messages[0];
 
             EndTimed();
-            ClientService.Send(new SetNewsfeedMessageInterest(first.ChatId, first.Id, interesting));
 
             if (interesting)
             {
+                ClientService.Send(new SetNewsfeedMessageInterest(first.ChatId, first.Id, true));
                 ShowToast(Strings.NewsInterestingDone, ToastPopupIcon.ThumbUp);
                 return;
             }
@@ -804,6 +838,16 @@ namespace Telegram.ViewModels.News
             Search.Delete(first.ChatId, messageIds);
 
             ShowToast(Strings.NewsNotInterestedDone, ToastPopupIcon.ThumbDown);
+
+            // The rows loaded below the screen were picked without it, so once the server has it
+            // they go. A list started over meanwhile already has it.
+            var generation = ForYou.Generation;
+            var response = await ClientService.SendAsync(new SetNewsfeedMessageInterest(first.ChatId, first.Id, false));
+
+            if (response is Ok && generation == ForYou.Generation)
+            {
+                ForYou.DropUnseen(ForYouAds);
+            }
         }
 
         // A forward is the server's to see, so sharing reports nothing.

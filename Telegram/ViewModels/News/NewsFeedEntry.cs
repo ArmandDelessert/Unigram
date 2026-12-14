@@ -77,6 +77,11 @@ namespace Telegram.ViewModels.News
         public bool IsViewed { get; set; }
 
         /// <summary>
+        /// Set once the row was on screen while the page was active.
+        /// </summary>
+        public bool IsSeen { get; set; }
+
+        /// <summary>
         /// The row's height the last time it was laid out, which spaces the ads.
         /// </summary>
         public double Height { get; set; }

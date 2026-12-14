@@ -109,5 +109,22 @@ namespace Telegram.ViewModels.News
         {
             Placed.Clear();
         }
+
+        /// <summary>
+        /// Takes back an ad whose post left the feed: the next one would have nothing to be spaced
+        /// from. One not viewed yet goes back ahead of the waiting ones.
+        /// </summary>
+        public void Unplace(NewsFeedEntry ad)
+        {
+            if (Placed.Remove(ad))
+            {
+                ad.After = null;
+
+                if (!ad.IsViewed)
+                {
+                    Pending.Insert(0, ad);
+                }
+            }
+        }
     }
 }
