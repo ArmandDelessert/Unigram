@@ -131,7 +131,7 @@
     it; the sites a global using cannot reach are #if WINUI3 in the sources.
 
     The markup needs no remap: the default XAML namespace URI is the same string in both frameworks,
-    and `xmlns:muxc="using:Microsoft.UI.Xaml.Controls"` resolves to the built-in controls here. Two
+    and `xmlns:muxc="using:Microsoft.UI.Xaml.Controls"` resolves to the built-in controls here. A few
     files are patched, because XAML has no #if; see the Markup table in the rewriter.
   -->
   <PropertyGroup>
@@ -170,6 +170,8 @@
     <ApplicationDefinition Include="$(WinUISourceDir)App.xaml" Link="App.xaml" />
     <Page Remove="Themes\Generic.xaml" />
     <Page Include="$(WinUISourceDir)Themes\Generic.xaml" Link="Themes\Generic.xaml" />
+    <Page Remove="Themes\ScrollBar_themeresources.xaml" />
+    <Page Include="$(WinUISourceDir)Themes\ScrollBar_themeresources.xaml" Link="Themes\ScrollBar_themeresources.xaml" />
   </ItemGroup>
 
   <!--
