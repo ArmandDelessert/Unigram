@@ -331,6 +331,10 @@ namespace Telegram.Controls.RichEditor
 
         public string Text => Converted().Text;
 
+        // The cached conversion itself, without GetFormattedText's copy, for readers that run on
+        // every keystroke. Shared with every other caller: never modify it.
+        public FormattedText PeekFormattedText() => Converted();
+
         public bool IsEmpty => _engine.Document.IsEmpty;
 
         public FormattedText GetFormattedText(bool clear = false, bool parseMarkdown = true)

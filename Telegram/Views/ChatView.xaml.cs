@@ -2385,19 +2385,20 @@ namespace Telegram.Views
                 return;
             }
 
-            var text = TextField.Text;
+            var formatted = TextField.PeekFormattedText();
+            var text = formatted.Text;
             var embedded = viewModel.ComposerHeader;
 
             // getLinkPreview means serializing the whole message to JSON, a trip through the
             // TDLib queue and a dispatcher hop back, on every keystroke. A text that can't
             // contain a URL can't produce a preview either, so it's asked for nothing.
-            if (string.IsNullOrEmpty(text) || (embedded?.LinkPreviewOptions?.Url == null && !MayContainUrl(text)))
+            if (string.IsNullOrEmpty(text) || (embedded?.LinkPreviewOptions?.Url == null && !HasTextUrl(formatted.Entities) && !MayContainUrl(text)))
             {
                 ClearLinkPreview(viewModel, embedded);
                 return;
             }
 
-            TryGetWebPagePreview(viewModel.ClientService, viewModel.Chat, text, embedded?.LinkPreviewOptions?.Url, result =>
+            TryGetWebPagePreview(viewModel.ClientService, viewModel.Chat, formatted, embedded?.LinkPreviewOptions?.Url, result =>
             {
                 this.BeginOnUIThread(() =>
                 {
@@ -2483,8 +2484,34 @@ namespace Telegram.Views
             return false;
         }
 
-        private void TryGetWebPagePreview(IClientService clientService, Chat chat, string text, string url, Action<Object> result)
+        private static bool HasTextUrl(IReadOnlyList<TextEntity> entities)
         {
+            if (entities == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < entities.Count; i++)
+            {
+                if (entities[i].Type is TextEntityTypeTextUrl)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AppendUrl(ref string urls, string url)
+        {
+            urls = urls.Length > 0
+                ? urls + " " + url
+                : url;
+        }
+
+        private void TryGetWebPagePreview(IClientService clientService, Chat chat, FormattedText formatted, string url, Action<Object> result)
+        {
+            var text = formatted.Text;
             if (chat == null || string.IsNullOrWhiteSpace(text))
             {
                 result(null);
@@ -2497,19 +2524,37 @@ namespace Telegram.Views
             }
             else if (chat.Type is ChatTypeSecret)
             {
+                // TDLib previews the first link, so bare and text urls are merged in text order.
+                // The composer emits its text urls in document order; at the same offset the text
+                // url goes first, as it is the link that offset carries.
                 var entities = ClientEx.GetTextEntities(text);
+                var textUrls = formatted.Entities;
                 var urls = string.Empty;
+                var next = 0;
 
                 foreach (var entity in entities)
                 {
-                    if (entity.Type is TextEntityTypeUrl)
+                    if (entity.Type is not TextEntityTypeUrl)
                     {
-                        if (urls.Length > 0)
-                        {
-                            urls += " ";
-                        }
+                        continue;
+                    }
 
-                        urls += text.Substring(entity.Offset, entity.Length);
+                    for (; next < textUrls?.Count && textUrls[next].Offset <= entity.Offset; next++)
+                    {
+                        if (textUrls[next].Type is TextEntityTypeTextUrl textUrl)
+                        {
+                            AppendUrl(ref urls, textUrl.Url);
+                        }
+                    }
+
+                    AppendUrl(ref urls, text.Substring(entity.Offset, entity.Length));
+                }
+
+                for (; next < textUrls?.Count; next++)
+                {
+                    if (textUrls[next].Type is TextEntityTypeTextUrl textUrl)
+                    {
+                        AppendUrl(ref urls, textUrl.Url);
                     }
                 }
 
@@ -2520,6 +2565,12 @@ namespace Telegram.Views
                 }
 
                 clientService.Send(new GetLinkPreview(urls.AsFormattedText(false), null), result);
+            }
+            else if (HasTextUrl(formatted.Entities))
+            {
+                // Sent untrimmed: TDLib trims the text itself and moves the entities with it,
+                // which Format() would not. The vector is the composer's shared one, only read.
+                clientService.Send(new GetLinkPreview(formatted, null), result);
             }
             else
             {
