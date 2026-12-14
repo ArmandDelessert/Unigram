@@ -17,7 +17,8 @@
                 Margin="12,0"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center">
-            <TextBlock Text="{CustomResource SelectChatToStartMessaging}"
+            <TextBlock x:Name="SelectChatText"
+                       Text="{CustomResource SelectChatToStartMessaging}"
                        Foreground="{ThemeResource MessageServiceForegroundBrush}"
                        TextAlignment="Center"
                        TextWrapping="Wrap"

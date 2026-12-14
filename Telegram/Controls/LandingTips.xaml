@@ -173,12 +173,15 @@
                         <RowDefinition />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="{CustomResource Appearance}"
+                    <TextBlock x:Name="AppearanceTitle"
+                               Text="{CustomResource Appearance}"
+                               AutomationProperties.HeadingLevel="Level1"
                                Style="{StaticResource LandingTipsTitleStyle}" />
 
-                    <Grid ColumnSpacing="8"
-                          Margin="0,16,0,0"
-                          Grid.Row="1">
+                    <controls:LandingTipsOptions ColumnSpacing="8"
+                                                 AutomationProperties.Name="{CustomResource Appearance}"
+                                                 Margin="0,16,0,0"
+                                                 Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition />
                             <ColumnDefinition />
@@ -222,7 +225,7 @@
                                            Style="{StaticResource LandingTipsLabelStyle}" />
                             </StackPanel>
                         </RadioButton>
-                    </Grid>
+                    </controls:LandingTipsOptions>
 
                     <StackPanel VerticalAlignment="Center"
                                 Margin="0,16,0,0"
@@ -289,12 +292,15 @@
                         <RowDefinition />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="{CustomResource SuggestStickers}"
+                    <TextBlock x:Name="StickersTitle"
+                               Text="{CustomResource SuggestStickers}"
+                               AutomationProperties.HeadingLevel="Level1"
                                Style="{StaticResource LandingTipsTitleStyle}" />
 
-                    <Grid ColumnSpacing="8"
-                          Margin="0,16,0,0"
-                          Grid.Row="1">
+                    <controls:LandingTipsOptions ColumnSpacing="8"
+                                                 AutomationProperties.Name="{CustomResource SuggestStickers}"
+                                                 Margin="0,16,0,0"
+                                                 Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition />
                             <ColumnDefinition />
@@ -338,7 +344,7 @@
                                            Style="{StaticResource LandingTipsLabelStyle}" />
                             </StackPanel>
                         </RadioButton>
-                    </Grid>
+                    </controls:LandingTipsOptions>
 
                     <StackPanel VerticalAlignment="Center"
                                 Margin="0,16,0,0"
@@ -415,13 +421,16 @@
                         <RowDefinition />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="{CustomResource FilterChats}"
+                    <TextBlock x:Name="ChatsTitle"
+                               Text="{CustomResource FilterChats}"
+                               AutomationProperties.HeadingLevel="Level1"
                                Style="{StaticResource LandingTipsTitleStyle}" />
 
-                    <Grid x:Name="ChatsFilters"
-                          ColumnSpacing="8"
-                          Margin="0,16,0,0"
-                          Grid.Row="1">
+                    <controls:LandingTipsOptions x:Name="ChatsFilters"
+                                                 ColumnSpacing="8"
+                                                 AutomationProperties.Name="{CustomResource FilterChats}"
+                                                 Margin="0,16,0,0"
+                                                 Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition />
                             <ColumnDefinition />
@@ -465,7 +474,7 @@
                                            Style="{StaticResource LandingTipsLabelStyle}" />
                             </StackPanel>
                         </RadioButton>
-                    </Grid>
+                    </controls:LandingTipsOptions>
 
                     <GridView x:Name="Chats"
                               AutomationProperties.Name="{CustomResource FilterChats}"

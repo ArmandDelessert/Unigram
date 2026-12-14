@@ -23,6 +23,8 @@ using Telegram.Views.Settings;
 using Windows.UI.Composition;
 using Windows.UI.Text;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
+using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Hosting;
@@ -53,6 +55,7 @@ namespace Telegram.Controls
         private static readonly TimeSpan StepDuration = TimeSpan.FromMilliseconds(300);
 
         private readonly Grid[] _cards;
+        private readonly TextBlock[] _titles;
         private int _index;
 
         private INavigationService _navigationService;
@@ -74,6 +77,7 @@ namespace Telegram.Controls
             InitializeComponent();
 
             _cards = new[] { AppearanceCard, StickersCard, ChatsCard };
+            _titles = new[] { AppearanceTitle, StickersTitle, ChatsTitle };
 
             var index = AppSettings.LandingTipsIndex;
             _index = index >= 0 && index < _cards.Length ? index : 0;
@@ -139,11 +143,21 @@ namespace Telegram.Controls
         private void Previous_Click(object sender, RoutedEventArgs e)
         {
             Step(-1);
+            Announce(sender as UIElement);
         }
 
         private void Next_Click(object sender, RoutedEventArgs e)
         {
             Step(1);
+            Announce(sender as UIElement);
+        }
+
+        // Focus stays on the button, so nothing else tells a screen reader that the card changed.
+        private void Announce(UIElement source)
+        {
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(source);
+            peer?.RaiseNotificationEvent(AutomationNotificationKind.Other,
+                AutomationNotificationProcessing.MostRecent, _titles[_index].Text, "LandingTips");
         }
 
         // Cyclic: with three cards and two buttons, wrapping around beats dead ends. The card left
@@ -307,6 +321,13 @@ namespace Telegram.Controls
             if (args.Item is ChatThemeViewModel theme)
             {
                 content.Update(theme);
+                AutomationProperties.SetName(args.ItemContainer, theme.Type switch
+                {
+                    ChatThemeEmoji emoji => emoji.Name,
+                    ChatThemeGift gift => gift.GiftTheme.Gift.ToName(),
+                    _ => Strings.ChatNoTheme
+                });
+
                 args.Handled = true;
             }
         }
@@ -428,6 +449,7 @@ namespace Telegram.Controls
                 : null;
 
             title.Text = set.Title;
+            AutomationProperties.SetName(args.ItemContainer, set.Title);
 
             if (_isActive && _cards[_index] == StickersCard)
             {
@@ -610,6 +632,7 @@ namespace Telegram.Controls
 
             photo.Source = ProfilePictureSource.Chat(_clientService, chat);
             title.Text = _clientService.GetTitle(chat, true);
+            AutomationProperties.SetName(args.ItemContainer, title.Text);
 
             args.Handled = true;
         }
@@ -645,5 +668,30 @@ namespace Telegram.Controls
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// A row of options that a screen reader treats as one named group: a plain panel has no
+    /// automation peer, so tabbing onto an option would say its label and nothing about what it sets.
+    /// </summary>
+    public partial class LandingTipsOptions : Grid
+    {
+        protected override AutomationPeer OnCreateAutomationPeer()
+        {
+            return new LandingTipsOptionsAutomationPeer(this);
+        }
+    }
+
+    public partial class LandingTipsOptionsAutomationPeer : FrameworkElementAutomationPeer
+    {
+        public LandingTipsOptionsAutomationPeer(LandingTipsOptions owner)
+            : base(owner)
+        {
+        }
+
+        protected override AutomationControlType GetAutomationControlTypeCore()
+        {
+            return AutomationControlType.Group;
+        }
     }
 }

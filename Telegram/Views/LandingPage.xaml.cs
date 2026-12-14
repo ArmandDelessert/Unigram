@@ -16,6 +16,7 @@ using Telegram.Navigation.Services;
 using Telegram.Services;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Hosting;
 
 namespace Telegram.Views
@@ -174,6 +175,13 @@ namespace Telegram.Views
         private void ShowHideSelectChat(bool show)
         {
             ElementComposition.GetElementVisual(SelectChat).Opacity = show ? 1 : 0;
+            UpdateSelectChatAccessibility(show);
+        }
+
+        // The line only fades, so a screen reader would still read it under the tips.
+        private void UpdateSelectChatAccessibility(bool show)
+        {
+            AutomationProperties.SetAccessibilityView(SelectChatText, show ? AccessibilityView.Content : AccessibilityView.Raw);
         }
 
         // The tips fade with a slight zoom, while the line under them cross-fades the other way.
@@ -186,6 +194,8 @@ namespace Telegram.Views
 
             Tips.IsHitTestVisible = show;
             Tips.SetActive(show && !IsCovered);
+
+            UpdateSelectChatAccessibility(!show);
 
             if (show)
             {
