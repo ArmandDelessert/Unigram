@@ -967,9 +967,14 @@ namespace Telegram.Controls.Cells
                 : Visibility.Collapsed;
         }
 
+        /// <summary>
+        /// Raised by Show more, for the list to reveal the rest with the rows around it.
+        /// </summary>
+        public event EventHandler<NewsFeedEntry> MoreClick;
+
         private void More_Click(object sender, RoutedEventArgs e)
         {
-            ShowMore();
+            MoreClick?.Invoke(this, _entry);
         }
 
         /// <summary>

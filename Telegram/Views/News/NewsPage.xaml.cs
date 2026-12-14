@@ -865,6 +865,7 @@ namespace Telegram.Views.News
             if (args.InRecycleQueue)
             {
                 cell.AdLabelClick -= OnAdLabelClick;
+                cell.MoreClick -= OnMoreClick;
                 cell.Recycle();
                 return;
             }
@@ -878,6 +879,8 @@ namespace Telegram.Views.News
                 }
 
                 cell.AdLabelClick -= OnAdLabelClick;
+                cell.MoreClick -= OnMoreClick;
+                cell.MoreClick += OnMoreClick;
 
                 if (entry.IsSponsored)
                 {
@@ -934,7 +937,8 @@ namespace Telegram.Views.News
                 return;
             }
 
-            var cell = GetCell(entry);
+            var container = ScrollingHost.ContainerFromItem(entry) as SelectorItem;
+            var cell = container?.ContentTemplateRoot as NewsMessageCell;
 
             if (cell != null && cell.HandleClick())
             {
@@ -946,10 +950,99 @@ namespace Telegram.Views.News
                 ViewModel.OpenAd(entry, false);
             }
             // A cut post shows the rest of itself when its text is clicked, before it opens.
-            else if (cell == null || !IsTextPressed(cell) || !cell.ShowMore())
+            else if (cell == null || !IsTextPressed(cell) || !ShowMore(container, cell))
             {
                 ViewModel.Open(entry);
             }
+        }
+
+        private void OnMoreClick(object sender, NewsFeedEntry entry)
+        {
+            if (sender is NewsMessageCell cell && ScrollingHost.ContainerFromItem(entry) is SelectorItem container)
+            {
+                ShowMore(container, cell);
+            }
+        }
+
+        // The row takes its new height at once, and is cropped from the old one to it while the rows
+        // below move down along with its bottom, as in a layout switch.
+        private bool ShowMore(SelectorItem container, NewsMessageCell cell)
+        {
+            if (EndSwitch())
+            {
+                ScrollingHost.UpdateLayout();
+            }
+
+            if (ScrollingHost.ItemsPanelRoot is not ItemsStackPanel panel || _scrollViewer == null || panel.FirstCacheIndex < 0)
+            {
+                return cell.ShowMore();
+            }
+
+            var index = ScrollingHost.IndexFromContainer(container);
+            var height = (double)container.ActualSize.Y;
+            var top = container.ActualOffset.Y - _scrollViewer.VerticalOffset;
+
+            if (index < 0 || !cell.ShowMore())
+            {
+                return false;
+            }
+
+            ScrollingHost.UpdateLayout();
+
+            var offset = _scrollViewer.VerticalOffset;
+            var viewport = _scrollViewer.ViewportHeight;
+
+            var newTop = container.ActualOffset.Y - offset;
+            var newHeight = (double)container.ActualSize.Y;
+
+            var above = top - newTop;
+            var below = top + height - newTop - newHeight;
+
+            var batch = ElementComposition.GetElementVisual(panel).Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+
+            cell.AnimateLayout(container, above, height);
+
+            for (int i = panel.FirstCacheIndex; i <= panel.LastCacheIndex; i++)
+            {
+                if (i == index || ScrollingHost.ContainerFromIndex(i) is not SelectorItem row)
+                {
+                    continue;
+                }
+
+                var shift = i < index ? above : below;
+                var rowTop = row.ActualOffset.Y - offset;
+                var rowHeight = (double)row.ActualSize.Y;
+
+                if (Math.Abs(shift) < 0.5 || (!IsSwitchVisible(rowTop, rowHeight, viewport) && !IsSwitchVisible(rowTop + shift, rowHeight, viewport)))
+                {
+                    continue;
+                }
+
+                if (row.ContentTemplateRoot is NewsMessageCell other)
+                {
+                    other.AnimateLayout(row, shift, rowHeight);
+                }
+                else
+                {
+                    AnimateMove(row, shift);
+                }
+            }
+
+            if (CaughtUp.Visibility == Visibility.Visible && Math.Abs(below) >= 0.5)
+            {
+                AnimateMove(CaughtUp, below);
+            }
+
+            _switchBatch = batch;
+            _switchBatch.Completed += OnShowMoreCompleted;
+            batch.End();
+
+            return true;
+        }
+
+        private void OnShowMoreCompleted(object sender, CompositionBatchCompletedEventArgs args)
+        {
+            EndSwitch();
         }
 
         private bool IsTextPressed(NewsMessageCell cell)
@@ -2364,6 +2457,7 @@ namespace Telegram.Views.News
             }
 
             _switchBatch.Completed -= OnSwitchCompleted;
+            _switchBatch.Completed -= OnShowMoreCompleted;
             _switchBatch = null;
 
             if (ScrollingHost.ItemsPanelRoot is Panel panel)
