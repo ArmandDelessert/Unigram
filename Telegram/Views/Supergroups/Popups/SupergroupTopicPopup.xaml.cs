@@ -108,6 +108,19 @@ namespace Telegram.Views.Supergroups.Popups
             }
         }
 
+        // The drawer's view model stays subscribed to the aggregator, and an update to the installed
+        // sets would rebuild it into a list that is gone.
+        private void OnClosed(ModalPopup sender, ModalPopupClosedEventArgs args)
+        {
+            if (_general)
+            {
+                return;
+            }
+
+            Emoji.ItemClick -= OnItemClick;
+            Emoji.Deactivate();
+        }
+
         private void NameLabel_TextChanged(object sender, TextChangedEventArgs e)
         {
             UpdateTopicIcon();
