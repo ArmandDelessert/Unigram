@@ -17,6 +17,7 @@ using Telegram.Services;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
+using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Hosting;
 
 namespace Telegram.Views
