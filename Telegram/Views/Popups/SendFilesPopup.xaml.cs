@@ -1554,6 +1554,18 @@ namespace Telegram.Views.Popups
             CharacterReceived += OnCharacterReceived;
             PreviewKeyDown += OnPreviewKeyDown;
 
+            if (_window != null)
+            {
+                _window.AcceleratorKeyActivated -= OnAcceleratorKeyActivated;
+            }
+
+            _window = WindowContext.ForXamlRoot(this);
+
+            if (_window != null)
+            {
+                _window.AcceleratorKeyActivated += OnAcceleratorKeyActivated;
+            }
+
             // Loaded again on every re-parenting, as Unloaded is, so the controller goes with it.
             _caption?.Detach();
             _caption = new CaptionController(CaptionInput, CaptionInput, this, ViewModel)
@@ -1571,6 +1583,12 @@ namespace Telegram.Views.Popups
         {
             CharacterReceived -= OnCharacterReceived;
             PreviewKeyDown -= OnPreviewKeyDown;
+
+            if (_window != null)
+            {
+                _window.AcceleratorKeyActivated -= OnAcceleratorKeyActivated;
+                _window = null;
+            }
 
             _caption?.Detach();
             _caption = null;
@@ -1605,6 +1623,38 @@ namespace Telegram.Views.Popups
 
             Accept();
             args.Handled = true;
+        }
+
+        private WindowContext _window;
+
+        // Ahead of the shortcut table: Ctrl+F there is Search, which would open behind the popup.
+        private void OnAcceleratorKeyActivated(object sender, AcceleratorKeyActivatedEventArgs args)
+        {
+            if (args.Key is not VirtualKey.P and not VirtualKey.F
+                || WindowContext.KeyModifiers() != VirtualKeyModifiers.Control
+                || StarCount > 0
+                || !_documentAllowed
+                || !IsMediaAllowed
+                || !IsTopmostPopup())
+            {
+                return;
+            }
+
+            ToggleIsFilesSelected(args.Key == VirtualKey.F);
+            args.Handled = true;
+        }
+
+        private bool IsTopmostPopup()
+        {
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot))
+            {
+                if (popup.Child is ModalPopup modal)
+                {
+                    return modal == this;
+                }
+            }
+
+            return false;
         }
 
         private void OnCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
