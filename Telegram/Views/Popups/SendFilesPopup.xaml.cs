@@ -468,6 +468,8 @@ namespace Telegram.Views.Popups
                 }
 
                 photo.Source = ProfilePictureSource.User(ViewModel.ClientService, user);
+
+                AutomationProperties.SetName(args.ItemContainer, name.Text + username.Text);
             }
             else if (args.Item is Sticker sticker)
             {
