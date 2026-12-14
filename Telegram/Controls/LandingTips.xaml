@@ -193,7 +193,7 @@
                                      AutomationProperties.Name="{CustomResource LandingTipsSystem}"
                                      Style="{StaticResource LandingTipsOptionStyle}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE975;"
+                                <TextBlock Text="&#xF7C9;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource LandingTipsSystem}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
@@ -206,7 +206,7 @@
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="1">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE9EA;"
+                                <TextBlock Text="&#xF7CA;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource ThemeDark}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
@@ -219,7 +219,7 @@
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="2">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE9EE;"
+                                <TextBlock Text="&#xF7CB;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource LandingTipsLight}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
@@ -312,7 +312,7 @@
                                      AutomationProperties.Name="{CustomResource SuggestStickersNone}"
                                      Style="{StaticResource LandingTipsOptionStyle}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xF166;"
+                                <TextBlock Text="&#xF7CC;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource SuggestStickersNone}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
@@ -325,7 +325,7 @@
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="1">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE77B;"
+                                <TextBlock Text="&#xF7CD;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource SuggestStickersInstalled}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
@@ -338,7 +338,7 @@
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="2">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xF4AA;"
+                                <TextBlock Text="&#xF7AE;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource SuggestStickersAll}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
@@ -442,7 +442,7 @@
                                      AutomationProperties.Name="{CustomResource LandingTipsPopular}"
                                      Style="{StaticResource LandingTipsOptionStyle}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE716;"
+                                <TextBlock Text="&#xF7CE;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource LandingTipsPopular}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
@@ -455,7 +455,7 @@
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="1">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE721;"
+                                <TextBlock Text="&#xF7CF;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource LandingTipsSearched}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
@@ -468,7 +468,7 @@
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="2">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE711;"
+                                <TextBlock Text="&#xF7D0;"
                                            Style="{StaticResource LandingTipsGlyphStyle}" />
                                 <TextBlock Text="{CustomResource LandingTipsClosed}"
                                            Style="{StaticResource LandingTipsLabelStyle}" />
