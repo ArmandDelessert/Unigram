@@ -732,7 +732,7 @@ namespace Telegram.Controls.Cells
                 ? Strings.SponsoredMessage2Recommended
                 : Strings.SponsoredMessage2;
 
-            AdLabel.Glyph = text + "\u00A0" + Icons.MoreHorizontal;
+            AdLabel.Glyph = text + "\u00A0" + Icons.MoreHorizontalFilled14;
             AdLabel.Visibility = Visibility.Visible;
             DateLabel.Visibility = Visibility.Collapsed;
 

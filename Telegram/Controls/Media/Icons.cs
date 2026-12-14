@@ -498,6 +498,7 @@ namespace Telegram.Controls.Media
 
         public const string MoreHorizontal = "\uE712";
         public const string MoreHorizontalFilled = "\uEA59";
+        public const string MoreHorizontalFilled14 = "\uF7C8";
 
         public const string GhostFilled = "\uE91A";
 

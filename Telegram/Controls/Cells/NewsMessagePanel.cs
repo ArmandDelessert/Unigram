@@ -33,6 +33,9 @@ namespace Telegram.Controls.Cells
         private const double Spacing = 8;
         private const double ColumnSpacing = 12;
 
+        // Of Segoe UI, as a share of the font size.
+        private const double CapHeight = 0.7;
+
         [Flags]
         private enum Part
         {
@@ -246,10 +249,11 @@ namespace Telegram.Controls.Cells
             var size = label.DesiredSize;
 
             // The date is of a smaller size than the title: the two share a baseline, as centring
-            // each on the line would leave it higher. The ad's pill has none to share.
+            // each on the line would leave it higher. The ad's pill has none to share, and is
+            // centred on the title's capitals: the line also holds the room below the baseline.
             var labelY = label == Date
                 ? titleY + Title.BaselineOffset - Date.BaselineOffset
-                : (_headerHeight - size.Height) / 2;
+                : titleY + Title.BaselineOffset - Title.FontSize * CapHeight / 2 - size.Height / 2;
 
             label.Arrange(_dateRect = CreateRect(labelX, labelY, size.Width, size.Height));
         }
