@@ -754,7 +754,11 @@ namespace Telegram.Controls.Cells
 
             if (message == null)
             {
-                //AutomationProperties.SetName(this, builder.ToString());
+                if (chat.LastReadOutboxMessageId != 0 || chat.LastReadInboxMessageId != 0)
+                {
+                    builder.Append(Strings.HistoryCleared);
+                }
+
                 return builder.ToString();
             }
 
