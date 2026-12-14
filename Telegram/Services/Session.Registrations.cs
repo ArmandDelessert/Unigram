@@ -19,7 +19,7 @@ namespace Telegram.Services
         {
             typeof(ISession),
         },
-        // The one global Resolve hands out; the other four are constructor-only.
+        // The one global Resolve hands out; the others are constructor-only.
         Exposed = new Type[]
         {
             typeof(IShortcutsService),
@@ -32,6 +32,7 @@ namespace Telegram.Services
             typeof(Telegram.Services.IShortcutsService),
             typeof(Telegram.Services.IProxyService),
             typeof(Telegram.Services.IDownloadFolderService),
+            typeof(Telegram.Services.INetworkService),
         },
         Singletons = new Type[]
         {
@@ -42,7 +43,6 @@ namespace Telegram.Services
             typeof(Telegram.Services.IContactsService), typeof(Telegram.Services.ContactsService),
             typeof(Telegram.Services.IVoipService), typeof(Telegram.Services.VoipService),
             typeof(Telegram.Services.IWebProxyCarrierService), typeof(Telegram.Services.WebProxyCarrierService),
-            typeof(Telegram.Services.INetworkService), typeof(Telegram.Services.NetworkService),
             typeof(Telegram.Services.IGenerationService), typeof(Telegram.Services.GenerationService),
             typeof(Telegram.Services.INotificationsService), typeof(Telegram.Services.NotificationsService),
         },

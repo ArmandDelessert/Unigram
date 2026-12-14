@@ -385,10 +385,7 @@ namespace Telegram
             Logger.Info("OnResuming");
 
             // #1225: Will this work? No one knows.
-            foreach (var network in LifetimeService.Current.ResolveAll<INetworkService>())
-            {
-                network.Reconnect();
-            }
+            LifetimeService.Current.Network.Reconnect();
 
             //foreach (var client in TLContainer.Current.ResolveAll<IClientService>())
             //{
