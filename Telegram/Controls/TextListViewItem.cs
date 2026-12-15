@@ -45,6 +45,10 @@ namespace Telegram.Controls
             {
                 return cell.GetAutomationName() ?? base.GetNameCore();
             }
+            else if (_owner.ContentTemplateRoot is NewsMessageCell news)
+            {
+                return news.GetAutomationName() ?? base.GetNameCore();
+            }
 
             return Automation.GetNameCore(_owner.ContentTemplateRoot ?? _owner) ?? base.GetNameCore();
         }

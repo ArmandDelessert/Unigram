@@ -697,6 +697,35 @@ namespace Telegram.Controls.Cells
             }
         }
 
+        /// <summary>
+        /// What the row's list item is read as. Built from the entry rather than the cell's text,
+        /// which holds the parts the other layout shows, and may hold another post's while hidden.
+        /// </summary>
+        public string GetAutomationName()
+        {
+            if (_viewModel == null || _entry?.Message == null)
+            {
+                return null;
+            }
+
+            var summary = Automation.GetSummary(_viewModel.GetMessage(_entry), true);
+
+            if (_entry.Sponsored is SponsoredMessage sponsored)
+            {
+                var label = sponsored.IsRecommended
+                    ? Strings.SponsoredMessage2Recommended
+                    : Strings.SponsoredMessage2;
+
+                return $"{label}, {sponsored.Title}, {summary?.TrimEnd(',', ' ')}";
+            }
+
+            var clientService = _viewModel.ClientService;
+            var title = clientService.GetTitle(clientService.GetChat(_entry.Message.ChatId));
+            var date = string.Format(Strings.AccDescrReceivedDate, Locale.FormatDateAudio(_entry.Message.Date));
+
+            return $"{title}, {summary}{date}";
+        }
+
         private static ProfilePictureSource GetSponsorPhoto(IClientService clientService, SponsoredMessage sponsored)
         {
             var small = sponsored.Sponsor.Photo?.GetSmall();
