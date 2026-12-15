@@ -726,6 +726,10 @@ namespace Telegram.Controls.Gallery
             {
                 return Strings.FallbackTooltip;
             }
+            else if (index == 0)
+            {
+                return string.Empty;
+            }
 
             return string.Format(Strings.Of, index, count);
         }
