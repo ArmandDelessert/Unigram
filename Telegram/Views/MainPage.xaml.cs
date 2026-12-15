@@ -4392,12 +4392,18 @@ namespace Telegram.Views
             batch.Completed += (s, args) =>
             {
                 redirect.Size = Vector2.Zero;
-                ElementCompositionPreview.SetElementChildVisual(ChatsList, null);
 
                 if (_topicListCollapsed)
                 {
+                    ChatsList.RestoreChildVisual();
+
                     chats.Clip = null;
                     TopicListPresenter.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    // Folders can't be swiped while only the compact strip of the list shows.
+                    ElementCompositionPreview.SetElementChildVisual(ChatsList, null);
                 }
             };
 

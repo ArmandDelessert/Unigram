@@ -404,6 +404,13 @@ namespace Telegram.Controls
             AttachTracker();
         }
 
+        // The swipe is hit tested on this control's child visual: without it the gesture never starts.
+        // Whoever borrows that slot has to call this when done, rather than clear it.
+        public void RestoreChildVisual()
+        {
+            ElementCompositionPreview.SetElementChildVisual(this, _container);
+        }
+
         private void AttachTracker()
         {
             if (_trackerOwner != null)
