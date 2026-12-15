@@ -21,29 +21,44 @@ namespace Telegram.Views
     {
         protected override ConnectedTransition CreateConnectedTransition(NavigationPage other, bool entering)
         {
-            // The parameter of the page entering. The chat header opens a profile by chat id, and a
-            // chat opened by id has no topic; topics, Saved Messages and direct messages pass
-            // something else, and their profiles do not head with the chat.
-            if (other is not ChatPage chatPage || ProfileHeader.Visibility != Visibility.Visible || Frame?.Parameter is not long chatId)
+            if (other is not ChatPage chatPage || ProfileHeader.Visibility != Visibility.Visible)
+            {
+                return null;
+            }
+
+            // The parameter of the page entering: a chat id, or a forum topic, whose profile heads
+            // with the topic. Saved Messages and direct messages pass something else, and their
+            // profiles do not head with what the chat does.
+            var target = Frame?.Parameter switch
+            {
+                long id => new ChatMessageTopic(id, null),
+                ChatMessageTopic { MessageTopic: Td.Api.MessageTopicForum } topic => topic,
+                _ => null
+            };
+
+            if (target == null)
             {
                 return null;
             }
 
             if (entering)
             {
+                // A chat opened on a topic is a thread.
+                var type = target.MessageTopic == null ? DialogType.History : DialogType.Thread;
+
                 var dialog = chatPage.ViewModel;
-                if (dialog?.Chat?.Id != chatId || dialog.Type != DialogType.History || dialog.TopicId != null)
+                if (dialog?.Chat == null || dialog.Type != type || !target.Equals(new ChatMessageTopic(dialog.Chat.Id, dialog.TopicId)))
                 {
                     return null;
                 }
             }
             // The chat page comes back with a new view model, which has no chat until it loads.
-            else if (ViewModel == null || ViewModel.ChatId != chatId || ViewModel.IsSavedMessages || ViewModel.Topic != null || ScrollingHost.VerticalOffset > 0)
+            else if (ViewModel == null || ViewModel.IsSavedMessages || !target.Equals(new ChatMessageTopic(ViewModel.ChatId, ViewModel.Topic)) || ScrollingHost.VerticalOffset > 0)
             {
                 return null;
             }
 
-            return new HeaderTransition(this, chatPage.View, chatId, entering);
+            return new HeaderTransition(this, chatPage.View, target.ChatId, entering);
         }
 
         // Measured on the way in. Going back, the chat view stays collapsed until its messages load,
