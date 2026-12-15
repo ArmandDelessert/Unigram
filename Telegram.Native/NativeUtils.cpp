@@ -55,6 +55,7 @@ namespace winrt::Telegram::Native::implementation
         Callback = callback;
 
         InstallFailFastHooks();
+        InstallXamlFailureHook();
 
         // WatchDog.Initialize runs from the App constructor, before LifetimeService brings TDLib
         // up, and tdjson.dll is only loaded by the first P/Invoke into it - so GetModuleHandle
@@ -358,6 +359,144 @@ namespace winrt::Telegram::Native::implementation
         ReportFailFast(GetFailFastException(result, count, stowed));
 
         s_RoFailFastWithErrorContextInternal2(result, count, stowed);
+    }
+
+#ifdef WINUI3
+    static constexpr wchar_t c_xamlModule[] = L"Microsoft.ui.xaml.dll";
+#else
+    static constexpr wchar_t c_xamlModule[] = L"Windows.UI.Xaml.dll";
+#endif
+
+    using PFN_RtlCaptureStackBackTrace = USHORT(NTAPI*)(ULONG, ULONG, PVOID*, PULONG);
+
+    struct XamlFailure
+    {
+        ULONGLONG time;
+        DWORD threadId;
+        USHORT frameCount;
+        void* frames[128];
+    };
+
+    static PFN_RtlCaptureStackBackTrace s_RtlCaptureStackBackTrace = nullptr;
+
+    static SRWLOCK s_xamlFailuresLock = SRWLOCK_INIT;
+    static XamlFailure s_xamlFailures[8];
+    static uint32_t s_xamlFailuresCount = 0;
+
+    /// <summary>
+    /// XAML captures the stack of every call of its own that fails, and only hands it out when it
+    /// fails fast. An error the app marks as handled is reported with nothing but its HRESULT, so
+    /// this keeps a copy of the last few.
+    /// </summary>
+    static USHORT NTAPI RtlCaptureStackBackTraceHook(ULONG framesToSkip, ULONG framesToCapture, PVOID* backTrace, PULONG backTraceHash)
+    {
+        // One more, because XAML counts the frames to skip from its own.
+        const USHORT count = s_RtlCaptureStackBackTrace(framesToSkip + 1, framesToCapture, backTrace, backTraceHash);
+
+        // XAML also captures a few frames in every caller the error goes through, to find its
+        // place in the stack it already has.
+        if (framesToCapture < ARRAYSIZE(XamlFailure::frames))
+        {
+            return count;
+        }
+
+        AcquireSRWLockExclusive(&s_xamlFailuresLock);
+
+        auto& failure = s_xamlFailures[s_xamlFailuresCount++ % ARRAYSIZE(s_xamlFailures)];
+        failure.time = GetTickCount64();
+        failure.threadId = ::GetCurrentThreadId();
+        failure.frameCount = std::min<USHORT>(count, ARRAYSIZE(failure.frames));
+        memcpy(failure.frames, backTrace, failure.frameCount * sizeof(void*));
+
+        ReleaseSRWLockExclusive(&s_xamlFailuresLock);
+
+        return count;
+    }
+
+    static BOOL CALLBACK ReplaceCaptureStackBackTrace(PVOID, DWORD, LPCSTR function, PVOID* import)
+    {
+        if (function != nullptr && import != nullptr && strcmp(function, "RtlCaptureStackBackTrace") == 0)
+        {
+            DWORD protection;
+            if (VirtualProtect(import, sizeof(void*), PAGE_READWRITE, &protection))
+            {
+                s_RtlCaptureStackBackTrace = reinterpret_cast<PFN_RtlCaptureStackBackTrace>(*import);
+                InterlockedExchangePointer(import, reinterpret_cast<PVOID>(RtlCaptureStackBackTraceHook));
+
+                VirtualProtect(import, sizeof(void*), protection, &protection);
+            }
+        }
+
+        return TRUE;
+    }
+
+    void NativeUtils::InstallXamlFailureHook()
+    {
+        if (s_RtlCaptureStackBackTrace != nullptr)
+        {
+            return;
+        }
+
+        // Only XAML's import: the function itself is what the heap and the runtime walk stacks with.
+        if (auto xaml = GetModuleHandle(c_xamlModule))
+        {
+            DetourEnumerateImportsEx(xaml, nullptr, nullptr, ReplaceCaptureStackBackTrace);
+        }
+    }
+
+    winrt::Telegram::Native::FatalError NativeUtils::GetXamlFailures()
+    {
+        // XAML also captures failures it goes on to recover from, so an older one is not what is
+        // being reported.
+        constexpr ULONGLONG maxAge = 5000;
+        constexpr uint32_t maxCount = 3;
+
+        XamlFailure failures[maxCount];
+        uint32_t count = 0;
+
+        const auto now = GetTickCount64();
+        const auto threadId = ::GetCurrentThreadId();
+
+        AcquireSRWLockShared(&s_xamlFailuresLock);
+
+        const auto stored = std::min<uint32_t>(s_xamlFailuresCount, ARRAYSIZE(s_xamlFailures));
+        for (uint32_t i = 1; i <= stored && count < maxCount; i++)
+        {
+            auto& failure = s_xamlFailures[(s_xamlFailuresCount - i) % ARRAYSIZE(s_xamlFailures)];
+            if (failure.threadId == threadId && now - failure.time <= maxAge)
+            {
+                failures[count++] = failure;
+            }
+        }
+
+        ReleaseSRWLockShared(&s_xamlFailuresLock);
+
+        winrt::Telegram::Native::FatalError next{ nullptr };
+
+        for (uint32_t i = count; i-- > 0;)
+        {
+            auto frames = winrt::single_threaded_vector<FatalErrorFrame>();
+
+            for (USHORT j = 0; j < failures[i].frameCount; j++)
+            {
+                void* moduleBase = nullptr;
+                RtlPcToFileHeader(failures[i].frames[j], &moduleBase);
+
+                if (moduleBase != nullptr)
+                {
+                    frames.Append({ (intptr_t)failures[i].frames[j], (intptr_t)moduleBase });
+                }
+            }
+
+            auto detail = wstrprintf(L"Captured %u ms before the report", (uint32_t)(now - failures[i].time));
+            auto error = winrt::Telegram::Native::FatalError(L"XamlFailure", L"", hstring(detail), frames);
+            error.ThreadId(threadId);
+            error.InnerException(next);
+
+            next = error;
+        }
+
+        return next;
     }
 
     static std::wstring FormatAddress(void* address)

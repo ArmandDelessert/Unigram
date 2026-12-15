@@ -202,6 +202,7 @@ namespace Telegram
 
                     if (stackless)
                     {
+                        Append(stowed, NativeUtils.GetXamlFailures());
                         AttachReporterFrames(stowed);
                     }
 
@@ -261,14 +262,19 @@ namespace Telegram
             }
             else
             {
-                var last = stowed;
-                while (last.InnerException != null)
-                {
-                    last = last.InnerException;
-                }
-
-                last.InnerException = managed;
+                Append(stowed, managed);
             }
+        }
+
+        private static void Append(FatalError stowed, FatalError error)
+        {
+            var last = stowed;
+            while (last.InnerException != null)
+            {
+                last = last.InnerException;
+            }
+
+            last.InnerException = error;
         }
 
         /// <summary>
@@ -290,13 +296,7 @@ namespace Telegram
         /// </remarks>
         private static void AttachReporterFrames(FatalError stowed)
         {
-            var last = stowed;
-            while (last.InnerException != null)
-            {
-                last = last.InnerException;
-            }
-
-            last.InnerException = NativeUtils.GetBackTrace("ReportedFrom", string.Empty);
+            Append(stowed, NativeUtils.GetBackTrace("ReportedFrom", string.Empty));
         }
 
 #if NET9_0_OR_GREATER

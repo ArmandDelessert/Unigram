@@ -122,6 +122,10 @@ namespace Telegram.Native
         static FatalError GetStowedException();
         static FatalError GetBackTrace(String type, String message);
 
+        // The stacks XAML captured where its own calls failed on this thread moments ago, newest
+        // first, or null.
+        static FatalError GetXamlFailures();
+
         // An empty record for frames the managed side collected. Made here so the vector behind
         // Frames is a native one: handing a managed list across the ABI would need a CCW that only
         // an entry in CsWinRT.cs provides.

@@ -85,6 +85,7 @@ namespace winrt::Telegram::Native::implementation
         static void LogMessageCallback(int verbosity_level, const char* message);
         static winrt::Telegram::Native::FatalError GetStowedException();
         static winrt::Telegram::Native::FatalError GetBackTrace(hstring type, hstring message, void* faultAddress = nullptr, bool outermost = false, const CONTEXT* context = nullptr);
+        static winrt::Telegram::Native::FatalError GetXamlFailures();
         static winrt::Telegram::Native::FatalError CreateError(hstring type, hstring message, hstring stackTrace);
         static uint32_t GetCurrentThreadId();
 
@@ -98,6 +99,7 @@ namespace winrt::Telegram::Native::implementation
 
     private:
         static void InstallFailFastHooks();
+        static void InstallXamlFailureHook();
         static winrt::Telegram::Native::FatalError GetFailFastException(HRESULT result, ULONG count, STOWED_EXCEPTION_INFORMATION_V2** stowed);
         static void ReportFailFast(winrt::Telegram::Native::FatalError error);
         static void __cdecl RoFailFastWithErrorContextInternal2Hook(HRESULT result, ULONG count, STOWED_EXCEPTION_INFORMATION_V2** stowed);
