@@ -300,6 +300,12 @@ namespace Telegram.Views.Calls
             // Changes only reach this window between Loaded and Unloaded, so whatever it missed
             // before then is read here.
             OnWindowVisibilityChanged(Window.IsVisible);
+
+            // Ended before the constructor subscribed, so the event that closes the window is gone.
+            if (_call.IsClosed)
+            {
+                Window.Close();
+            }
         }
 
         protected override void OnWindowVisibilityChanged(bool visible)

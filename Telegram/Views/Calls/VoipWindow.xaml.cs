@@ -314,6 +314,21 @@ namespace Telegram.Views.Calls
 
         private void TransitionToDiscarded(CallStateDiscarded discarded)
         {
+            if (_call.IsUpgrading)
+            {
+                // Not closing: the group call takes this window over once it has joined.
+                State.Text = Strings.VoipConnecting;
+
+                // The group call took the microphone state and the capture with it.
+                Mute.IsEnabled = false;
+                Camera.IsEnabled = false;
+                Screen.IsEnabled = false;
+
+                _localVideo.SetState(VoipVideoState.Inactive);
+                _remoteVideo.SetState(VoipVideoState.Inactive);
+                return;
+            }
+
             if (discarded != null && discarded.NeedRating)
             {
                 // TODO
@@ -937,6 +952,20 @@ namespace Telegram.Views.Calls
 
         protected override void OnWindowClosed()
         {
+            Release();
+        }
+
+        /// <summary>
+        /// Lets go of the call, when the window closes or when the group call an upgrade turned
+        /// it into replaces this content.
+        /// </summary>
+        public void Release()
+        {
+            if (_closed)
+            {
+                return;
+            }
+
             _closed = true;
             _durationTimer.Stop();
             _discardedTimer.Stop();
@@ -1031,6 +1060,12 @@ namespace Telegram.Views.Calls
         private void Discard_Click(object sender, RoutedEventArgs e)
         {
             _call.Discard();
+
+            // The call has ended already, so no state change is coming to close the window.
+            if (_call.IsUpgrading)
+            {
+                Window.Close();
+            }
         }
 
         private async void Mute_Click(object sender, RoutedEventArgs e)

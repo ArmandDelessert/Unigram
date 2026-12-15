@@ -13853,6 +13853,8 @@
   <!-- new from translations.telegram.org -->
 
   <string name="VoipConferenceShareLink">Invite via Link</string>
+  <string name="ConferenceClosed">Group chat has been ended.</string>
+  <string name="VoipInConferenceCallBranding">Telegram Group Call</string>
   <string name="WelcomeMessageHint_one">New members will see this message\nwhen they join</string>
   <string name="WelcomeMessageHint_other">New members will see these messages\nwhen they join</string>
 

@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Common;
 using Telegram.Native.Calls;
@@ -356,6 +357,25 @@ namespace Telegram.Services.Calls
 
         public override void Discard()
         {
+            bool upgrading;
+            VoipGroupCall groupCall;
+
+            lock (_upgradeLock)
+            {
+                upgrading = _isUpgrading;
+                groupCall = _upgradedTo;
+
+                // Ended before there is a group call to end: CompleteUpgrade won't build one.
+                _endedWhileUpgrading |= upgrading && groupCall == null;
+            }
+
+            if (upgrading)
+            {
+                // The call itself is already over; what's left to end is the group call.
+                groupCall?.Discard();
+                return;
+            }
+
             // TODO: dismiss reason
             ClientService.Send(new DiscardCall(Id, false, string.Empty, Duration, IsVideo, 0));
         }
@@ -389,8 +409,161 @@ namespace Telegram.Services.Calls
         private readonly Queue<(Call Call, VoipState State)> _pending = new();
         private bool _transitioning;
 
+        /// <summary>
+        /// The last state handed to <see cref="Update"/>. <see cref="VoipCoordinator"/> reads it
+        /// while deciding what a discard means, which the queue has not applied yet.
+        /// </summary>
+        public VoipState ReportedState => _reportedState;
+
+        private volatile VoipState _reportedState;
+
+        private readonly object _upgradeLock = new();
+        private volatile bool _isUpgrading;
+        private bool _endedWhileUpgrading;
+        private VoipGroupCall _upgradedTo;
+
+        /// <summary>
+        /// True once the other party has turned this call into a group call, which takes over
+        /// its window; the call itself is ending.
+        /// </summary>
+        public bool IsUpgrading => _isUpgrading;
+
+        /// <summary>
+        /// Called by <see cref="VoipCoordinator"/> before it hands over the discard that upgrades
+        /// this call, because handling that discard disposes the capture. Returns the camera or
+        /// the screen being shared, for the group call to own, so nothing is captured twice;
+        /// null when neither is on.
+        /// </summary>
+        public VoipCaptureBase BeginUpgrade()
+        {
+            lock (_upgradeLock)
+            {
+                _isUpgrading = true;
+            }
+
+            return DetachCapture();
+        }
+
+        /// <summary>
+        /// Builds the group call, unless this call was ended since <see cref="BeginUpgrade"/>; from
+        /// here on, ending this call (its window, the system call) ends the group call.
+        /// </summary>
+        /// <remarks>
+        /// Built under the lock <see cref="Discard"/> takes, so a hang-up lands either before,
+        /// and nothing is built, or after, and reaches the group call. Ending a group call that
+        /// hasn't joined yet does nothing.
+        /// </remarks>
+        public VoipGroupCall CompleteUpgrade(Func<VoipGroupCall> create)
+        {
+            lock (_upgradeLock)
+            {
+                if (_endedWhileUpgrading)
+                {
+                    return null;
+                }
+
+                return _upgradedTo = create();
+            }
+        }
+
+        private VoipCaptureBase DetachCapture()
+        {
+            lock (_managerLock)
+            {
+                // A shared screen reports Paused while nothing on it changes, and is still shared.
+                var capture = _camera switch
+                {
+                    VoipVideoCapture camera when _videoState == VoipVideoState.Active => camera,
+                    VoipScreenCapture screen when _videoState != VoipVideoState.Inactive => screen,
+                    _ => (VoipCaptureBase)null
+                };
+
+                if (capture == null)
+                {
+                    return null;
+                }
+
+                _manager?.SetVideoCapture(null);
+
+                if (capture is VoipScreenCapture shared)
+                {
+                    shared.Paused -= OnPaused;
+                }
+
+                capture.FatalErrorOccurred -= OnFatalErrorOccurred;
+                capture.SetOutput(null);
+
+                _camera = null;
+                _videoState = VoipVideoState.Inactive;
+
+                return capture;
+            }
+        }
+
+        // The peer's engine may still be carrying the conversation while the group call
+        // connects, so on an upgrade this call's engine outlives the call itself until then.
+        // TDLib has discarded the call, so it can no longer exchange signaling, only media.
+        private VoipManager _handoverManager;
+        private Timer _handoverTimeout;
+        private bool _handoverEnded;
+
+        // Past this the peer has long stopped its own engine, and a group call that still
+        // hasn't connected won't be helped by this one.
+        private const int HandoverTimeoutMs = 15000;
+
+        /// <summary>
+        /// Stops the engine this call kept running for the group call it was upgraded to.
+        /// Called by the group call once it has connected, or has ended; safe from any thread,
+        /// more than once, and before the engine was kept.
+        /// </summary>
+        public void EndHandover()
+        {
+            VoipManager manager;
+            Timer timeout;
+
+            lock (_managerLock)
+            {
+                _handoverEnded = true;
+
+                manager = _handoverManager;
+                _handoverManager = null;
+
+                timeout = _handoverTimeout;
+                _handoverTimeout = null;
+            }
+
+            timeout?.Dispose();
+
+            if (manager != null)
+            {
+                // Off the caller's thread, which can be one of the group engine's own.
+                _ = Task.Run(() => StopManager(manager));
+            }
+        }
+
+        /// <summary>
+        /// Mutes or unmutes the engine kept for the hand-over, following the group call's microphone.
+        /// </summary>
+        public void MuteHandover(bool muted)
+        {
+            lock (_managerLock)
+            {
+                if (_handoverManager != null)
+                {
+                    _handoverManager.IsMuted = muted;
+                }
+            }
+        }
+
+        private void OnHandoverTimeout(object state)
+        {
+            EndHandover();
+        }
+
         public void Update(Call call, VoipState state)
         {
+            _reportedState = state;
+
             lock (_stateLock)
             {
                 _pending.Enqueue((call, state));
@@ -721,7 +894,13 @@ namespace Telegram.Services.Calls
 
         private void TransitionToDiscarded(CallStateDiscarded discarded)
         {
-            DisposeImpl();
+            DisposeImpl(_isUpgrading);
+
+            if (_isUpgrading)
+            {
+                // The conversation goes on in the group call.
+                return;
+            }
 
             if (IsOutgoing && discarded?.Reason is CallDiscardReasonDeclined)
             {
@@ -817,7 +996,9 @@ namespace Telegram.Services.Calls
             _ = service.OpenAsync(options);
         }
 
-        private void DisposeImpl()
+        /// <param name="keepEngine">For an upgrade: hand the engine to <see cref="EndHandover"/>
+        /// rather than stopping it.</param>
+        private void DisposeImpl(bool keepEngine = false)
         {
             if (_systemCall != null)
             {
@@ -839,28 +1020,49 @@ namespace Telegram.Services.Calls
 
             StopMemorySampling();
 
+            VoipManager manager;
+
             lock (_managerLock)
             {
                 DisposeCamera();
 
-                if (_manager != null)
+                manager = _manager;
+                _manager = null;
+
+                if (manager != null)
                 {
-                    _manager.StateUpdated -= OnStateUpdated;
-                    _manager.SignalBarsUpdated -= OnSignalBarsUpdated;
-                    _manager.AudioLevelUpdated -= OnAudioLevelUpdated;
-                    _manager.RemoteMediaStateUpdated -= OnRemoteMediaStateUpdated;
-                    _manager.RemoteBatteryLevelIsLowUpdated -= OnRemoteBatteryLevelIsLowUpdated;
+                    manager.StateUpdated -= OnStateUpdated;
+                    manager.SignalBarsUpdated -= OnSignalBarsUpdated;
+                    manager.AudioLevelUpdated -= OnAudioLevelUpdated;
+                    manager.RemoteMediaStateUpdated -= OnRemoteMediaStateUpdated;
+                    manager.RemoteBatteryLevelIsLowUpdated -= OnRemoteBatteryLevelIsLowUpdated;
 
-                    _manager.SetVideoCapture(null);
-                    _manager.Stop();
+                    manager.SetVideoCapture(null);
 
-                    // After Stop, and for the same reason as the group call's encrypt
-                    // delegates: it has to outlive the instance, and clearing it breaks
-                    // the native to managed cycle that would otherwise leak the call.
-                    _manager.SetSignalingDataEmitted(null);
-                    _manager = null;
+                    if (keepEngine && !_handoverEnded)
+                    {
+                        _handoverManager = manager;
+                        _handoverTimeout = new Timer(OnHandoverTimeout, null, HandoverTimeoutMs, Timeout.Infinite);
+
+                        manager = null;
+                    }
                 }
             }
+
+            if (manager != null)
+            {
+                StopManager(manager);
+            }
+        }
+
+        private static void StopManager(VoipManager manager)
+        {
+            manager.Stop();
+
+            // After Stop, and for the same reason as the group call's encrypt
+            // delegates: it has to outlive the instance, and clearing it breaks
+            // the native to managed cycle that would otherwise leak the call.
+            manager.SetSignalingDataEmitted(null);
         }
 
         // This method expects _managerLock to be locked

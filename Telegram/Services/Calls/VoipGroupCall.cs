@@ -88,6 +88,13 @@ namespace Telegram.Services.Calls
         private VoipCallCoordinator _coordinator;
         private VoipPhoneCall _systemCall;
 
+        // Set for a call the other party upgraded a private call into: its window becomes this
+        // call's, and its engine keeps running until this one has connected.
+        private readonly bool _isUpgrade;
+        private VoipCall _upgradedFrom;
+
+        private int _closedLocally;
+
         private bool _isScheduled;
         private bool _isConnected;
         // Volatile because JoinAsync reads it after awaiting the system call
@@ -207,7 +214,7 @@ namespace Telegram.Services.Calls
                     return;
                 }
 
-                CreateWindow(false);
+                await CreateWindowAsync(false);
 
                 NotifyMutedChanged();
             }
@@ -229,15 +236,29 @@ namespace Telegram.Services.Calls
         /// </summary>
         private async Task JoinConferenceAsync()
         {
-            await InitializeSystemCallAsync(0, "groupCall.Title");
+            await InitializeSystemCallAsync(0, Strings.VoipInConferenceCallBranding);
+
+            if (_isClosed)
+            {
+                DisposeSystemCall();
+
+                if (_isUpgrade)
+                {
+                    CloseUpgradedWindow();
+                }
+
+                return;
+            }
+
+            // Awaited so that the private call's window has become this call's before anything
+            // can end the call: a window swapped in for a call that has already ended would stay.
+            await CreateWindowAsync(_isUpgrade);
 
             if (_isClosed)
             {
                 DisposeSystemCall();
                 return;
             }
-
-            CreateWindow(false);
 
             NotifyMutedChanged();
 
@@ -261,7 +282,11 @@ namespace Telegram.Services.Calls
             }
         }
 
-        public VoipGroupCall(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator, XamlRoot xamlRoot, InputGroupCall inputGroupCall)
+        /// <param name="upgradedFrom">The private call the other party turned into this group call, if any: its
+        /// mute state, devices, window and, until this call connects, engine carry over.</param>
+        /// <param name="capture">The private call's camera or shared screen, taken by
+        /// <see cref="VoipCall.BeginUpgrade"/>; this call owns it from now on.</param>
+        public VoipGroupCall(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator, XamlRoot xamlRoot, InputGroupCall inputGroupCall, VoipCall upgradedFrom = null, VoipCaptureBase capture = null)
             : base(clientService, settingsService, aggregator)
         {
             Participants = new VoipGroupCallParticipants(this);
@@ -302,11 +327,21 @@ namespace Telegram.Services.Calls
 
             StartMemorySampling();
 
+            if (upgradedFrom != null)
+            {
+                _isUpgrade = true;
+                _upgradedFrom = upgradedFrom;
+
+                _devices.Track(MediaDeviceClass.AudioInput, _audioInputId = upgradedFrom.AudioInputId);
+                _devices.Track(MediaDeviceClass.AudioOutput, _audioOutputId = upgradedFrom.AudioOutputId);
+                _devices.Track(MediaDeviceClass.VideoInput, _videoInputId = upgradedFrom.VideoInputId);
+            }
+
             var descriptor = new VoipGroupDescriptor
             {
                 IsConference = true,
-                //AudioInputId = _inputWatcher.GetAndUpdateAsync().Result,
-                //AudioOutputId = _outputWatcher.GetAndUpdateAsync().Result,
+                AudioInputId = _audioInputId,
+                AudioOutputId = _audioOutputId,
                 IsNoiseSuppressionEnabled = AppSettings.VoIP.IsNoiseSuppressionEnabled,
                 IsReferenceImpl = UseReferenceImpl,
                 OpusDnnWeightsPath = OpusDnnWeights.GetPath(ClientService),
@@ -324,6 +359,25 @@ namespace Telegram.Services.Calls
                 _manager.RejoinRequested += OnRejoinRequested;
                 _manager.MediaChannelDescriptionsRequested += OnMediaChannelDescriptionsRequested;
                 _manager.SetEncryptDecrypt(EncryptData, DecryptData);
+
+                if (upgradedFrom != null)
+                {
+                    // A new conference starts muted; someone who was talking keeps talking.
+                    _manager.IsMuted = upgradedFrom.AudioState == VoipAudioState.Muted;
+                }
+
+                if (capture is VoipVideoCapture camera)
+                {
+                    // Before the join, whose parameters say whether video is on.
+                    _capturer = camera;
+                    _manager.SetVideoCapture(camera);
+                }
+                else if (capture is VoipScreenCapture screen)
+                {
+                    // Shared once the call has joined, by the RejoinScreenSharing in Rejoin. A
+                    // private call shares no audio with the screen, so neither does this.
+                    CreateScreenSharing(screen, 0);
+                }
             }
 
             _ = JoinConferenceAsync();
@@ -663,6 +717,28 @@ namespace Telegram.Services.Calls
                         : new JoinVideoChat(Id, alias, joinParameters, _inviteHash);
 
                     var response = await ClientService.SendAsync(request);
+
+                    if (_isClosed)
+                    {
+                        // Left while the join was in flight, and it went through anyway.
+                        if (response is GroupCallInfo joined)
+                        {
+                            ClientService.Send(new LeaveGroupCall(joined.GroupCallId));
+                        }
+
+                        return;
+                    }
+                    else if (Id == 0 && response is Error error)
+                    {
+                        // A link call that never joined: no update will end it, so without this
+                        // the window would wait for one forever. A joined call's updates end it.
+                        Logger.Error(error.Message);
+
+                        CloseLocally();
+                        ShowJoinError(error);
+                        return;
+                    }
+
                     if (response is GroupCallInfo info)
                     {
                         Id = info.GroupCallId;
@@ -806,7 +882,15 @@ namespace Telegram.Services.Calls
                 return;
             }
 
-            _screenCapturer = new VoipScreenCapture(item.CaptureItem);
+            CreateScreenSharing(new VoipScreenCapture(item.CaptureItem), item.ProcessId);
+            RejoinScreenSharing();
+        }
+
+        /// <param name="audioProcessId">Whose audio to share with the screen: 0 for none, -1 for
+        /// the whole system but this app, otherwise that process and its children.</param>
+        private void CreateScreenSharing(VoipScreenCapture capture, long audioProcessId)
+        {
+            _screenCapturer = capture;
             _screenCapturer.FatalErrorOccurred += OnFatalErrorOccurred;
 
             // TODO: currently Paused is triggered when frames are dropped as well.
@@ -820,8 +904,8 @@ namespace Telegram.Services.Calls
             {
                 IsConference = !IsVideoChat,
                 VideoContentType = VoipVideoContentType.Screencast,
-                VideoCapture = _screenCapturer,
-                AudioProcessId = item.ProcessId,
+                VideoCapture = capture,
+                AudioProcessId = audioProcessId,
                 IsReferenceImpl = UseReferenceImpl
             };
 
@@ -830,8 +914,6 @@ namespace Telegram.Services.Calls
                 _screenManager = new VoipGroupManager(descriptor);
                 _screenManager.SetEncryptDecrypt(EncryptData, DecryptData);
             }
-
-            RejoinScreenSharing();
         }
 
         private void OnPaused(object sender, bool paused)
@@ -1147,6 +1229,12 @@ namespace Telegram.Services.Calls
             Logger.Info(string.Format("Connected: {0}", args.IsConnected));
 
             _isConnected = args.IsConnected;
+
+            if (args.IsConnected)
+            {
+                EndHandover();
+            }
+
             NetworkStateChanged?.Invoke(this, new VoipGroupCallNetworkStateChangedEventArgs(args.IsConnected, args.IsTransitioningFromBroadcastToRtc));
         }
 
@@ -1242,7 +1330,13 @@ namespace Telegram.Services.Calls
 
         public void Discard(bool end)
         {
-            if (ScheduledStartDate > 0)
+            if (Id == 0 && _inputGroupCallTask != null)
+            {
+                // Not bound to a chat and not joined yet: TDLib has no call to leave, and would
+                // send no update ending this one.
+                CloseLocally();
+            }
+            else if (ScheduledStartDate > 0)
             {
                 ThreadPool.QueueUserWorkItem(state => Aggregator.Publish(new UpdateGroupCall(new GroupCall(Id, UniqueId, Title, InviteLink, PaidMessageStarCount, ScheduledStartDate, EnabledStartNotification, IsActive, IsVideoChat, IsLiveStory, IsRtmpStream, false, false, IsOwned, CanBeManaged, ParticipantCount, HasHiddenListeners, LoadedAllParticipants, MessageSenderId, RecentSpeakers, IsMyVideoEnabled, IsMyVideoPaused, CanEnableVideo2, MuteNewParticipants, CanToggleMuteNewParticipants, CanSendMessages, AreMessagesAllowed, CanToggleAreMessagesAllowed, CanDeleteMessages, RecordDuration, IsVideoRecorded, Duration))));
             }
@@ -1256,10 +1350,40 @@ namespace Telegram.Services.Calls
             }
         }
 
+        /// <summary>
+        /// Ends a call TDLib has no joined call for: left before the join, or a join that failed.
+        /// </summary>
+        private void CloseLocally()
+        {
+            if (Interlocked.Exchange(ref _closedLocally, 1) != 0)
+            {
+                return;
+            }
+
+            Dispose();
+
+            // Closes the window, which checks IsClosed. Raised by hand because no update will.
+            Volatile.Read(ref JoinedStateChanged)?.Invoke(this, new VoipGroupCallJoinedStateChangedEventArgs(false, false));
+
+            if (_isUpgrade)
+            {
+                CloseUpgradedWindow();
+            }
+
+            LifetimeService.Current.Voip.Release(this);
+        }
+
+        private void EndHandover()
+        {
+            Interlocked.Exchange(ref _upgradedFrom, null)?.EndHandover();
+        }
+
         private void Dispose()
         {
             //_call = null;
             //_chat = null;
+
+            EndHandover();
 
             _isScheduled = false;
             _isConnected = false;
@@ -1440,6 +1564,7 @@ namespace Telegram.Services.Calls
                     if (_manager != null && currentUser != null && _manager.IsMuted != value)
                     {
                         _manager.IsMuted = value;
+                        Volatile.Read(ref _upgradedFrom)?.MuteHandover(value);
                     }
                     else
                     {
@@ -2103,19 +2228,42 @@ namespace Telegram.Services.Calls
 
         public bool IsConnected => _isConnected;
 
-        private void CreateWindow(bool upgrade)
+        private async Task CreateWindowAsync(bool upgrade)
         {
+            var found = false;
+
             if (upgrade)
             {
-                WindowContext.ForEach(window =>
+                var persistedId = IsRtmpStream ? "LiveStream" : "VideoChat";
+
+                await WindowContext.ForEachAsync(window =>
                 {
-                    if (window.Content is VoipWindow)
+                    if (window.Content is VoipWindow voip)
                     {
+                        found = true;
+
+                        if (_isClosed)
+                        {
+                            window.Close();
+                            return;
+                        }
+
+                        // Replacing the content doesn't close the window, so nothing else would.
+                        voip.Release();
+
                         window.Content = CreatePresentation(window);
+                        window.PersistedId = persistedId;
                     }
                 });
             }
-            else
+
+            if (_isClosed)
+            {
+                return;
+            }
+
+            // The private call's window can be gone already, closed while the group call was joining.
+            if (!found)
             {
                 var service = ClientService.Session.Resolve<IViewService>();
                 var options = new ViewServiceOptions
@@ -2129,6 +2277,35 @@ namespace Telegram.Services.Calls
                 Logger.Info("Waiting for window creation");
                 _ = service.OpenAsync(options);
             }
+        }
+
+        private static void ShowJoinError(Error error)
+        {
+            var text = error.Message == "GROUPCALL_INVALID"
+                ? Strings.ConferenceClosed
+                : Strings.ErrorOccurred + Environment.NewLine + error.Message;
+
+            if (WindowContext.Main is WindowContext main)
+            {
+                main.Dispatcher.Dispatch(() =>
+                {
+                    if (main.Content?.XamlRoot is XamlRoot xamlRoot)
+                    {
+                        ToastPopup.Show(xamlRoot, text, ToastPopupIcon.Info);
+                    }
+                });
+            }
+        }
+
+        private static void CloseUpgradedWindow()
+        {
+            WindowContext.ForEach(window =>
+            {
+                if (window.Content is VoipWindow)
+                {
+                    window.Close();
+                }
+            });
         }
 
         private UIElement CreatePresentation(WindowContext window)

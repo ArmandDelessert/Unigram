@@ -450,9 +450,27 @@ namespace Telegram.Services
                 }
                 else if (_activeCall is VoipCall privateCall && privateCall.Id == update.Call.Id)
                 {
+                    // Read before Update replaces it. A call that never got past ringing just
+                    // ends: an upgrade must not pull someone into a group call they didn't answer.
+                    var accepted = privateCall.ReportedState is VoipState.Connecting or VoipState.Ready;
+                    var upgrade = accepted && update.Call.State is CallStateDiscarded { Reason: CallDiscardReasonUpgradeToGroupCall reason }
+                        ? reason
+                        : null;
+
+                    // Before Update, which disposes the call's capture on the spot.
+                    var capture = upgrade != null
+                        ? privateCall.BeginUpgrade()
+                        : null;
+
                     privateCall.Update(update.Call, state);
 
-                    if (state is VoipState.Discarded or VoipState.Error)
+                    if (upgrade != null)
+                    {
+                        // _activeCall stays on the ended call until the group call replaces it,
+                        // so a call arriving in between is still turned away as busy.
+                        UpgradeToGroupCall(clientService, privateCall, upgrade.InviteLink, capture);
+                    }
+                    else if (state is VoipState.Discarded or VoipState.Error)
                     {
                         _activeCall = null;
                         changed = true;
@@ -470,6 +488,62 @@ namespace Telegram.Services
                 {
                     aggregator.Publish(new UpdateActiveCall());
                 }
+            }
+        }
+
+        private void UpgradeToGroupCall(IClientService clientService, VoipCall privateCall, string inviteLink, VoipCaptureBase capture)
+        {
+            // Off the update thread, as the other group call constructors are: building the
+            // group call starts its engine.
+            ThreadPool.QueueUserWorkItem(state =>
+            {
+                VoipGroupCall groupCall = null;
+
+                lock (_activeLock)
+                {
+                    if (_activeCall == privateCall)
+                    {
+                        var settings = clientService.Session.Resolve<ISettingsService>();
+                        var aggregator = clientService.Session.Resolve<IEventAggregator>();
+
+                        groupCall = privateCall.CompleteUpgrade(() => new VoipGroupCall(clientService, settings, aggregator, null, new InputGroupCallLink(inviteLink), privateCall, capture));
+                        _activeCall = groupCall;
+                    }
+                }
+
+                if (groupCall == null)
+                {
+                    // Hung up during the hand-over: nothing took the capture or the engine.
+                    capture?.Stop();
+                    privateCall.EndHandover();
+                }
+
+                foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
+                {
+                    aggregator.Publish(new UpdateActiveCall());
+                }
+            });
+        }
+
+        /// <summary>
+        /// For a call that ends without TDLib reporting it: a group call not bound to a chat that
+        /// is left, or fails, before it has joined, so TDLib has no call to send updates about.
+        /// </summary>
+        public void Release(VoipCallBase call)
+        {
+            lock (_activeLock)
+            {
+                if (_activeCall != call)
+                {
+                    return;
+                }
+
+                _activeCall = null;
+            }
+
+            foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
+            {
+                aggregator.Publish(new UpdateActiveCall());
             }
         }
 
