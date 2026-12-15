@@ -610,7 +610,12 @@ namespace Telegram.ViewModels
 
             static PageBlock FindBlock(FrameworkElement element)
             {
-                if (element.Tag is PageBlock block)
+                if (element.Tag is PageBlockCover cover)
+                {
+                    // The cover's element is tagged with the cover, but FindAllMedia lists the block inside it.
+                    return cover.Cover;
+                }
+                else if (element.Tag is PageBlock block)
                 {
                     return block;
                 }
