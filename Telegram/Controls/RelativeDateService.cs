@@ -116,7 +116,12 @@ namespace Telegram.Controls
             _timer.Start();
         }
 
-        public static void Subscribe(object element, IRelativeDateHost host, StyledParagraph paragraph, TextStyleRun run, TextEntityTypeDateTime entity, int segment)
+        /// <summary>
+        /// Returns the service the date was added to, which is what the host has to unsubscribe
+        /// from: Unloaded can arrive after the window has closed, when the host's XamlRoot is
+        /// already null and can't lead back here.
+        /// </summary>
+        public static RelativeDateService Subscribe(object element, IRelativeDateHost host, StyledParagraph paragraph, TextStyleRun run, TextEntityTypeDateTime entity, int segment)
         {
             Debug.Assert(host.XamlRoot != null);
 
@@ -128,6 +133,7 @@ namespace Telegram.Controls
             }
 
             instance.SubscribeImpl(element, host, paragraph, run, entity, segment);
+            return instance;
         }
 
         private void SubscribeImpl(object element, IRelativeDateHost host, StyledParagraph paragraph, TextStyleRun run, TextEntityTypeDateTime entity, int segment)
@@ -143,15 +149,7 @@ namespace Telegram.Controls
             _timer.Start();
         }
 
-        public static void Unsubscribe(object element, XamlRoot xamlRoot)
-        {
-            if (_instances.TryGetValue(xamlRoot, out var instance))
-            {
-                instance.UnsubscribeImpl(element);
-            }
-        }
-
-        private void UnsubscribeImpl(object element)
+        public void Unsubscribe(object element)
         {
             if (_dates.ContainsKey(element))
             {

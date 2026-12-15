@@ -270,6 +270,7 @@ namespace Telegram.Controls
         // Null until the text actually carries one of these, which for most blocks is never.
         private List<(Hyperlink Element, string ToolTip)> _links;
         private List<IXamlDirectObject> _dates;
+        private RelativeDateService _dateService;
 
         // The offset table entry each of _dates was emitted as, so a tick can shift the table
         // from it without looking for the run in the tree.
@@ -906,10 +907,11 @@ namespace Telegram.Controls
             {
                 foreach (var date in _dates)
                 {
-                    RelativeDateService.Unsubscribe(date, XamlRoot);
+                    _dateService.Unsubscribe(date);
                 }
 
                 _dates.Clear();
+                _dateService = null;
             }
 
             _dateOffsets?.Clear();
@@ -2096,7 +2098,7 @@ namespace Telegram.Controls
 
                                 // Map was called for this date immediately above, so its segment
                                 // is the last one - that is what a tick has to shift from.
-                                RelativeDateService.Subscribe(run, this, part, entity, date, _indexMap.Count - 1);
+                                _dateService = RelativeDateService.Subscribe(run, this, part, entity, date, _indexMap.Count - 1);
                             }
                         }
                         else if (_spanForInlines == null && entity.Type is TextEntityTypeMathematicalExpression mathematicalExpression)
@@ -3208,6 +3210,7 @@ namespace Telegram.Controls
             // handle to RelativeDateService.Unsubscribe.
             _dates?.Clear();
             _dateOffsets?.Clear();
+            _dateService = null;
 
             // Shared by the blocks of one chat, so this runs once per block - the queues are
             // emptied by the first pass and the rest see nothing to do.

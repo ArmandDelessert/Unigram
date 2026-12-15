@@ -2739,12 +2739,10 @@ namespace Telegram.Controls
 
         private void SubscribeDates()
         {
-            if (_dateRuns == null || XamlRoot == null || _dateSubscribed)
+            if (_dateRuns == null || XamlRoot == null || _dateService != null)
             {
                 return;
             }
-
-            _dateSubscribed = true;
 
             for (int i = 0; i < _dateRuns.Count; i++)
             {
@@ -2752,29 +2750,27 @@ namespace Telegram.Controls
 
                 // No segment: the block rebuilds its text from the paragraph rather than
                 // patching the run it drew, so there is nothing to shift.
-                RelativeDateService.Subscribe(date.Token, this, date.Paragraph, date.Run, date.Type, 0);
+                _dateService = RelativeDateService.Subscribe(date.Token, this, date.Paragraph, date.Run, date.Type, 0);
             }
         }
 
         private void UnsubscribeDates()
         {
-            if (_dateRuns == null || !_dateSubscribed)
+            if (_dateRuns == null || _dateService == null)
             {
                 return;
             }
 
-            _dateSubscribed = false;
-
-            if (XamlRoot != null)
+            for (int i = 0; i < _dateRuns.Count; i++)
             {
-                for (int i = 0; i < _dateRuns.Count; i++)
-                {
-                    RelativeDateService.Unsubscribe(_dateRuns[i].Token, XamlRoot);
-                }
+                _dateService.Unsubscribe(_dateRuns[i].Token);
             }
+
+            _dateService = null;
         }
 
-        private bool _dateSubscribed;
+        // Set while the dates are subscribed, and only then.
+        private RelativeDateService _dateService;
 
         void IRelativeDateHost.UpdateDate(object element, StyledParagraph paragraph, TextStyleRun run, int segment, string text, int delta)
         {
