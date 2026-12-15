@@ -12,8 +12,6 @@ using Windows.UI.Xaml.Media;
 
 namespace Telegram.Controls.Primitives
 {
-    // ScrollViewer hides its indicators only when the MouseIndicator storyboard completes with the
-    // pointer off both bars, and never retries when the pointer leaves one, so they stay up.
     public partial class ScrollBarManager : VisualStateManager
     {
         private ScrollViewer _scrollViewer;
@@ -21,9 +19,7 @@ namespace Telegram.Controls.Primitives
 
         protected override bool GoToStateCore(Control control, FrameworkElement templateRoot, string stateName, VisualStateGroup group, VisualState state, bool useTransitions)
         {
-            // Every state change of every ScrollBar comes through here: stateName is the one test
-            // that needs no call into XAML, so it goes first.
-            if (stateName == "Collapsed" && group?.Name == "ConsciousStates" && group.CurrentState?.Name == "Expanded")
+            if (group?.Name == "ConsciousStates" && group?.CurrentState?.Name == "Expanded" && stateName == "Collapsed")
             {
                 var parent1 = control.Parent as Grid;
                 var parent2 = parent1?.Parent as Grid;

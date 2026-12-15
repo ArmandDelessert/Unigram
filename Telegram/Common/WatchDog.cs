@@ -571,7 +571,11 @@ namespace Telegram
             args.Handled = !layoutCycle
                 && args.Exception.HResult != unchecked((int)0x8001010A);
 
-            if (args.Exception is NotSupportedException)
+            if (layoutCycle)
+            {
+                AppSettings.Diagnostics.LegacyScrollBars = true;
+            }
+            else if (args.Exception is NotSupportedException)
             {
                 MitigateToolTipCrash();
                 return;
