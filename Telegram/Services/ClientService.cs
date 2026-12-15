@@ -502,10 +502,13 @@ namespace Telegram.Services
 
             _savedMessages = new SavedMessagesTopicService(this);
 
-            // Before Initialize: an update that lands after it reads the type must find this client.
+            _client = new Client(this);
+
+            // Between the two: a network update can send to this client as soon as it is attached, and
+            // one that lands after InitializeParameters reads the type must find it.
             _network.Attach(this);
 
-            Initialize(online);
+            InitializeParameters(online);
         }
 
         public void ViewMessages(long chatId, MessageTopic topicId, Vector<long> messageIds, MessageSource source, bool forceRead)
@@ -570,10 +573,14 @@ namespace Telegram.Services
             return closed.Task;
         }
 
-        private void Initialize(bool online = true)
+        private void Initialize()
         {
             _client = new Client(this);
+            InitializeParameters();
+        }
 
+        private void InitializeParameters(bool online = true)
+        {
             Task.Factory.StartNew(() =>
             {
                 var useMessageDatabase = true;
