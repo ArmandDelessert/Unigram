@@ -10,6 +10,7 @@
                      mc:Ignorable="d"
                      FocusPrimaryButton="False"
                      IsDismissButtonVisible="True"
+                     Closing="OnClosing"
                      Padding="0,24,0,0">
 
     <controls:ModalPopup.Resources>
@@ -149,40 +150,12 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- The people and hashtags offered as the caption is written. -->
-        <controls:OrientableListView x:Name="ListAutocomplete"
-                                     Visibility="Collapsed"
-                                     VerticalAlignment="Bottom"
-                                     MaxHeight="240"
-                                     Background="{ThemeResource AutoSuggestBoxSuggestionsListBackground}"
-                                     BorderBrush="{ThemeResource AutoSuggestBoxSuggestionsListBorderBrush}"
-                                     BorderThickness="0,1,0,0"
-                                     ItemTemplateSelector="{StaticResource AutocompleteTemplate}"
-                                     Style="{StaticResource ZoomableListViewStyle}"
-                                     BackgroundSizing="OuterBorderEdge"
-                                     AllowFocusOnInteraction="False"
-                                     IsItemClickEnabled="True"
-                                     ItemClick="Autocomplete_ItemClick"
-                                     ContainerContentChanging="Autocomplete_ContainerContentChanging">
-            <GridView.ItemContainerStyle>
-                <Style TargetType="GridViewItem"
-                       BasedOn="{StaticResource ZoomableListViewItemStyle}">
-                    <Setter Property="MinWidth"
-                            Value="0" />
-                    <Setter Property="Padding"
-                            Value="0" />
-                </Style>
-            </GridView.ItemContainerStyle>
-            <GridView.ItemContainerTransitions>
-                <TransitionCollection />
-            </GridView.ItemContainerTransitions>
-        </controls:OrientableListView>
-
         <controls:ScrollViewerScrim ScrollingHost="{x:Bind ScrollingHost}"
                                     Background="{ThemeResource ContentDialogTopOverlaySolid}"
                                     BottomInset="0" />
 
         <Grid x:Name="CaptionPanel"
+              SizeChanged="CaptionPanel_SizeChanged"
               Background="{ThemeResource ContentDialogBackground}"
               CornerRadius="0,0,8,8"
               Grid.Row="1">
@@ -225,6 +198,41 @@
             <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="0,1,0,0"
                     Grid.ColumnSpan="3" />
+
+            <!-- The people and hashtags offered as the caption is written, placed by CaptionController.
+                 The child has to be a Grid: Escape stops at an open popup with any other. -->
+            <Popup x:Name="AutocompletePopup"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Top">
+                <Grid>
+                    <controls:OrientableListView x:Name="ListAutocomplete"
+                                                 Visibility="Collapsed"
+                                                 VerticalAlignment="Bottom"
+                                                 Background="{ThemeResource AutoSuggestBoxSuggestionsListBackground}"
+                                                 BorderBrush="{ThemeResource AutoSuggestBoxSuggestionsListBorderBrush}"
+                                                 BorderThickness="0,1,0,0"
+                                                 ItemTemplateSelector="{StaticResource AutocompleteTemplate}"
+                                                 Style="{StaticResource ZoomableListViewStyle}"
+                                                 BackgroundSizing="OuterBorderEdge"
+                                                 AllowFocusOnInteraction="False"
+                                                 IsItemClickEnabled="True"
+                                                 ItemClick="Autocomplete_ItemClick"
+                                                 ContainerContentChanging="Autocomplete_ContainerContentChanging">
+                        <GridView.ItemContainerStyle>
+                            <Style TargetType="GridViewItem"
+                                   BasedOn="{StaticResource ZoomableListViewItemStyle}">
+                                <Setter Property="MinWidth"
+                                        Value="0" />
+                                <Setter Property="Padding"
+                                        Value="0" />
+                            </Style>
+                        </GridView.ItemContainerStyle>
+                        <GridView.ItemContainerTransitions>
+                            <TransitionCollection />
+                        </GridView.ItemContainerTransitions>
+                    </controls:OrientableListView>
+                </Grid>
+            </Popup>
 
             <!-- What is left of the caption's length, once little is. -->
             <Grid x:Name="CaptionCounter"

@@ -19,6 +19,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation.Peers;
 using Windows.UI.Xaml.Automation.Provider;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Data;
 using Windows.UI.Xaml.Input;
 
@@ -74,6 +75,39 @@ namespace Telegram.Controls.Chats
 
         /// <summary>The list the mentions are shown in, which the arrows move through.</summary>
         public ListViewBase ListAutocomplete { get; set; }
+
+        // The most the list takes, and what a dialog's card keeps off the edges of the window.
+        private const double PopupHeight = 240;
+        private const double PopupMargin = 40;
+
+        /// <summary>
+        /// Opens the popup the list is in over <paramref name="caption"/>, or under it where
+        /// <paramref name="below"/>, as wide as it is; or closes it. It is in a popup so that it
+        /// cannot resize the dialog, and have it laid out again, for every row that loads.
+        /// </summary>
+        public static void UpdatePopup(Popup popup, FrameworkElement caption, bool open, bool below)
+        {
+            if (!open || caption.XamlRoot == null || popup.Child is not FrameworkElement root)
+            {
+                popup.IsOpen = false;
+                return;
+            }
+
+            var top = caption.TransformToVisual(null).TransformPoint(new Point()).Y;
+            var space = below
+                ? caption.XamlRoot.Size.Height - top - caption.ActualHeight
+                : top;
+
+            // Fixed, with the list against the caption inside it, so that the list alone is laid
+            // out again as it loads.
+            var height = Math.Clamp(space - PopupMargin, 0, PopupHeight);
+
+            root.Width = caption.ActualWidth;
+            root.Height = height;
+
+            popup.VerticalOffset = below ? caption.ActualHeight : -height;
+            popup.IsOpen = true;
+        }
 
         public void Detach()
         {

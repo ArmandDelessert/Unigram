@@ -116,6 +116,8 @@ namespace Telegram.Views.Popups
                 {
                     _autocomplete = value;
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Autocomplete)));
+
+                    UpdateAutocompletePopup();
                 }
             }
         }
@@ -488,12 +490,23 @@ namespace Telegram.Views.Popups
             args.Handled = true;
         }
 
-        private void Autocomplete_SizeChanged(object sender, SizeChangedEventArgs e)
+        private void UpdateAutocompletePopup()
         {
-            var above = ShowCaptionAboveMedia;
-            var visible = e.NewSize.Height > 0;
+            CaptionController.UpdatePopup(AutocompletePopup, CaptionPanel, _autocomplete != null, ShowCaptionAboveMedia);
+        }
 
-            CaptionInput.CornerRadius = new CornerRadius(above ? 2 : visible ? 0 : 2, above ? 2 : visible ? 0 : 2, above ? visible ? 0 : 2 : 2, above ? visible ? 0 : 2 : 2);
+        private void CaptionPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (AutocompletePopup.IsOpen)
+            {
+                UpdateAutocompletePopup();
+            }
+        }
+
+        // A popup of its own does not fade out with the dialog.
+        private void OnClosing(ModalPopup sender, ModalPopupClosingEventArgs args)
+        {
+            Autocomplete = null;
         }
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -1593,6 +1606,8 @@ namespace Telegram.Views.Popups
             _caption?.Detach();
             _caption = null;
 
+            Autocomplete = null;
+
             CaptionInput.Submitted -= CaptionInput_Submitted;
             CaptionInput.PasteRequested -= CaptionInput_PasteRequested;
 
@@ -1780,6 +1795,7 @@ namespace Telegram.Views.Popups
 
         private void ToggleShowCaptionAboveMedia()
         {
+            Autocomplete = null;
             ShowCaptionAboveMedia = !ShowCaptionAboveMedia;
         }
 

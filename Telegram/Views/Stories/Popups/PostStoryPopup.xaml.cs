@@ -758,7 +758,28 @@ namespace Telegram.Views.Stories.Popups
                 {
                     ListAutocomplete.Orientation = value.Orientation;
                 }
+
+                UpdateAutocompletePopup();
             }
+        }
+
+        private void UpdateAutocompletePopup()
+        {
+            CaptionController.UpdatePopup(AutocompletePopup, CaptionPanel, _autocomplete != null, false);
+        }
+
+        private void CaptionPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (AutocompletePopup.IsOpen)
+            {
+                UpdateAutocompletePopup();
+            }
+        }
+
+        // A popup of its own does not fade out with the dialog.
+        private void OnClosing(ModalPopup sender, ModalPopupClosingEventArgs args)
+        {
+            Autocomplete = null;
         }
 
         private void CaptionInput_Loaded(object sender, RoutedEventArgs e)
