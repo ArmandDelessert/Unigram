@@ -726,6 +726,16 @@ namespace Telegram.ViewModels.Settings
             IsChannel = isChannel;
         }
 
+        public string ToName()
+        {
+            return Type switch
+            {
+                ChatThemeEmoji emoji => emoji.Name,
+                ChatThemeGift gift => gift.GiftTheme.Gift.ToName(),
+                _ => IsChannel ? Strings.ChannelNoWallpaper : Strings.ChatNoTheme
+            };
+        }
+
         public EmojiChatTheme ToEmoji()
         {
             if (Type is ChatThemeEmoji emoji)

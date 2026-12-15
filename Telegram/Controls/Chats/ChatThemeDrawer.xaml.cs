@@ -16,6 +16,7 @@ using Telegram.ViewModels;
 using Telegram.ViewModels.Settings;
 using Telegram.Views.Popups;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 
 namespace Telegram.Controls.Chats
@@ -160,6 +161,7 @@ namespace Telegram.Controls.Chats
             else if (args.Item is ChatThemeViewModel theme)
             {
                 content.Update(theme, _viewModel.ChatId);
+                AutomationProperties.SetName(args.ItemContainer, theme.ToName());
                 args.Handled = true;
             }
         }

@@ -323,13 +323,7 @@ namespace Telegram.Controls
             if (args.Item is ChatThemeViewModel theme)
             {
                 content.Update(theme);
-                AutomationProperties.SetName(args.ItemContainer, theme.Type switch
-                {
-                    ChatThemeEmoji emoji => emoji.Name,
-                    ChatThemeGift gift => gift.GiftTheme.Gift.ToName(),
-                    _ => Strings.ChatNoTheme
-                });
-
+                AutomationProperties.SetName(args.ItemContainer, theme.ToName());
                 args.Handled = true;
             }
         }
