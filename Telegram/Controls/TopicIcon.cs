@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Runtime.CompilerServices;
 using Telegram.Common;
 using Telegram.Converters;
 using Telegram.Services;
@@ -155,6 +156,19 @@ namespace Telegram.Controls
                 IconPath.Stroke = GetStroke(index);
                 IconText.Text = InitialNameStringConverter.Convert(_name);
             }
+        }
+
+        private void UpdateTemplateChild<T>(ref T element, bool visible, [CallerArgumentExpression("element")] string name = null)
+            where T : UIElement
+        {
+            if (visible)
+            {
+                LoadTemplateChild(ref element, name);
+            }
+
+            element?.Visibility = visible
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
 
         #region ReplacementColor
