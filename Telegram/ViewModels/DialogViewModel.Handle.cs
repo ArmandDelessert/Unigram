@@ -1412,7 +1412,7 @@ namespace Telegram.ViewModels
                 {
                     // Service messages can be sent too - a wallet transfer is one - and show it.
                     service.UpdateMessage(message);
-                }, newMessageId: update.Message.Id);
+                }, newMessage: update.Message);
             }
         }
 
@@ -1452,7 +1452,7 @@ namespace Telegram.ViewModels
                 (service, message) =>
                 {
                     service.UpdateMessage(message);
-                }, newMessageId: update.Message.Id);
+                }, newMessage: update.Message);
             }
         }
 
@@ -1591,7 +1591,7 @@ namespace Telegram.ViewModels
             }
         }
 
-        private void Handle(long chatId, long messageId, Func<MessageViewModel, bool> update, Action<MessageBubble, MessageViewModel> action1 = null, Action<MessageService, MessageViewModel> action2 = null, long? newMessageId = null)
+        private void Handle(long chatId, long messageId, Func<MessageViewModel, bool> update, Action<MessageBubble, MessageViewModel> action1 = null, Action<MessageService, MessageViewModel> action2 = null, Message newMessage = null)
         {
             BeginOnUIThread(() =>
             {
@@ -1599,6 +1599,13 @@ namespace Telegram.ViewModels
 
                 if (Items.TryGetValue(key, out var message))
                 {
+                    // When the rest of an album is deleted before it's sent, the only message left
+                    // comes back without an album, and nothing would find the bubble by album id.
+                    if (newMessage?.MediaAlbumId == 0 && message.Content is MessageAlbum { Messages.Count: 1 } ungrouped)
+                    {
+                        message = ReplaceAlbum(message, ungrouped.Messages[0]);
+                    }
+
                     if (_groupedMessages.TryGetValue(message.MediaAlbumId, out MessageViewModel albumMessage))
                     {
                         if (albumMessage.Content is MessageAlbum album && album.Messages.TryGetValue(messageId, out MessageViewModel child))
@@ -1606,7 +1613,7 @@ namespace Telegram.ViewModels
                             update?.Invoke(child);
 
                             // UpdateMessageSendSucceeded changes the message id
-                            if (messageId != child.Id && newMessageId.HasValue)
+                            if (messageId != child.Id && newMessage != null)
                             {
                                 album.Messages.Remove(messageId);
                                 album.Messages.Add(child);
@@ -1628,7 +1635,7 @@ namespace Telegram.ViewModels
                         // if this is coming from UpdateMessageSendSucceded,
                         // but we already have a message with the new ID there was a race condition:
                         // in this case we just delete the temporary message and that's it.
-                        if (newMessageId.HasValue && newMessageId != messageId && Items.TryGetValue(GetKey(chatId, newMessageId.Value), out MessageViewModel duplicate))
+                        if (newMessage != null && newMessage.Id != messageId && Items.TryGetValue(GetKey(chatId, newMessage.Id), out MessageViewModel duplicate))
                         {
                             Items.Remove(duplicate);
                         }
@@ -1653,13 +1660,13 @@ namespace Telegram.ViewModels
                         }
                     }
 
-                    if (messageId != message.Id && newMessageId.HasValue)
+                    if (messageId != message.Id && newMessage != null)
                     {
                         Items.UpdateMessageSendSucceeded(messageId, message);
                         Delegate?.UpdateMessageSendSucceeded(messageId, message);
                     }
 
-                    if (newMessageId.HasValue)
+                    if (newMessage != null)
                     {
                         PlaySound(true);
                     }
@@ -1725,6 +1732,21 @@ namespace Telegram.ViewModels
                     action2(service);
                 }
             });
+        }
+
+        private MessageViewModel ReplaceAlbum(MessageViewModel album, MessageViewModel message)
+        {
+            // Replies are only resolved for the album itself.
+            message.ReplyToItem = album.ReplyToItem;
+            message.ReplyToState = album.ReplyToState;
+            message.AnimationState = MessageAnimationState.None;
+
+            _groupedMessages.TryRemove(album.MediaAlbumId, out _);
+
+            Items.Remove(album);
+            InsertMessageInOrder(message);
+
+            return message;
         }
 
         private void InsertMessage(MessageViewModel message, long oldMessageId = 0)
