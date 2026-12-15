@@ -1661,6 +1661,12 @@ namespace Telegram.Services.Calls
 
             Dispose();
 
+            if (_inputGroupCall is InputGroupCallMessage invitation)
+            {
+                // Or whoever sent it keeps calling.
+                ClientService.Send(new DeclineGroupCallInvitation(invitation.ChatId, invitation.MessageId));
+            }
+
             // Closes the window, which checks IsClosed. Raised by hand because no update will.
             Volatile.Read(ref JoinedStateChanged)?.Invoke(this, new VoipGroupCallJoinedStateChangedEventArgs(false, false));
 

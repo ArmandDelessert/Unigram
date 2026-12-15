@@ -41,6 +41,7 @@ namespace Telegram.Services
                 .Subscribe<UpdateNewGroupCallMessage>(Handle)
                 .Subscribe<UpdateNewGroupCallPaidReaction>(Handle)
                 .Subscribe<UpdateLiveStoryTopDonors>(Handle)
+                .Subscribe<UpdateNewMessage>(Handle)
                 .Subscribe<UpdateMessageContent>(Handle)
                 .Subscribe<UpdateDeleteMessages>(Handle);
         }
@@ -154,6 +155,14 @@ namespace Telegram.Services
         public void Handle(UpdateLiveStoryTopDonors update)
         {
             Aggregator.Publish(update, EventType.GroupCall, update.GroupCallId);
+        }
+
+        public void Handle(UpdateNewMessage update)
+        {
+            if (update.Message.Content is MessageGroupCall content)
+            {
+                LifetimeService.Current.Voip.Handle(ClientService, update.Message, content);
+            }
         }
 
         public void Handle(UpdateMessageContent update)

@@ -9955,11 +9955,13 @@
                         <TextBlock x:Name="PrevPart"
                                    x:Load="False"
                                    TextAlignment="{TemplateBinding TextAlignment}"
+                                   TextTrimming="CharacterEllipsis"
                                    FontSize="{TemplateBinding FontSize}"
                                    Foreground="{TemplateBinding Foreground}"
                                    Typography.NumeralAlignment="Tabular" />
                         <TextBlock x:Name="NextPart"
                                    TextAlignment="{TemplateBinding TextAlignment}"
+                                   TextTrimming="CharacterEllipsis"
                                    FontSize="{TemplateBinding FontSize}"
                                    Foreground="{TemplateBinding Foreground}"
                                    Typography.NumeralAlignment="Tabular" />

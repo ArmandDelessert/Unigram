@@ -174,6 +174,176 @@ namespace Telegram.Services.Calls
             Update(call, state);
         }
 
+        /// <summary>
+        /// An invitation to a group call, which rings as a call from whoever sent it. Accepting it
+        /// turns this into the group call, the way the other party upgrading a private call does.
+        /// </summary>
+        /// <param name="title">Who is in the group call, or null to use the name of the user.</param>
+        /// <param name="timeout">How long it still has to ring.</param>
+        public VoipCall(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator, long userId, Message message, MessageGroupCall content, string title, TimeSpan timeout)
+            : base(clientService, settingsService, aggregator)
+        {
+            IsVideo = content.IsVideo;
+            UserId = userId;
+            UniqueId = content.UniqueId;
+
+            _title = title;
+            _invitations = new List<InputGroupCallMessage>
+            {
+                new InputGroupCallMessage(message.ChatId, message.Id)
+            };
+
+            // Nothing on the server ends the ringing.
+            _ringTimeout = new Timer(OnRingTimeout, null, timeout, Timeout.InfiniteTimeSpan);
+
+            Update(CreateInvitationCall(new CallStatePending(true, true)), VoipState.Ringing);
+        }
+
+        #region Invitation
+
+        private readonly string _title;
+        private readonly Timer _ringTimeout;
+
+        // The same call can be joined from any of them: more than one participant can invite the
+        // same user. Only touched under VoipCoordinator's lock, or once this is no longer its
+        // active call.
+        private readonly List<InputGroupCallMessage> _invitations;
+
+        /// <summary>
+        /// True if this is an invitation to a group call: TDLib has no call for it, only messages.
+        /// </summary>
+        public bool IsInvitation => _invitations != null;
+
+        /// <summary>
+        /// Unique identifier of the group call this is an invitation to.
+        /// </summary>
+        public long UniqueId { get; }
+
+        public InputGroupCallMessage Invitation => _invitations[0];
+
+        public bool HasInvitation(long chatId, long messageId)
+        {
+            return IndexOfInvitation(chatId, messageId) != -1;
+        }
+
+        public void AddInvitation(long chatId, long messageId)
+        {
+            if (IndexOfInvitation(chatId, messageId) == -1)
+            {
+                _invitations.Add(new InputGroupCallMessage(chatId, messageId));
+            }
+        }
+
+        /// <returns>True if it was the last one, so there is nothing left to ring for.</returns>
+        public bool RemoveInvitation(long chatId, long messageId)
+        {
+            var index = IndexOfInvitation(chatId, messageId);
+            if (index == -1)
+            {
+                return false;
+            }
+
+            // Kept when it is the last, for whoever still reads Invitation.
+            if (_invitations.Count == 1)
+            {
+                return true;
+            }
+
+            _invitations.RemoveAt(index);
+            return false;
+        }
+
+        public void DeclineInvitations()
+        {
+            if (_invitations == null)
+            {
+                return;
+            }
+
+            foreach (var invitation in _invitations)
+            {
+                ClientService.Send(new DeclineGroupCallInvitation(invitation.ChatId, invitation.MessageId));
+            }
+        }
+
+        public void BeginAcceptInvitation()
+        {
+            lock (_upgradeLock)
+            {
+                _isUpgrading = true;
+            }
+        }
+
+        /// <summary>
+        /// Goes through the states of a private call that is answered and then upgraded.
+        /// </summary>
+        /// <remarks>
+        /// Not under VoipCoordinator's lock, which the UI thread takes too: this can open the camera.
+        /// </remarks>
+        /// <returns>As <see cref="BeginUpgrade"/>, with the camera on only if the invitation was
+        /// answered with video.</returns>
+        public VoipCaptureBase CompleteAcceptInvitation()
+        {
+            var state = IsVideo
+                ? VoipVideoState.Active
+                : VoipVideoState.Inactive;
+
+            if (_videoState != state)
+            {
+                SetVideoState(state);
+            }
+
+            var capture = DetachCapture();
+
+            Update(CreateInvitationCall(new CallStateExchangingKeys()), VoipState.Connecting);
+            EndInvitation(new CallDiscardReasonUpgradeToGroupCall(string.Empty));
+
+            return capture;
+        }
+
+        public void EndInvitation(CallDiscardReason reason)
+        {
+            Update(CreateInvitationCall(new CallStateDiscarded(reason, false, false, false)), VoipState.Discarded);
+        }
+
+        private Call CreateInvitationCall(CallState state)
+        {
+            return new Call(0, UniqueId, UserId, false, IsVideo, state);
+        }
+
+        private int IndexOfInvitation(long chatId, long messageId)
+        {
+            for (int i = 0; i < _invitations.Count; i++)
+            {
+                if (_invitations[i].ChatId == chatId && _invitations[i].MessageId == messageId)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private void OnRingTimeout(object state)
+        {
+            // Not Discard: answered at the last moment, that would end the group call.
+            LifetimeService.Current.Voip.DeclineInvitation(this);
+        }
+
+        #endregion
+
+        public string GetTitle()
+        {
+            if (_title != null)
+            {
+                return _title;
+            }
+
+            return ClientService.TryGetUser(UserId, out User user)
+                ? user.FullName()
+                : string.Empty;
+        }
+
         private readonly Queue<byte[]> _signalingData = new();
 
         private readonly object _managerLock = new();
@@ -339,12 +509,22 @@ namespace Telegram.Services.Calls
                 media |= VoipPhoneCallMedia.Video;
             }
 
-            if (_systemCall != null)
+            var systemCall = _systemCall;
+            if (systemCall == null)
             {
-                _systemCall.NotifyCallAccepted(media);
+                Accept();
+                return;
             }
-            else
+
+            try
             {
+                systemCall.NotifyCallAccepted(media);
+            }
+            catch (Exception ex)
+            {
+                // Thrown when the system doesn't have the call any more, or has it as answered
+                // already; accepting it again does nothing.
+                Logger.Error(ex);
                 Accept();
             }
         }
@@ -363,6 +543,12 @@ namespace Telegram.Services.Calls
             // NotifyCallActive causes the main app window to be focused
             // We call it immediately, so that the focus can move to the call window.
             _systemCall?.TryNotifyCallActive();
+
+            if (IsInvitation)
+            {
+                LifetimeService.Current.Voip.AcceptInvitation(this);
+                return;
+            }
 
             ClientService.Send(new AcceptCall(Id, VoipManager.Protocol.ToTd()));
 
@@ -388,6 +574,12 @@ namespace Telegram.Services.Calls
             {
                 // The call itself is already over; what's left to end is the group call.
                 groupCall?.Discard();
+                return;
+            }
+
+            if (IsInvitation)
+            {
+                LifetimeService.Current.Voip.DiscardInvitation(this);
                 return;
             }
 
@@ -904,6 +1096,13 @@ namespace Telegram.Services.Calls
 
         private void TransitionToConnecting()
         {
+            if (IsInvitation)
+            {
+                // The group call is about to replace this one, and opens the window itself if the
+                // ringing didn't need one.
+                return;
+            }
+
             SoundEffects.Play(SoundEffect.VoipConnecting);
 
             if (_systemCall == null || IsOutgoing)
@@ -1029,7 +1228,8 @@ namespace Telegram.Services.Calls
 
             lock (_managerLock)
             {
-                if (IsVideo && _camera == null)
+                // Not once a group call has taken this over, along with the camera.
+                if (IsVideo && _camera == null && !_isUpgrading)
                 {
                     _camera = new VoipVideoCapture(_videoInputId);
                     _camera.FatalErrorOccurred += OnFatalErrorOccurred;
@@ -1079,6 +1279,8 @@ namespace Telegram.Services.Calls
         /// rather than stopping it.</param>
         private void DisposeImpl(bool keepEngine = false)
         {
+            _ringTimeout?.Dispose();
+
             if (_systemCall != null)
             {
                 _systemCall.EndRequested -= OnEndRequested;
@@ -1254,8 +1456,8 @@ namespace Telegram.Services.Calls
                         // TODO: this moves the focus from the call window to the main window :(
                         _systemCall = _coordinator.RequestNewIncomingCall(
                             $"{user.Id}",
-                            user.FullName(),
-                            user.PhoneNumber,
+                            GetTitle(),
+                            IsInvitation ? Strings.ConferenceCallIncoming : user.PhoneNumber,
                             GetPhoto(user),
                             Strings.AppName,
                             new Uri(AppPaths.GetInstalledPath("Assets\\Logos\\LockScreenLogo.png")),

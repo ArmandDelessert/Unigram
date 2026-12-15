@@ -129,7 +129,7 @@ namespace Telegram.Views.Calls
 
             if (call.ClientService.TryGetUser(call.UserId, out User user))
             {
-                Title.Text = user.FullName();
+                Title.Text = call.GetTitle();
                 Photo.Source = ProfilePictureSource.User(call.ClientService, user);
 
                 RemoteAudioOff.Text = string.Format(Strings.VoipUserMicrophoneIsOff, user.FirstName);
@@ -262,6 +262,23 @@ namespace Telegram.Views.Calls
                 return;
             }
 
+            if (args.State < VoipState.HangingUp)
+            {
+                var ringing = args.State == VoipState.Ringing && !_call.IsOutgoing;
+
+                RingingButtons.Visibility = ringing
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                ActiveButtons.Visibility = ringing
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+            }
+            else
+            {
+                // Declined or missed: the buttons stay as they are while the window closes.
+                Accept.IsEnabled = false;
+            }
+
             if (args.State == VoipState.Ready)
             {
                 Screen.IsEnabled = args.ReadyState == VoipReadyState.Established || _call.Duration > 0;
@@ -295,7 +312,9 @@ namespace Telegram.Views.Calls
                 {
                     VoipState.Requesting => Strings.VoipRequesting,
                     VoipState.Waiting => Strings.VoipWaiting,
-                    VoipState.Ringing => Strings.VoipRinging,
+                    VoipState.Ringing => _call.IsInvitation
+                        ? Strings.ConferenceCallIncoming
+                        : Strings.VoipRinging,
                     VoipState.Connecting => Strings.VoipConnecting,
                     //VoipState.HangingUp => Strings.VoipHangingUp,
                     _ => _call.Duration.ToDuration(),
@@ -1066,9 +1085,22 @@ namespace Telegram.Views.Calls
             }
         }
 
-        private void TempAccept_Click(object sender, RoutedEventArgs e)
+        private async void Accept_Click(object sender, RoutedEventArgs e)
         {
-            _call.Accept(false);
+            Accept.IsEnabled = false;
+
+            var permissions = await MediaDevicePermissions.CheckAccessAsync(XamlRoot, MediaDeviceAccess.Audio, PopupTheme);
+            if (permissions == false)
+            {
+                Accept.IsEnabled = true;
+                return;
+            }
+
+            // The call can have ended while the permission was being asked for.
+            if (_call.State is CallStatePending)
+            {
+                _call.Accept(_call.IsVideo);
+            }
         }
 
         private void Discard_Click(object sender, RoutedEventArgs e)

@@ -71,7 +71,7 @@
                 <controls:SlideTextBlock x:Name="Title"
                                          TextAlignment="Center"
                                          HorizontalAlignment="Center"
-                                         Margin="0,8,0,4"
+                                         Margin="12,8,12,4"
                                          FontSize="24" />
 
                 <controls:SlideTextBlock x:Name="State"
@@ -234,6 +234,53 @@
                 <TextBlock Text="{CustomResource VoipEnd2}"
                            TextAlignment="Center"
                            Grid.Column="3"
+                           Grid.Row="1" />
+            </Grid>
+
+            <Grid x:Name="RingingButtons"
+                  Visibility="Collapsed"
+                  HorizontalAlignment="Center"
+                  ColumnSpacing="48"
+                  RowSpacing="4"
+                  Margin="0,4,0,12">
+                <Grid.RowDefinitions>
+                    <RowDefinition />
+                    <RowDefinition />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Border Background="{ThemeResource DangerButtonBackground}"
+                        HorizontalAlignment="Center"
+                        CornerRadius="24">
+                    <controls:GlyphButton Click="Discard_Click"
+                                          Content="{CustomResource DeclineCall}"
+                                          Glyph="&#xEA1F;"
+                                          FontSize="24"
+                                          CornerRadius="0"
+                                          Padding="0" />
+                </Border>
+                <Border Background="#33C659"
+                        HorizontalAlignment="Center"
+                        CornerRadius="24"
+                        Grid.Column="1">
+                    <controls:GlyphButton x:Name="Accept"
+                                          Click="Accept_Click"
+                                          Content="{CustomResource AcceptCall}"
+                                          Glyph="&#xE91B;"
+                                          FontSize="24"
+                                          CornerRadius="0"
+                                          Padding="0" />
+                </Border>
+
+                <TextBlock Text="{CustomResource DeclineCall}"
+                           TextAlignment="Center"
+                           Grid.Row="1" />
+
+                <TextBlock Text="{CustomResource AcceptCall}"
+                           TextAlignment="Center"
+                           Grid.Column="1"
                            Grid.Row="1" />
             </Grid>
         </StackPanel>

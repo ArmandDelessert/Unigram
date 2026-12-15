@@ -59,7 +59,19 @@ namespace Telegram.Services
                 var same = await IsSameCallAsync(activeCall, clientService, source);
                 if (same)
                 {
-                    activeCall.Show(navigation);
+                    if (activeCall is VoipCall { IsInvitation: true } invitation)
+                    {
+                        // Joining from the message that is ringing.
+                        if (invitation.State is CallStatePending)
+                        {
+                            invitation.Accept(invitation.IsVideo);
+                        }
+                    }
+                    else
+                    {
+                        activeCall.Show(navigation);
+                    }
+
                     return true;
                 }
 
@@ -98,14 +110,18 @@ namespace Telegram.Services
             }
         }
 
-        private static async Task<bool> IsSameCallAsync(VoipCallBase activeCall, IClientService clientService, object source)
+        private async Task<bool> IsSameCallAsync(VoipCallBase activeCall, IClientService clientService, object source)
         {
             if (activeCall.ClientService != clientService)
             {
                 return false;
             }
 
-            if (activeCall is VoipCall privateCall)
+            if (activeCall is VoipCall { IsInvitation: true } invitation)
+            {
+                return source is InputGroupCallMessage ringing && IsRinging(clientService, ringing.ChatId, ringing.MessageId);
+            }
+            else if (activeCall is VoipCall privateCall)
             {
                 return source is User user && user.Id == privateCall.UserId;
             }
@@ -148,7 +164,7 @@ namespace Telegram.Services
         {
             if (call is VoipCall privateCall)
             {
-                return await GetNameAsync(call.ClientService, call.ClientService.GetUser(privateCall.UserId));
+                return privateCall.GetTitle();
             }
             else if (call is VoipGroupCall { Chat: null } groupCall)
             {
@@ -619,7 +635,7 @@ namespace Telegram.Services
                         changed = true;
                     }
                 }
-                else if (_activeCall is VoipCall privateCall && privateCall.Id == update.Call.Id)
+                else if (_activeCall is VoipCall privateCall && privateCall.Id == update.Call.Id && privateCall.ClientService == clientService)
                 {
                     if (state is VoipState.HangingUp or VoipState.Discarded or VoipState.Error)
                     {
@@ -647,7 +663,7 @@ namespace Telegram.Services
                     {
                         // _activeCall stays on the ended call until the group call replaces it,
                         // so a call arriving in between is still turned away as busy.
-                        UpgradeToGroupCall(clientService, privateCall, upgrade.InviteLink, capture);
+                        UpgradeToGroupCall(clientService, privateCall, new InputGroupCallLink(upgrade.InviteLink), capture);
                     }
                     else if (state is VoipState.Discarded or VoipState.Error)
                     {
@@ -733,7 +749,7 @@ namespace Telegram.Services
             return true;
         }
 
-        private void UpgradeToGroupCall(IClientService clientService, VoipCall privateCall, string inviteLink, VoipCaptureBase capture)
+        private void UpgradeToGroupCall(IClientService clientService, VoipCall privateCall, InputGroupCall inputGroupCall, VoipCaptureBase capture)
         {
             // Off the update thread, as the other group call constructors are: building the
             // group call starts its engine.
@@ -748,7 +764,7 @@ namespace Telegram.Services
                         var settings = clientService.Session.Resolve<ISettingsService>();
                         var aggregator = clientService.Session.Resolve<IEventAggregator>();
 
-                        groupCall = privateCall.CompleteUpgrade(() => new VoipGroupCall(clientService, settings, aggregator, null, new InputGroupCallLink(inviteLink), privateCall, capture));
+                        groupCall = privateCall.CompleteUpgrade(() => new VoipGroupCall(clientService, settings, aggregator, null, inputGroupCall, privateCall, capture));
                         SetActiveCall(groupCall);
                     }
                 }
@@ -758,11 +774,203 @@ namespace Telegram.Services
                     // Hung up during the hand-over: nothing took the capture or the engine.
                     capture?.Stop();
                     privateCall.EndHandover();
+                    privateCall.DeclineInvitations();
                 }
 
                 PublishActiveCall();
             });
         }
+
+        #region Invitations
+
+        /// <summary>
+        /// Rings for an invitation to a group call, which comes as a message in the private chat
+        /// with the user who sent it.
+        /// </summary>
+        public void Handle(IClientService clientService, Message message, MessageGroupCall content)
+        {
+            if (message.IsOutgoing || HasEnded(content) || !clientService.Options.CanAcceptCalls)
+            {
+                return;
+            }
+
+            if (message.SenderId is not MessageSenderUser sender)
+            {
+                return;
+            }
+
+            // Received late, after being offline: they have stopped calling by now.
+            var timeout = VoipGroupCallInvitations.RingTimeout - TimeSpan.FromSeconds(Math.Max(0, clientService.UnixTime - message.Date));
+            if (timeout <= TimeSpan.Zero)
+            {
+                return;
+            }
+
+            lock (_activeLock)
+            {
+                if (_activeCall is VoipCall { IsInvitation: true } invitation && invitation.UniqueId == content.UniqueId && invitation.ClientService == clientService)
+                {
+                    // Someone else in the same call. Once accepted there is nothing left to answer.
+                    if (!invitation.IsUpgrading)
+                    {
+                        invitation.AddInvitation(message.ChatId, message.Id);
+                    }
+
+                    return;
+                }
+                else if (_activeCall is VoipGroupCall groupCall && groupCall.UniqueId == content.UniqueId && groupCall.ClientService == clientService)
+                {
+                    return;
+                }
+                else if (_activeCall != null)
+                {
+                    // Line is busy
+                    clientService.Send(new DeclineGroupCallInvitation(message.ChatId, message.Id));
+                    return;
+                }
+
+                var settings = clientService.Session.Resolve<ISettingsService>();
+                var aggregator = clientService.Session.Resolve<IEventAggregator>();
+                var title = GetInvitationTitle(clientService, sender, content);
+
+                SetActiveCall(new VoipCall(clientService, settings, aggregator, sender.UserId, message, content, title, timeout));
+            }
+
+            PublishActiveCall();
+        }
+
+        private static bool HasEnded(MessageGroupCall content)
+        {
+            return content.IsActive || content.WasMissed || content.Duration > 0;
+        }
+
+        private static string GetInvitationTitle(IClientService clientService, MessageSenderUser sender, MessageGroupCall content)
+        {
+            var senders = new List<MessageSender> { sender };
+
+            foreach (var participant in content.OtherParticipantIds)
+            {
+                if (participant is MessageSenderUser user && (user.UserId == sender.UserId || user.UserId == clientService.Options.MyId))
+                {
+                    continue;
+                }
+
+                senders.Add(participant);
+            }
+
+            return senders.Count > 1
+                ? GetNames(clientService, senders, senders.Count)
+                : null;
+        }
+
+        /// <summary>
+        /// True if the message is the invitation the active call is ringing for.
+        /// </summary>
+        public bool IsRinging(IClientService clientService, Message message)
+        {
+            return IsRinging(clientService, message.ChatId, message.Id);
+        }
+
+        private bool IsRinging(IClientService clientService, long chatId, long messageId)
+        {
+            lock (_activeLock)
+            {
+                return _activeCall is VoipCall { IsInvitation: true } invitation
+                    && invitation.ClientService == clientService
+                    && invitation.HasInvitation(chatId, messageId);
+            }
+        }
+
+        public void AcceptInvitation(VoipCall call)
+        {
+            // Called by the window and by the system call; ending the latter can block.
+            ThreadPool.QueueUserWorkItem(state =>
+            {
+                InputGroupCallMessage invitation;
+
+                lock (_activeLock)
+                {
+                    if (_activeCall != call || call.IsUpgrading)
+                    {
+                        return;
+                    }
+
+                    invitation = call.Invitation;
+                    call.BeginAcceptInvitation();
+                }
+
+                var capture = call.CompleteAcceptInvitation();
+                UpgradeToGroupCall(call.ClientService, call, invitation, capture);
+            });
+        }
+
+        /// <summary>
+        /// Declines an invitation that is ringing, or leaves the group call it was accepted into.
+        /// </summary>
+        public void DiscardInvitation(VoipCall call)
+        {
+            ThreadPool.QueueUserWorkItem(state =>
+            {
+                DeclineInvitation(call);
+
+                // Accepted just before: it knows what to end by now.
+                if (call.IsUpgrading)
+                {
+                    call.Discard();
+                }
+            });
+        }
+
+        /// <summary>
+        /// Declines an invitation, unless it has been accepted.
+        /// </summary>
+        public void DeclineInvitation(VoipCall call)
+        {
+            lock (_activeLock)
+            {
+                if (_activeCall != call || call.IsUpgrading)
+                {
+                    return;
+                }
+
+                SetActiveCall(null);
+            }
+
+            call.DeclineInvitations();
+            call.EndInvitation(new CallDiscardReasonHungUp());
+
+            PublishActiveCall();
+        }
+
+        // Accepted or declined on another device, or canceled by whoever sent it.
+        private void RemoveInvitation(IClientService clientService, long chatId, long messageId)
+        {
+            VoipCall invitation;
+
+            lock (_activeLock)
+            {
+                invitation = _activeCall as VoipCall;
+
+                if (invitation == null || !invitation.IsInvitation || invitation.IsUpgrading || invitation.ClientService != clientService)
+                {
+                    return;
+                }
+
+                var last = invitation.RemoveInvitation(chatId, messageId);
+                if (last is false)
+                {
+                    return;
+                }
+
+                SetActiveCall(null);
+            }
+
+            invitation.EndInvitation(new CallDiscardReasonHungUp());
+
+            PublishActiveCall();
+        }
+
+        #endregion
 
         /// <summary>
         /// For a call that ends without TDLib reporting it: a group call not bound to a chat that
@@ -940,13 +1148,18 @@ namespace Telegram.Services
             return true;
         }
 
-        // These two come for every chat, so they don't take the lock: the invitations have their own,
-        // and ignore messages they don't know, as they do everything once their call has ended.
+        // These two come for every chat, so they don't take the lock unless an invitation is ringing:
+        // those of a group call have their own, and ignore messages they don't know, as they do
+        // everything once their call has ended.
         public void Handle(IClientService clientService, UpdateMessageContent update, MessageGroupCall content)
         {
             if (Volatile.Read(ref _activeCall) is VoipGroupCall groupCall && groupCall.ClientService == clientService)
             {
                 groupCall.Invitations.UpdateMessageContent(update.ChatId, update.MessageId, content);
+            }
+            else if (Volatile.Read(ref _activeCall) is VoipCall { IsInvitation: true } && HasEnded(content))
+            {
+                RemoveInvitation(clientService, update.ChatId, update.MessageId);
             }
         }
 
@@ -955,6 +1168,13 @@ namespace Telegram.Services
             if (Volatile.Read(ref _activeCall) is VoipGroupCall groupCall && groupCall.ClientService == clientService)
             {
                 groupCall.Invitations.UpdateDeleteMessages(update.ChatId, update.MessageIds);
+            }
+            else if (Volatile.Read(ref _activeCall) is VoipCall { IsInvitation: true })
+            {
+                foreach (var messageId in update.MessageIds)
+                {
+                    RemoveInvitation(clientService, update.ChatId, messageId);
+                }
             }
         }
 

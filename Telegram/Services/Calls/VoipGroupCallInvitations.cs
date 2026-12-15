@@ -25,7 +25,7 @@ namespace Telegram.Services.Calls
     public partial class VoipGroupCallInvitations
     {
         // The server edits the message when the ringing ends; this is for an edit that never comes.
-        private static readonly TimeSpan RingTimeout = TimeSpan.FromSeconds(90);
+        public static readonly TimeSpan RingTimeout = TimeSpan.FromSeconds(90);
 
         // Nobody has to answer: their app joins by itself.
         private static readonly TimeSpan ExpectedTimeout = TimeSpan.FromSeconds(30);

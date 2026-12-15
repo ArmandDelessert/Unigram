@@ -545,6 +545,13 @@ namespace Telegram.Services
 
         private async Task ProcessNewMessage(int groupId, NotificationGroupType groupType, int id, Message message, bool showPreview, DateTime date, long soundId, bool silent)
         {
+            if (message.Content is MessageGroupCall && LifetimeService.Current.Voip.IsRinging(_clientService, message))
+            {
+                // The incoming call is the notification.
+                Forget(id);
+                return;
+            }
+
             var chat = _clientService.GetChat(message.ChatId);
             if (chat == null)
             {
