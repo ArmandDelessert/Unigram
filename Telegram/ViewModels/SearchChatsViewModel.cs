@@ -426,7 +426,11 @@ namespace Telegram.ViewModels
             {
                 foreach (var chat in ClientService.GetChats(chats.ChatIds))
                 {
-                    temp.Add(chat);
+                    // Not the tracker, which would then hide them from the groups below.
+                    if (Options.Allow(ClientService, chat))
+                    {
+                        temp.Add(chat);
+                    }
                 }
             }
 

@@ -13855,6 +13855,32 @@
   <string name="VoipConferenceShareLink">Invite via Link</string>
   <string name="ConferenceClosed">Group chat has been ended.</string>
   <string name="VoipInConferenceCallBranding">Telegram Group Call</string>
+  <string name="VoipConferenceAddPeople">Add Member</string>
+  <string name="ConferenceCalling">calling...</string>
+  <string name="Invited">invited</string>
+  <string name="GroupCallStopCallingInvite">Stop Calling</string>
+  <string name="GroupCallDiscardInvite">Cancel Invite</string>
+  <string name="CallInviteMembersButton">Call</string>
+  <string name="CallInviteViaLinkTitle">Invite via Link</string>
+  <string name="InviteCallRestrictedUsersOne">**{0}** restricts calling them. You can send them an invite link to this call instead.</string>
+  <string name="InviteCallRestrictedUsers_one">**{0} user** restricts calling them. You can send them an invite link to this call instead.</string>
+  <string name="InviteCallRestrictedUsers_other">**{0} users** restrict calling them. You can send them an invite link to this call instead.</string>
+  <string name="InviteLinkSentSingle">Invite link sent to **{0}**.</string>
+  <string name="InviteLinkSent_one">Invite link sent to {0} user.</string>
+  <string name="InviteLinkSent_other">Invite link sent to {0} users.</string>
+  <string name="ConferenceCallWithVideo">Join with camera on</string>
+  <string name="VoipGroupInviteAlreadyParticipant">The selected user is already in this video chat.</string>
+  <string name="InviteCallMessagePremiumBlockedOne">**{0}** only accepts messages and invitations to calls from Contacts and **Premium** users.</string>
+  <string name="InviteCallMessagePremiumBlockedTwo">**{0}** and **{1}** only accept messages and invitations to calls from Contacts and **Premium** users.</string>
+  <string name="InviteCallMessagePremiumBlockedThree">**{0}**, **{1}** and **{2}** only accept invitations to calls from Contacts and **Premium** users.</string>
+  <string name="InviteCallMessagePremiumBlockedMany_other">**{1}**, **{2}** and **{0}** more people only accept messages and invitations to calls from Contacts and **Premium** users.</string>
+
+  <!--NOT FINAL: the export has no text for someone the owner removed from a call. Replace with the
+      final strings once they ship, and remove this block.-->
+  <string name="InviteCallBannedUsersOne">**{0}** was removed from this call. Only its owner can invite them back.</string>
+  <string name="InviteCallBannedUsers_one">**{0} user** was removed from this call. Only its owner can invite them back.</string>
+  <string name="InviteCallBannedUsers_other">**{0} users** were removed from this call. Only its owner can invite them back.</string>
+
   <string name="WelcomeMessageHint_one">New members will see this message\nwhen they join</string>
   <string name="WelcomeMessageHint_other">New members will see these messages\nwhen they join</string>
 

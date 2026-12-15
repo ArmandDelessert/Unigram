@@ -353,6 +353,15 @@ namespace Telegram.ViewModels
 
                     Title = Strings.NewCall;
                     break;
+                case ChooseChatsConfigurationInviteToGroupCall inviteToGroupCall:
+                    SelectionMode = ListViewSelectionMode.Multiple;
+                    Options = new ChooseChatsOptionsInviteToGroupCall(inviteToGroupCall.Call);
+                    PrimaryButtonText = Strings.CallInviteMembersButton;
+                    IsCommentEnabled = false;
+                    IsChatSelection = true;
+
+                    Title = Strings.VoipConferenceAddPeople;
+                    break;
                 case ChooseChatsConfigurationBotAddToChannel:
                     SelectionMode = ListViewSelectionMode.None;
                     Options = ChooseChatsOptions.ChannelsCanPromoteMembers;
@@ -922,7 +931,13 @@ namespace Telegram.ViewModels
             }
             else if (_configuration is ChooseChatsConfigurationCreateGroupCall)
             {
-                Session.Resolve<IVoipService>().CreateGroupCall(NavigationService, Array.Empty<long>());
+                var userIds = chats
+                    .Select(x => ClientService.GetUser(x))
+                    .Where(x => x != null)
+                    .Select(x => x.Id)
+                    .ToList();
+
+                Session.Resolve<IVoipService>().CreateGroupCall(NavigationService, userIds);
             }
             else if (_configuration is ChooseChatsConfigurationBotAddToChannel botAddToChannel)
             {

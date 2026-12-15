@@ -22,6 +22,7 @@ using Telegram.Controls.Views;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
+using Telegram.Services.Calls;
 using Telegram.Td;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
@@ -412,6 +413,39 @@ namespace Telegram.Views.Popups
         }
     }
 
+    public record ChooseChatsOptionsInviteToGroupCall : ChooseChatsOptions
+    {
+        private readonly VoipGroupCall _call;
+
+        public ChooseChatsOptionsInviteToGroupCall(VoipGroupCall call)
+        {
+            _call = call;
+
+            AllowChannelChats = false;
+            AllowGroupChats = false;
+            AllowBotChats = false;
+            AllowSecretChats = false;
+            AllowSelf = false;
+            Mode = ChooseChatsMode.Contacts;
+        }
+
+        public override bool Allow(IClientService clientService, Chat chat)
+        {
+            return chat.Type is ChatTypePrivate
+                && chat.Id != clientService.Options.TelegramServiceNotificationsChatId
+                && clientService.TryGetUser(chat, out User user)
+                && Allow(clientService, user);
+        }
+
+        public override bool Allow(IClientService clientService, User user)
+        {
+            return user.Type is UserTypeRegular
+                && user.Id != clientService.Options.MyId
+                && !_call.Participants.Contains(new MessageSenderUser(user.Id))
+                && !_call.Invitations.IsCalling(user.Id);
+        }
+    }
+
     public record ChooseChatsOptionsRequestChat : ChooseChatsOptions
     {
         public ChooseChatsOptionsRequestChat(ChooseChatsConfigurationRequestChat requestChat)
@@ -552,6 +586,23 @@ namespace Telegram.Views.Popups
     public partial class ChooseChatsConfigurationCreateGroupCall : ChooseChatsConfiguration
     {
 
+    }
+
+    public partial class ChooseChatsConfigurationInviteToGroupCall : ChooseChatsConfiguration
+    {
+        public ChooseChatsConfigurationInviteToGroupCall(VoipGroupCall call)
+        {
+            Call = call;
+        }
+
+        public VoipGroupCall Call { get; }
+
+        public long MaxQuantity => Math.Max(0, Call.ClientService.Options.GroupCallParticipantCountMax - Call.ParticipantCount - Call.Invitations.CallingCount);
+
+        public override bool CanBeSelected(ChooseChatsViewModel viewModel, Chat chat)
+        {
+            return viewModel.Options.Allow(viewModel.ClientService, chat);
+        }
     }
 
     public partial class ChooseChatsConfigurationBotAddToChannel : ChooseChatsConfiguration
@@ -2055,7 +2106,9 @@ namespace Telegram.Views.Popups
             {
                 ChooseChatsConfigurationRequestUsers requestUsers => requestUsers.MaxQuantity,
                 ChooseChatsConfigurationInviteToBot => ChooseChatsConfigurationInviteToBot.MaxQuantity,
-                ChooseChatsConfigurationCreateGroupCall => ViewModel.ClientService.Options.GroupCallParticipantCountMax,
+                // Less the current user, who takes a place as well.
+                ChooseChatsConfigurationCreateGroupCall => ViewModel.ClientService.Options.GroupCallParticipantCountMax - 1,
+                ChooseChatsConfigurationInviteToGroupCall inviteToGroupCall => inviteToGroupCall.MaxQuantity,
                 _ => int.MaxValue
             };
             var maxExceeded = ChatsPanel.SelectedItems.Count > maxQuantity;

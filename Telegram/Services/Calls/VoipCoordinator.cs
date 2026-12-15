@@ -678,6 +678,24 @@ namespace Telegram.Services
             return true;
         }
 
+        // These two come for every chat, so they don't take the lock: the invitations have their own,
+        // and ignore messages they don't know, as they do everything once their call has ended.
+        public void Handle(IClientService clientService, UpdateMessageContent update, MessageGroupCall content)
+        {
+            if (Volatile.Read(ref _activeCall) is VoipGroupCall groupCall && groupCall.ClientService == clientService)
+            {
+                groupCall.Invitations.UpdateMessageContent(update.ChatId, update.MessageId, content);
+            }
+        }
+
+        public void Handle(IClientService clientService, UpdateDeleteMessages update)
+        {
+            if (Volatile.Read(ref _activeCall) is VoipGroupCall groupCall && groupCall.ClientService == clientService)
+            {
+                groupCall.Invitations.UpdateDeleteMessages(update.ChatId, update.MessageIds);
+            }
+        }
+
         private static VoipState ToState(Call call)
         {
             return call.State switch

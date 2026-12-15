@@ -44,6 +44,10 @@ namespace Telegram.Services.Calls
         private IList<long> _inviteUserIds;
 
         private TaskCompletionSource<InputGroupCall> _inputGroupCallTask;
+        private int _creating;
+
+        private readonly TaskCompletionSource<VoipGroupCallInviteResult> _initialInvite;
+        private int _initialInviteTaken;
 
         private MessageSender _alias;
         private MessageSenders _availableAliases;
@@ -108,6 +112,7 @@ namespace Telegram.Services.Calls
             : base(clientService, settingsService, aggregator)
         {
             Participants = new VoipGroupCallParticipants(this);
+            Invitations = new VoipGroupCallInvitations(this);
 
             Duration = groupCall.Duration;
             IsVideoRecorded = groupCall.IsVideoRecorded;
@@ -290,6 +295,7 @@ namespace Telegram.Services.Calls
             : base(clientService, settingsService, aggregator)
         {
             Participants = new VoipGroupCallParticipants(this);
+            Invitations = new VoipGroupCallInvitations(this);
 
             //Duration = groupCall.Duration;
             //IsVideoRecorded = groupCall.IsVideoRecorded;
@@ -387,6 +393,7 @@ namespace Telegram.Services.Calls
             : base(clientService, settingsService, aggregator)
         {
             Participants = new VoipGroupCallParticipants(this);
+            Invitations = new VoipGroupCallInvitations(this);
 
             //Duration = groupCall.Duration;
             //IsVideoRecorded = groupCall.IsVideoRecorded;
@@ -415,6 +422,11 @@ namespace Telegram.Services.Calls
 
             _inviteUserIds = userIds;
             _inputGroupCallTask = new TaskCompletionSource<InputGroupCall>();
+
+            if (userIds.Count > 0)
+            {
+                _initialInvite = new TaskCompletionSource<VoipGroupCallInviteResult>();
+            }
 
             _isScheduled = false;
 
@@ -581,6 +593,26 @@ namespace Telegram.Services.Calls
         /// </summary>
         public VoipGroupCallParticipants Participants { get; }
 
+        /// <summary>
+        /// Whoever was invited from here and hasn't joined yet. Always empty for a call bound to a
+        /// chat.
+        /// </summary>
+        public VoipGroupCallInvitations Invitations { get; }
+
+        /// <summary>
+        /// How the invitations the call was created with went, or null if there are none.
+        /// </summary>
+        public Task<VoipGroupCallInviteResult> InitialInvite => _initialInvite?.Task;
+
+        /// <summary>
+        /// True only once: the window reports <see cref="InitialInvite"/>, and there can be more
+        /// than one in the life of the call.
+        /// </summary>
+        public bool TakeInitialInvite()
+        {
+            return Interlocked.Exchange(ref _initialInviteTaken, 1) == 0;
+        }
+
         public async Task<bool> CanChooseAliasAsync()
         {
             if (Chat == null)
@@ -702,12 +734,21 @@ namespace Telegram.Services.Calls
                         return;
                     }
 
-                    if (_inputGroupCallTask != null)
+                    // A new call has no link until CreateGroupCall answers, and the first attempt
+                    // is what sends it: only a rejoin meanwhile waits, not to create a second call.
+                    if (_inputGroupCall == null && _inputGroupCallTask != null && Interlocked.Exchange(ref _creating, 1) != 0)
                     {
                         await _inputGroupCallTask.Task;
                     }
 
-                    var joinParameters = new GroupCallJoinParameters(ssrc, payload, _manager.IsMuted, _capturer != null);
+                    // Dispose can have run meanwhile, and ends the wait before it clears the field.
+                    var manager = _manager;
+                    if (manager == null || _isClosed)
+                    {
+                        return;
+                    }
+
+                    var joinParameters = new GroupCallJoinParameters(ssrc, payload, manager.IsMuted, _capturer != null);
                     Function request = _inputGroupCall != null
                         ? new JoinGroupCall(_inputGroupCall, joinParameters)
                         : _inviteUserIds != null
@@ -753,11 +794,7 @@ namespace Telegram.Services.Calls
 
                         if (_inviteUserIds != null)
                         {
-                            foreach (var userId in _inviteUserIds)
-                            {
-                                ClientService.Send(new InviteGroupCallParticipant(info.GroupCallId, userId, false));
-                            }
-
+                            InviteInitialUsers(_inviteUserIds);
                             _inviteUserIds = null;
                         }
                     }
@@ -792,6 +829,15 @@ namespace Telegram.Services.Calls
                         InitializeStreamer();
                     }
                 });
+            }
+        }
+
+        private async void InviteInitialUsers(IList<long> userIds)
+        {
+            if (userIds.Count > 0)
+            {
+                var result = await Invitations.InviteAsync(userIds, false);
+                _initialInvite.TrySetResult(result);
             }
         }
 
@@ -1397,6 +1443,11 @@ namespace Telegram.Services.Calls
             _availableAliases = null;
             _availableAliasesTask?.TrySetResult(null);
 
+            // Lets go of a rejoin waiting for a call that will not be created any more.
+            _inputGroupCallTask?.TrySetResult(null);
+
+            Invitations.Close();
+
             _devices.Changed -= OnDeviceChanged;
             _devices.Stop();
 
@@ -1740,8 +1791,16 @@ namespace Telegram.Services.Calls
             MessageSenderId = call.MessageSenderId;
             PaidMessageStarCount = call.PaidMessageStarCount;
             Title = call.Title;
+            IsOwned = call.IsOwned;
+            InviteLink = call.InviteLink;
             UniqueId = call.UniqueId;
             Id = call.Id;
+
+            if (_inputGroupCall is InputGroupCallLink link && !string.IsNullOrEmpty(call.InviteLink) && link.Link != call.InviteLink)
+            {
+                // The owner revoked the link this joined with: a rejoin needs the new one.
+                _inputGroupCall = new InputGroupCallLink(call.InviteLink);
+            }
 
             if (call.IsJoined || call.NeedRejoin || _isScheduled != (call.ScheduledStartDate > 0))
             {
@@ -1775,6 +1834,11 @@ namespace Telegram.Services.Calls
             // off the diff.
             var changed = Participants.Update(participant);
             participant = changed.Participant;
+
+            if (changed.Order.Length > 0 && participant.ParticipantId is MessageSenderUser user)
+            {
+                Invitations.Remove(user.UserId);
+            }
 
             if (participant.IsCurrentUser)
             {

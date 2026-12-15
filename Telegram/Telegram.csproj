@@ -662,6 +662,7 @@
     <Compile Include="Entities\VideoGeneration.cs" />
     <Compile Include="Services\Calls\VoipCallBase.cs" />
     <Compile Include="Services\Calls\VoipCoordinator.cs" />
+    <Compile Include="Services\Calls\VoipGroupCallInvitations.cs" />
     <Compile Include="Services\Calls\VoipGroupCallParticipants.cs" />
     <Compile Include="Services\Calls\VoipCall.cs" />
     <Compile Include="Services\Calls\VoipCallEventArgs.cs" />
