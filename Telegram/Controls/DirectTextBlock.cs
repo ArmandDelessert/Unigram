@@ -322,6 +322,7 @@ namespace Telegram.Controls
             }
 
             ApplyLinkColors();
+            ApplySpoilerColors();
 
             _renderedSize = default;
             InvalidateArrange();
@@ -1033,12 +1034,14 @@ namespace Telegram.Controls
             Invalidate();
         }
 
-        // The text under a spoiler is drawn in nothing. Apart from SetSpoilers, as anything
-        // that colours a range over one has to put it back.
+        // The text under a spoiler is drawn in nothing. Apart from SetSpoilers, as anything that
+        // colours a range has to put it back after: the last colour added wins. Cleared first,
+        // since setting a range again replaces it where it stands, under what came after it.
         private void ApplySpoilerColors()
         {
             for (int i = 0; i < _spoilers?.Count; i++)
             {
+                Layout().ClearColor(_spoilers[i].Offset, _spoilers[i].Length);
                 Layout().SetColor(_spoilers[i].Offset, _spoilers[i].Length, Colors.Transparent);
             }
         }
@@ -1089,6 +1092,9 @@ namespace Telegram.Controls
 
             _spoilers = null;
             _revealed = true;
+
+            // A spoiler over exactly a link took the place of the link's colour.
+            ApplyLinkColors();
 
             for (int i = 0; i < _ranges?.Count; i++)
             {
@@ -1193,6 +1199,7 @@ namespace Telegram.Controls
             _linkColor = HyperlinkColor;
 
             ApplyLinkColors();
+            ApplySpoilerColors();
             UpdateInteraction();
         }
 
@@ -1982,9 +1989,9 @@ namespace Telegram.Controls
             {
                 Layout().ClearColor(_queryOffset, _queryLength);
 
-                ApplySpoilerColors();
                 ApplyLinkColors();
                 ApplyTokens();
+                ApplySpoilerColors();
             }
 
             _queryOffset = offset;
