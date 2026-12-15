@@ -2759,50 +2759,50 @@ namespace Telegram.ViewModels
             }
             else
             {
-                var status = ClientService.GetChatMemberStatus(chat, out _);
-                if (status is ChatMemberStatusLeft)
+                var details = GetCurrentDetails();
+
+                // Read, not consumed: the chat may well be closed again before it has settled
+                // anywhere worth recording, and this is then still the best answer there is.
+                bool TryGet(out long lastVisibleId)
                 {
-                    Logger.Debug(string.Format("{0} - Loading messages from zero", chat.Id));
-                    LoadMessageSliceAsync(null, long.MaxValue, VerticalAlignment.Top);
+                    var a = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.ReadInboxMaxId, out long readInboxMaxId);
+                    var b = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.Index, out lastVisibleId);
+
+                    if (!a || !b)
+                    {
+                        return false;
+                    }
+
+                    return readInboxMaxId == details.LastReadInboxMessageId;
                 }
-                else
+
+                if (TryGet(out long lastVisibleId))
                 {
-                    var details = GetCurrentDetails();
-
-                    // Read, not consumed: the chat may well be closed again before it has settled
-                    // anywhere worth recording, and this is then still the best answer there is.
-                    bool TryGet(out long lastVisibleId)
+                    if (Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.Pixel, out double pixel))
                     {
-                        var a = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.ReadInboxMaxId, out long readInboxMaxId);
-                        var b = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.Index, out lastVisibleId);
-
-                        if (!a || !b)
-                        {
-                            return false;
-                        }
-
-                        return readInboxMaxId == details.LastReadInboxMessageId;
+                        Logger.Info(string.Format("{0} - Loading messages from specific pixel", chat.Id));
+                        LoadMessageSliceAsync(null, lastVisibleId, VerticalAlignment.Bottom, pixel);
                     }
-
-                    if (TryGet(out long lastVisibleId))
+                    else
                     {
-                        if (Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.Pixel, out double pixel))
-                        {
-                            Logger.Info(string.Format("{0} - Loading messages from specific pixel", chat.Id));
-                            LoadMessageSliceAsync(null, lastVisibleId, VerticalAlignment.Bottom, pixel);
-                        }
-                        else
-                        {
-                            Logger.Info(string.Format("{0} - Loading messages from specific id, pixel missing", chat.Id));
-                            LoadMessageSliceAsync(null, lastVisibleId, VerticalAlignment.Bottom);
-                        }
+                        Logger.Info(string.Format("{0} - Loading messages from specific id, pixel missing", chat.Id));
+                        LoadMessageSliceAsync(null, lastVisibleId, VerticalAlignment.Bottom);
                     }
-                    else /*if (chat.UnreadCount > 0)*/
-                    {
-                        // The read marker has moved on since, so the position describes a place
-                        // the user has already been past. Nothing will make it valid again.
-                        Settings.Chats.Clear(chat.Id, details.TopicId);
+                }
+                else /*if (chat.UnreadCount > 0)*/
+                {
+                    // The read marker has moved on since, so the position describes a place
+                    // the user has already been past. Nothing will make it valid again.
+                    Settings.Chats.Clear(chat.Id, details.TopicId);
 
+                    var status = ClientService.GetChatMemberStatus(chat, out _);
+                    if (status is ChatMemberStatusLeft)
+                    {
+                        Logger.Info(string.Format("{0} - Loading messages from zero", chat.Id));
+                        LoadMessageSliceAsync(null, long.MaxValue, VerticalAlignment.Top);
+                    }
+                    else
+                    {
                         Logger.Info(string.Format("{0} - Loading messages from LastReadInboxMessageId: {1}", chat.Id, chat.LastReadInboxMessageId));
                         LoadMessageSliceAsync(null, details.LastReadInboxMessageId, VerticalAlignment.Top);
                     }
