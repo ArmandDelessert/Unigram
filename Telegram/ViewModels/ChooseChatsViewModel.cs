@@ -355,7 +355,7 @@ namespace Telegram.ViewModels
                     break;
                 case ChooseChatsConfigurationInviteToGroupCall inviteToGroupCall:
                     SelectionMode = ListViewSelectionMode.Multiple;
-                    Options = new ChooseChatsOptionsInviteToGroupCall(inviteToGroupCall.Call);
+                    Options = inviteToGroupCall.CreateOptions();
                     PrimaryButtonText = Strings.CallInviteMembersButton;
                     IsCommentEnabled = false;
                     IsChatSelection = true;

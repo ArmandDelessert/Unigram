@@ -39,77 +39,248 @@ namespace Telegram.Services
 
         #region Private
 
+        /// <summary>
+        /// Asks to end the call in progress, if any, and waits for it to end.
+        /// </summary>
+        /// <param name="source">What is about to start: a <see cref="User"/>, a <see cref="Chat"/>, an
+        /// <see cref="InputGroupCall"/> to join, or the users to create a group call with.</param>
+        /// <returns>True if the new call must not start.</returns>
         private async Task<bool> CheckActiveCallAsync(IClientService clientService, INavigationService navigation, object source)
         {
-            VoipCallBase activeCall;
-            lock (_activeLock)
+            // More than one round if another call takes the place of the one being asked about.
+            while (true)
             {
-                activeCall = _activeCall;
+                var activeCall = ActiveCall;
+                if (activeCall == null)
+                {
+                    return false;
+                }
+
+                var same = await IsSameCallAsync(activeCall, clientService, source);
+                if (same)
+                {
+                    activeCall.Show(navigation);
+                    return true;
+                }
+
+                var activeName = await GetNameAsync(activeCall);
+                var newName = await GetNameAsync(clientService, source);
+
+                var message = activeCall switch
+                {
+                    VoipGroupCall { Chat: not null } => source is Chat
+                        ? Strings.VoipOngoingChatAlert
+                        : Strings.VoipOngoingChatAlert2,
+                    VoipGroupCall => source is User
+                        ? Strings.VoipOngoingConferenceChatAlert2
+                        : Strings.VoipOngoingConferenceChatAlert,
+                    _ => source is Chat
+                        ? Strings.VoipOngoingAlert2
+                        : Strings.VoipOngoingAlert
+                };
+
+                var title = activeCall is VoipGroupCall { Chat: not null }
+                    ? Strings.VoipOngoingChatAlertTitle
+                    : Strings.VoipOngoingAlertTitle;
+
+                var confirm = await navigation.ShowPopupAsync(string.Format(message, activeName, newName), title, Strings.OK, Strings.Cancel);
+                if (confirm != ModalPopupResult.Primary)
+                {
+                    return true;
+                }
+
+                var ended = await EndAsync(activeCall);
+                if (ended is false)
+                {
+                    Logger.Error("The call in progress didn't end");
+                    return true;
+                }
+            }
+        }
+
+        private static async Task<bool> IsSameCallAsync(VoipCallBase activeCall, IClientService clientService, object source)
+        {
+            if (activeCall.ClientService != clientService)
+            {
+                return false;
             }
 
-            if (activeCall != null)
+            if (activeCall is VoipCall privateCall)
             {
-                if (activeCall is VoipCall privateCall && privateCall.ClientService.TryGetUser(privateCall.UserId, out User activeUser))
+                return source is User user && user.Id == privateCall.UserId;
+            }
+            else if (activeCall is VoipGroupCall { Chat: not null } videoChat)
+            {
+                return source is Chat chat && chat.Id == videoChat.Chat.Id;
+            }
+            else if (activeCall is VoipGroupCall groupCall)
+            {
+                if (source is InputGroupCallLink link)
                 {
-                    string message;
-                    string title;
-
-                    if (source is User newUser && (newUser.Id != privateCall.UserId || privateCall.ClientService != clientService))
-                    {
-                        message = string.Format(Strings.VoipOngoingAlert, activeUser.FullName(), newUser.FullName());
-                        title = Strings.VoipOngoingAlertTitle;
-                    }
-                    else if (source is Chat newChat)
-                    {
-                        message = string.Format(Strings.VoipOngoingAlert2, activeUser.FullName(), newChat.Title);
-                        title = Strings.VoipOngoingAlertTitle;
-                    }
-                    else
-                    {
-                        activeCall.Show(navigation);
-                        return true;
-                    }
-
-                    var confirm = await navigation.ShowPopupAsync(message, title, Strings.OK, Strings.Cancel);
-                    if (confirm == ModalPopupResult.Primary)
-                    {
-                        privateCall.Discard();
-                        return false;
-                    }
+                    var slug = GetSlug(link.Link);
+                    return slug == GetSlug(groupCall.InviteLink)
+                        || (groupCall.InputId is InputGroupCallLink joined && slug == GetSlug(joined.Link));
                 }
-                else if (activeCall is VoipGroupCall groupCall && groupCall.Chat != null && groupCall.ClientService.TryGetChat(groupCall.Chat.Id, out Chat activeChat))
+                else if (source is InputGroupCallMessage message)
                 {
-                    string message;
-                    string title;
-
-                    // TODO: not the right string for conference calls
-
-                    if (source is Chat newChat && (newChat.Id != activeChat.Id || groupCall.ClientService != clientService))
+                    if (groupCall.InputId is InputGroupCallMessage joined && joined.ChatId == message.ChatId && joined.MessageId == message.MessageId)
                     {
-                        message = string.Format(Strings.VoipOngoingChatAlert, activeChat.Title, newChat.Title);
-                        title = Strings.VoipOngoingChatAlertTitle;
-                    }
-                    else if (source is User newUser)
-                    {
-                        message = string.Format(Strings.VoipOngoingChatAlert2, activeChat.Title, newUser.FullName());
-                        title = Strings.VoipOngoingChatAlertTitle;
-                    }
-                    else
-                    {
-                        activeCall.Show(navigation);
                         return true;
                     }
 
-                    var confirm = await navigation.ShowPopupAsync(message, title, Strings.OK, Strings.Cancel);
-                    if (confirm == ModalPopupResult.Primary)
-                    {
-                        groupCall.Discard();
-                        return false;
-                    }
+                    var response = await clientService.SendAsync(new GetMessage(message.ChatId, message.MessageId));
+                    return response is Message { Content: MessageGroupCall content } && content.UniqueId == groupCall.UniqueId;
                 }
             }
 
             return false;
+        }
+
+        // The same call can be t.me/call/slug and tg://call?slug=slug.
+        private static string GetSlug(string link)
+        {
+            return string.IsNullOrEmpty(link)
+                ? null
+                : link.Substring(link.LastIndexOfAny(new[] { '/', '=' }) + 1);
+        }
+
+        private static async Task<string> GetNameAsync(VoipCallBase call)
+        {
+            if (call is VoipCall privateCall)
+            {
+                return await GetNameAsync(call.ClientService, call.ClientService.GetUser(privateCall.UserId));
+            }
+            else if (call is VoipGroupCall { Chat: null } groupCall)
+            {
+                var senders = new List<MessageSender>();
+
+                var participants = await groupCall.Participants.GetParticipantsAsync(0, 3);
+                foreach (var participant in participants.Participants)
+                {
+                    if (!participant.IsCurrentUser)
+                    {
+                        senders.Add(participant.ParticipantId);
+                    }
+                }
+
+                if (senders.Count > 0)
+                {
+                    return GetNames(call.ClientService, senders, groupCall.ParticipantCount - 1);
+                }
+
+                foreach (var invitation in groupCall.Invitations.GetInvitations())
+                {
+                    if (invitation.IsCalling)
+                    {
+                        senders.Add(new MessageSenderUser(invitation.UserId));
+                    }
+                }
+
+                return GetNames(call.ClientService, senders, senders.Count);
+            }
+
+            return await GetNameAsync(call.ClientService, (call as VoipGroupCall)?.Chat);
+        }
+
+        private static async Task<string> GetNameAsync(IClientService clientService, object source)
+        {
+            if (source is User user)
+            {
+                return user.FullName();
+            }
+            else if (source is Chat chat)
+            {
+                return clientService.GetTitle(chat);
+            }
+            else if (source is IList<long> userIds)
+            {
+                var senders = new List<MessageSender>(userIds.Count);
+
+                foreach (var userId in userIds)
+                {
+                    senders.Add(new MessageSenderUser(userId));
+                }
+
+                return GetNames(clientService, senders, senders.Count);
+            }
+            else if (source is InputGroupCall groupCall)
+            {
+                var response = await clientService.SendAsync(new GetGroupCallParticipants(groupCall, 3));
+                if (response is GroupCallParticipants participants)
+                {
+                    return GetNames(clientService, participants.ParticipantIds, participants.TotalCount);
+                }
+            }
+
+            return Strings.ConferenceChat;
+        }
+
+        private static string GetNames(IClientService clientService, IReadOnlyList<MessageSender> senders, int totalCount)
+        {
+            if (senders.Count == 0)
+            {
+                return Strings.ConferenceChat;
+            }
+
+            var names = clientService.GetTitle(senders[0], true);
+            var count = 1;
+
+            if (senders.Count > 1)
+            {
+                names += ", " + clientService.GetTitle(senders[1], true);
+                count = 2;
+            }
+
+            return totalCount > count
+                ? names + " " + Locale.Declension(Strings.R.AndOther, totalCount - count)
+                : names;
+        }
+
+        private const int EndTimeoutMs = 10000;
+
+        // Completed whenever _activeCall changes, for whoever is waiting for a call to end.
+        private TaskCompletionSource<bool> _activeCallChanged;
+
+        // This method expects _activeLock to be locked
+        private void SetActiveCall(VoipCallBase call)
+        {
+            _activeCall = call;
+
+            _activeCallChanged?.TrySetResult(true);
+            _activeCallChanged = null;
+        }
+
+        /// <summary>
+        /// Ends the call and waits until it has. Starting another one before that would have it
+        /// turned away as busy, or leave this one running with nothing to end it.
+        /// </summary>
+        private async Task<bool> EndAsync(VoipCallBase call)
+        {
+            Task changed;
+
+            lock (_activeLock)
+            {
+                if (_activeCall != call)
+                {
+                    return true;
+                }
+
+                _activeCallChanged ??= new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                changed = _activeCallChanged.Task;
+            }
+
+            call.Discard();
+
+            var completed = await Task.WhenAny(changed, Task.Delay(EndTimeoutMs));
+            return completed == changed;
+        }
+
+        private static void PublishActiveCall()
+        {
+            foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
+            {
+                aggregator.Publish(new UpdateActiveCall());
+            }
         }
 
         public void StartPrivateCall(IClientService clientService, INavigationService navigation, Chat chat, bool video)
@@ -179,71 +350,66 @@ namespace Telegram.Services
 
         #region Group
 
-        public void JoinGroupCall(IClientService clientService, INavigationService navigation, InputGroupCall groupCall)
+        public async void JoinGroupCall(IClientService clientService, INavigationService navigation, InputGroupCall groupCall)
         {
-            if (MediaDevicePermissions.IsUnsupported(navigation.XamlRoot))
-            {
-                return;
-            }
-
             var xamlRoot = navigation.XamlRoot;
 
-            ThreadPool.QueueUserWorkItem(state =>
+            var available = await CheckGroupCallAsync(clientService, navigation, groupCall);
+            if (available)
             {
-                var changed = false;
-
-                lock (_activeLock)
-                {
-                    var settings = clientService.Session.Resolve<ISettingsService>();
-                    var aggregator = clientService.Session.Resolve<IEventAggregator>();
-
-                    _activeCall = new VoipGroupCall(clientService, settings, aggregator, xamlRoot, groupCall);
-                    changed = false;
-                }
-
-                foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
-                {
-                    aggregator.Publish(new UpdateActiveCall());
-                }
-
-                //if (changed)
-                //{
-                //    Aggregator.Publish(new UpdateGroupCall(new GroupCall(groupCall.Id, groupCall.Title, groupCall.InviteLink, groupCall.ScheduledStartDate, groupCall.EnabledStartNotification, groupCall.IsActive, groupCall.IsVideoChat, groupCall.IsRtmpStream, true, false, groupCall.IsOwned, groupCall.CanBeManaged, groupCall.ParticipantCount, groupCall.HasHiddenListeners, groupCall.LoadedAllParticipants, groupCall.RecentSpeakers, groupCall.IsMyVideoEnabled, groupCall.IsMyVideoPaused, groupCall.CanEnableVideo, groupCall.MuteNewParticipants, groupCall.CanToggleMuteNewParticipants, groupCall.RecordDuration, groupCall.IsVideoRecorded, groupCall.Duration)));
-                //}
-            });
+                StartGroupCall(clientService, (settings, aggregator) => new VoipGroupCall(clientService, settings, aggregator, xamlRoot, groupCall));
+            }
         }
 
-        public void CreateGroupCall(IClientService clientService, INavigationService navigation, IList<long> userIds)
+        public async void CreateGroupCall(IClientService clientService, INavigationService navigation, IList<long> userIds)
+        {
+            var xamlRoot = navigation.XamlRoot;
+
+            var available = await CheckGroupCallAsync(clientService, navigation, userIds);
+            if (available)
+            {
+                StartGroupCall(clientService, (settings, aggregator) => new VoipGroupCall(clientService, settings, aggregator, xamlRoot, userIds));
+            }
+        }
+
+        private async Task<bool> CheckGroupCallAsync(IClientService clientService, INavigationService navigation, object source)
         {
             if (MediaDevicePermissions.IsUnsupported(navigation.XamlRoot))
             {
-                return;
+                return false;
             }
 
-            var xamlRoot = navigation.XamlRoot;
+            // Before the call in progress, which must not end for one that can't start.
+            var permissions = await MediaDevicePermissions.CheckAccessAsync(navigation.XamlRoot, MediaDeviceAccess.Audio);
+            if (permissions == false)
+            {
+                return false;
+            }
 
+            var activeCall = await CheckActiveCallAsync(clientService, navigation, source);
+            return !activeCall;
+        }
+
+        private void StartGroupCall(IClientService clientService, Func<ISettingsService, IEventAggregator, VoipGroupCall> create)
+        {
             ThreadPool.QueueUserWorkItem(state =>
             {
-                var changed = false;
-
                 lock (_activeLock)
                 {
+                    if (_activeCall != null)
+                    {
+                        // A call has come in since the check, or the same one was asked for twice.
+                        Logger.Info("Another call has started");
+                        return;
+                    }
+
                     var settings = clientService.Session.Resolve<ISettingsService>();
                     var aggregator = clientService.Session.Resolve<IEventAggregator>();
 
-                    _activeCall = new VoipGroupCall(clientService, settings, aggregator, xamlRoot, userIds);
-                    changed = false;
+                    SetActiveCall(create(settings, aggregator));
                 }
 
-                foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
-                {
-                    aggregator.Publish(new UpdateActiveCall());
-                }
-
-                //if (changed)
-                //{
-                //    Aggregator.Publish(new UpdateGroupCall(new GroupCall(groupCall.Id, groupCall.Title, groupCall.InviteLink, groupCall.ScheduledStartDate, groupCall.EnabledStartNotification, groupCall.IsActive, groupCall.IsVideoChat, groupCall.IsRtmpStream, true, false, groupCall.IsOwned, groupCall.CanBeManaged, groupCall.ParticipantCount, groupCall.HasHiddenListeners, groupCall.LoadedAllParticipants, groupCall.RecentSpeakers, groupCall.IsMyVideoEnabled, groupCall.IsMyVideoPaused, groupCall.CanEnableVideo, groupCall.MuteNewParticipants, groupCall.CanToggleMuteNewParticipants, groupCall.RecordDuration, groupCall.IsVideoRecorded, groupCall.Duration)));
-                //}
+                PublishActiveCall();
             });
         }
 
@@ -387,17 +553,21 @@ namespace Telegram.Services
 
                 lock (_activeLock)
                 {
+                    if (_activeCall != null)
+                    {
+                        // A call has come in since the check, or the same one was asked for twice.
+                        Logger.Info("Another call has started");
+                        return;
+                    }
+
                     var settings = clientService.Session.Resolve<ISettingsService>();
                     var aggregator = clientService.Session.Resolve<IEventAggregator>();
 
-                    _activeCall = new VoipGroupCall(clientService, settings, aggregator, xamlRoot, chat, groupCall, alias, inviteHash, isLiveStory);
+                    SetActiveCall(new VoipGroupCall(clientService, settings, aggregator, xamlRoot, chat, groupCall, alias, inviteHash, isLiveStory));
                     changed = groupCall.ScheduledStartDate > 0;
                 }
 
-                foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
-                {
-                    aggregator.Publish(new UpdateActiveCall());
-                }
+                PublishActiveCall();
 
                 if (changed)
                 {
@@ -429,6 +599,7 @@ namespace Telegram.Services
             }
 
             var changed = false;
+            VoipGroupCall canceled = null;
 
             lock (_activeLock)
             {
@@ -444,12 +615,20 @@ namespace Telegram.Services
                         var settings = clientService.Session.Resolve<ISettingsService>();
                         var aggregator = clientService.Session.Resolve<IEventAggregator>();
 
-                        _activeCall = new VoipCall(clientService, settings, aggregator, update.Call, state);
+                        SetActiveCall(new VoipCall(clientService, settings, aggregator, update.Call, state));
                         changed = true;
                     }
                 }
                 else if (_activeCall is VoipCall privateCall && privateCall.Id == update.Call.Id)
                 {
+                    if (state is VoipState.HangingUp or VoipState.Discarded or VoipState.Error)
+                    {
+                        // Ended before the group call it was being turned into was there to
+                        // replace it, or the other party has upgraded it first.
+                        canceled = _startingCall;
+                        _startingCall = null;
+                    }
+
                     // Read before Update replaces it. A call that never got past ringing just
                     // ends: an upgrade must not pull someone into a group call they didn't answer.
                     var accepted = privateCall.ReportedState is VoipState.Connecting or VoipState.Ready;
@@ -472,7 +651,7 @@ namespace Telegram.Services
                     }
                     else if (state is VoipState.Discarded or VoipState.Error)
                     {
-                        _activeCall = null;
+                        SetActiveCall(null);
                         changed = true;
                     }
                     //else if (state is VoipState.Ready && update.Call.GroupCallId != 0)
@@ -482,13 +661,76 @@ namespace Telegram.Services
                 }
             }
 
+            canceled?.CancelUpgrade();
+
             if (changed)
             {
-                foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
-                {
-                    aggregator.Publish(new UpdateActiveCall());
-                }
+                PublishActiveCall();
             }
+        }
+
+        // The group call a private call is being turned into from here, until it has been created
+        // and replaces the private call, which goes on meanwhile, as the active one.
+        private VoipGroupCall _startingCall;
+
+        /// <summary>
+        /// Turns a private call into a new group call with the other party and more people.
+        /// </summary>
+        /// <returns>Null if it went through, or if the private call ended meanwhile; otherwise why
+        /// the group call couldn't be created, with the private call still going on.</returns>
+        public async Task<Error> UpgradeAsync(VoipCall privateCall, IList<long> userIds, bool video, bool shareLink)
+        {
+            var groupCall = await Task.Run(() => StartUpgrade(privateCall, userIds, video, shareLink));
+            if (groupCall == null)
+            {
+                return null;
+            }
+
+            return await groupCall.Upgraded;
+        }
+
+        private VoipGroupCall StartUpgrade(VoipCall privateCall, IList<long> userIds, bool video, bool shareLink)
+        {
+            lock (_activeLock)
+            {
+                if (_activeCall != privateCall || _startingCall != null || privateCall.ReportedState != VoipState.Ready)
+                {
+                    return null;
+                }
+
+                var settings = privateCall.ClientService.Session.Resolve<ISettingsService>();
+                var aggregator = privateCall.ClientService.Session.Resolve<IEventAggregator>();
+
+                return _startingCall = new VoipGroupCall(privateCall.ClientService, settings, aggregator, null, userIds, privateCall, video, shareLink);
+            }
+        }
+
+        /// <summary>
+        /// Called by the group call <see cref="UpgradeAsync"/> started once it has been created.
+        /// </summary>
+        /// <returns>False if the private call has ended or is ending.</returns>
+        public bool CompleteUpgrade(VoipCall privateCall, VoipGroupCall groupCall)
+        {
+            lock (_activeLock)
+            {
+                if (_startingCall != groupCall)
+                {
+                    return false;
+                }
+
+                _startingCall = null;
+
+                if (groupCall.IsClosed || _activeCall != privateCall || !privateCall.TryBeginUpgrade(groupCall, out VoipCaptureBase capture))
+                {
+                    return false;
+                }
+
+                groupCall.TakeOver(privateCall, capture);
+                SetActiveCall(groupCall);
+            }
+
+            PublishActiveCall();
+            return true;
         }
 
         private void UpgradeToGroupCall(IClientService clientService, VoipCall privateCall, string inviteLink, VoipCaptureBase capture)
@@ -507,7 +749,7 @@ namespace Telegram.Services
                         var aggregator = clientService.Session.Resolve<IEventAggregator>();
 
                         groupCall = privateCall.CompleteUpgrade(() => new VoipGroupCall(clientService, settings, aggregator, null, new InputGroupCallLink(inviteLink), privateCall, capture));
-                        _activeCall = groupCall;
+                        SetActiveCall(groupCall);
                     }
                 }
 
@@ -518,10 +760,7 @@ namespace Telegram.Services
                     privateCall.EndHandover();
                 }
 
-                foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
-                {
-                    aggregator.Publish(new UpdateActiveCall());
-                }
+                PublishActiveCall();
             });
         }
 
@@ -533,18 +772,21 @@ namespace Telegram.Services
         {
             lock (_activeLock)
             {
+                if (_startingCall == call)
+                {
+                    _startingCall = null;
+                    return;
+                }
+
                 if (_activeCall != call)
                 {
                     return;
                 }
 
-                _activeCall = null;
+                SetActiveCall(null);
             }
 
-            foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
-            {
-                aggregator.Publish(new UpdateActiveCall());
-            }
+            PublishActiveCall();
         }
 
         public bool Handle(IClientService clientService, UpdateGroupCall update)
@@ -554,55 +796,72 @@ namespace Telegram.Services
 
             lock (_activeLock)
             {
-                if (_activeCall is VoipGroupCall groupCall && groupCall.Id == update.GroupCall.Id && groupCall.ClientService == clientService)
+                var groupCall = FindGroupCall(clientService, update.GroupCall.Id);
+                if (groupCall != null)
                 {
                     groupCall.Update(update.GroupCall, out bool closed);
                     handled = false;
 
-                    if (closed)
+                    if (closed && groupCall == _startingCall)
                     {
-                        _activeCall = null;
+                        _startingCall = null;
+                    }
+                    else if (closed)
+                    {
+                        SetActiveCall(null);
                         changed = true;
                     }
                 }
-                //else if (_activeCall is VoipCall call && call.GroupCallId == update.GroupCall.Id && !_upgrading)
-                //{
-                //    _upgrading = true;
-
-                //    ClientService.TryGetChatFromUser(call.UserId, out Chat chat);
-
-                //    WindowContext.ForEach(window =>
-                //    {
-                //        if (window.Content is VoipWindow page)
-                //        {
-                //            _ = JoinAsyncInternal(page.XamlRoot, chat, call.GroupCallId, null, string.Empty, true);
-                //        }
-                //    });
-                //}
             }
 
             if (changed)
             {
-                foreach (var aggregator in LifetimeService.Current.ResolveAll<IEventAggregator>())
-                {
-                    aggregator.Publish(new UpdateActiveCall());
-                }
+                PublishActiveCall();
             }
 
             return handled;
         }
 
-        private bool _upgrading;
+        // This method expects _activeLock to be locked
+        private VoipGroupCall FindGroupCall(IClientService clientService, int groupCallId)
+        {
+            if (_activeCall is VoipGroupCall activeCall && activeCall.Id == groupCallId && activeCall.ClientService == clientService)
+            {
+                return activeCall;
+            }
+            else if (_startingCall != null && _startingCall.Id == groupCallId && _startingCall.ClientService == clientService)
+            {
+                return _startingCall;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The link call TDLib is still joining, whose identifier comes with the answer: an update
+        /// about a call nobody knows can be about that one.
+        /// </summary>
+        // This method expects _activeLock to be locked
+        private VoipGroupCall FindJoiningCall(IClientService clientService)
+        {
+            var groupCall = _startingCall ?? _activeCall as VoipGroupCall;
+            return groupCall != null && groupCall.Id == 0 && groupCall.ClientService == clientService
+                ? groupCall
+                : null;
+        }
 
         public bool Handle(IClientService clientService, UpdateGroupCallParticipant update)
         {
             lock (_activeLock)
             {
-                if (_activeCall is VoipGroupCall groupCall && groupCall.Id == update.GroupCallId && groupCall.ClientService == clientService)
+                var groupCall = FindGroupCall(clientService, update.GroupCallId);
+                if (groupCall != null)
                 {
                     groupCall.UpdateParticipant(update.Participant);
                     return false;
                 }
+
+                FindJoiningCall(clientService)?.Defer(update);
             }
 
             return true;
@@ -612,11 +871,14 @@ namespace Telegram.Services
         {
             lock (_activeLock)
             {
-                if (_activeCall is VoipGroupCall groupCall && groupCall.Id == update.GroupCallId && groupCall.ClientService == clientService)
+                var groupCall = FindGroupCall(clientService, update.GroupCallId);
+                if (groupCall != null)
                 {
                     groupCall.UpdateVerificationState(update.Generation, update.Emojis);
                     return false;
                 }
+
+                FindJoiningCall(clientService)?.Defer(update);
             }
 
             return true;

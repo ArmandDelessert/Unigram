@@ -116,12 +116,21 @@
                 VerticalAlignment="Top"
                 Height="40" />
 
-        <controls:GlyphButton Click="More_ContextRequested"
-                              ToolTipService.ToolTip="{CustomResource VoipSettings}"
-                              AutomationProperties.Name="{CustomResource VoipSettings}"
-                              Glyph="&#xE713;"
-                              HorizontalAlignment="Left"
-                              VerticalAlignment="Top" />
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top">
+            <controls:GlyphButton Click="More_ContextRequested"
+                                  ToolTipService.ToolTip="{CustomResource VoipSettings}"
+                                  AutomationProperties.Name="{CustomResource VoipSettings}"
+                                  Glyph="&#xE713;" />
+            <controls:GlyphButton x:Name="AddPeople"
+                                  Click="AddPeople_Click"
+                                  Visibility="Collapsed"
+                                  Margin="-8,0,0,0"
+                                  ToolTipService.ToolTip="{CustomResource VoipConferenceAddPeople}"
+                                  AutomationProperties.Name="{CustomResource VoipConferenceAddPeople}"
+                                  Glyph="&#xE8FA;" />
+        </StackPanel>
 
         <!-- We use Apple Color Emoji always here -->
         <Button x:Name="Emoji"

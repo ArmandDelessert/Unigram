@@ -13869,6 +13869,8 @@
   <string name="InviteLinkSent_one">Invite link sent to {0} user.</string>
   <string name="InviteLinkSent_other">Invite link sent to {0} users.</string>
   <string name="ConferenceCallWithVideo">Join with camera on</string>
+  <string name="AndOther_one">and {0} other</string>
+  <string name="AndOther_other">and {0} others</string>
   <string name="VoipGroupInviteAlreadyParticipant">The selected user is already in this video chat.</string>
   <string name="InviteCallMessagePremiumBlockedOne">**{0}** only accepts messages and invitations to calls from Contacts and **Premium** users.</string>
   <string name="InviteCallMessagePremiumBlockedTwo">**{0}** and **{1}** only accept messages and invitations to calls from Contacts and **Premium** users.</string>

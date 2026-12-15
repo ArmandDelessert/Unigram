@@ -27,6 +27,9 @@ namespace Telegram.Services.Calls
         // The server edits the message when the ringing ends; this is for an edit that never comes.
         private static readonly TimeSpan RingTimeout = TimeSpan.FromSeconds(90);
 
+        // Nobody has to answer: their app joins by itself.
+        private static readonly TimeSpan ExpectedTimeout = TimeSpan.FromSeconds(30);
+
         private readonly VoipGroupCall _call;
 
         // Guards the fields below and every entry. Reached from the UI thread, from TDLib's thread
@@ -87,7 +90,11 @@ namespace Telegram.Services.Calls
 
                 foreach (var entry in _entries)
                 {
-                    result.Add(new VoipGroupCallInvitation(entry.UserId) { IsCalling = entry.IsCalling });
+                    result.Add(new VoipGroupCallInvitation(entry.UserId)
+                    {
+                        IsCalling = entry.IsCalling,
+                        IsExpected = entry.IsExpected
+                    });
                 }
 
                 return result;
@@ -139,6 +146,32 @@ namespace Telegram.Services.Calls
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Adds the other party of the private call this one replaces, who is sent here by the way
+        /// that call ends. There is no invitation to act on, so they are only listed, until they
+        /// join or it has taken too long.
+        /// </summary>
+        public void AddExpected(long userId)
+        {
+            var entry = Add(userId);
+            if (entry == null)
+            {
+                return;
+            }
+
+            lock (_lock)
+            {
+                entry.IsExpected = true;
+
+                if (entry.IsCalling && !_closed)
+                {
+                    entry.Timer = new Timer(OnExpectedTimeout, entry, ExpectedTimeout, Timeout.InfiniteTimeSpan);
+                }
+            }
+
+            RaiseChanged();
         }
 
         private Entry Add(long userId)
@@ -412,6 +445,23 @@ namespace Telegram.Services.Calls
             RaiseChanged();
         }
 
+        private void OnExpectedTimeout(object state)
+        {
+            lock (_lock)
+            {
+                var entry = (Entry)state;
+                if (!entry.IsCalling)
+                {
+                    return;
+                }
+
+                entry.EndCalling();
+                _entries.Remove(entry);
+            }
+
+            RaiseChanged();
+        }
+
         private int IndexOf(long userId)
         {
             for (int i = 0; i < _entries.Count; i++)
@@ -457,6 +507,7 @@ namespace Telegram.Services.Calls
             public long MessageId { get; set; }
 
             public bool IsCalling { get; set; } = true;
+            public bool IsExpected { get; set; }
 
             public bool IsStopped { get; set; }
             public bool IsCanceled { get; set; }
@@ -489,6 +540,12 @@ namespace Telegram.Services.Calls
         /// False once they declined, didn't answer, or the call was stopped: they can still join.
         /// </summary>
         public bool IsCalling { get; set; }
+
+        /// <summary>
+        /// True if they are coming from the private call this one replaces, with no invitation to
+        /// stop or cancel.
+        /// </summary>
+        public bool IsExpected { get; set; }
     }
 
     /// <summary>

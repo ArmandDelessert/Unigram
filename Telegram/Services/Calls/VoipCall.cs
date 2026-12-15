@@ -233,6 +233,20 @@ namespace Telegram.Services.Calls
 
                 MediaStateChanged?.Invoke(this, new VoipCallMediaStateChangedEventArgs(value, _videoState, IsScreenSharing));
             }
+
+            VoipGroupCall groupCall;
+
+            lock (_upgradeLock)
+            {
+                groupCall = _upgradedTo;
+            }
+
+            // Muted while the group call was taking over: it may have read the previous state. Out
+            // of _managerLock, which the group call takes while holding its own.
+            if (groupCall != null && groupCall.IsMuted != (value == VoipAudioState.Muted))
+            {
+                groupCall.IsMuted = value == VoipAudioState.Muted;
+            }
         }
 
         public VoipVideoState VideoState
@@ -367,6 +381,7 @@ namespace Telegram.Services.Calls
 
                 // Ended before there is a group call to end: CompleteUpgrade won't build one.
                 _endedWhileUpgrading |= upgrading && groupCall == null;
+                _discarded |= !upgrading;
             }
 
             if (upgrading)
@@ -420,10 +435,11 @@ namespace Telegram.Services.Calls
         private readonly object _upgradeLock = new();
         private volatile bool _isUpgrading;
         private bool _endedWhileUpgrading;
+        private bool _discarded;
         private VoipGroupCall _upgradedTo;
 
         /// <summary>
-        /// True once the other party has turned this call into a group call, which takes over
+        /// True once either party has turned this call into a group call, which takes over
         /// its window; the call itself is ending.
         /// </summary>
         public bool IsUpgrading => _isUpgrading;
@@ -464,6 +480,56 @@ namespace Telegram.Services.Calls
 
                 return _upgradedTo = create();
             }
+        }
+
+        /// <summary>
+        /// Called by <see cref="VoipCoordinator"/> once the group call created from here is there to
+        /// replace this one; from here on, ending this call ends the group call.
+        /// </summary>
+        /// <param name="capture">As <see cref="BeginUpgrade"/> returns it.</param>
+        /// <returns>False if this call has ended, or is ending.</returns>
+        public bool TryBeginUpgrade(VoipGroupCall groupCall, out VoipCaptureBase capture)
+        {
+            lock (_upgradeLock)
+            {
+                if (_isUpgrading || _discarded || _reportedState != VoipState.Ready)
+                {
+                    capture = null;
+                    return false;
+                }
+
+                _isUpgrading = true;
+                _upgradedTo = groupCall;
+            }
+
+            capture = DetachCapture();
+            return true;
+        }
+
+        /// <summary>
+        /// Ends this call after <see cref="TryBeginUpgrade"/>, sending the other party to the group
+        /// call.
+        /// </summary>
+        public void EndUpgrade(string inviteLink)
+        {
+            var duration = Duration;
+
+            ClientService.Send(new DiscardCall(Id, false, inviteLink, duration, IsVideo, 0), result =>
+            {
+                if (result is Error error)
+                {
+                    // Nothing here refers to this call any more, so it must not be left running.
+                    Logger.Error(error.Message);
+                    ClientService.Send(new DiscardCall(Id, false, string.Empty, duration, IsVideo, 0));
+                }
+            });
+
+            // Not waiting for the update: VoipCoordinator's active call is the group call by now,
+            // so it doesn't deliver this one's.
+            var reason = new CallDiscardReasonUpgradeToGroupCall(inviteLink);
+            var discarded = new CallStateDiscarded(reason, false, false, false);
+
+            Update(new Call(Id, 0, UserId, IsOutgoing, IsVideo, discarded), VoipState.Discarded);
         }
 
         private VoipCaptureBase DetachCapture()
@@ -510,6 +576,7 @@ namespace Telegram.Services.Calls
         // Past this the peer has long stopped its own engine, and a group call that still
         // hasn't connected won't be helped by this one.
         private const int HandoverTimeoutMs = 15000;
+        private const int HandoverJoinedMs = 2000;
 
         /// <summary>
         /// Stops the engine this call kept running for the group call it was upgraded to.
@@ -538,6 +605,18 @@ namespace Telegram.Services.Calls
             {
                 // Off the caller's thread, which can be one of the group engine's own.
                 _ = Task.Run(() => StopManager(manager));
+            }
+        }
+
+        /// <summary>
+        /// <see cref="EndHandover"/>, once the other party has had the time to be heard in the group
+        /// call they have just joined.
+        /// </summary>
+        public void EndHandoverSoon()
+        {
+            lock (_managerLock)
+            {
+                _handoverTimeout?.Change(HandoverJoinedMs, Timeout.Infinite);
             }
         }
 

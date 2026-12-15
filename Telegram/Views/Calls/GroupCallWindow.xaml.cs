@@ -314,6 +314,10 @@ namespace Telegram.Views.Calls
             {
                 Window.Close();
             }
+            else if (_call.TakeShareLink())
+            {
+                InviteLink_Click(null, null);
+            }
         }
 
         protected override void OnWindowVisibilityChanged(bool visible)
@@ -1850,7 +1854,7 @@ namespace Telegram.Views.Calls
         private void Invitation_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
         {
             // They may have just joined, with the container still animating out.
-            if (InvitationsHost.ItemFromContainer(sender) is not VoipGroupCallInvitation invitation)
+            if (InvitationsHost.ItemFromContainer(sender) is not VoipGroupCallInvitation { IsExpected: false } invitation)
             {
                 return;
             }

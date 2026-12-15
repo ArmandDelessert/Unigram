@@ -7,6 +7,8 @@
 
 using Microsoft.Graphics.Canvas.Geometry;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Telegram.Common;
 using Telegram.Composition;
@@ -18,6 +20,7 @@ using Telegram.Navigation;
 using Telegram.Services;
 using Telegram.Services.Calls;
 using Telegram.Td.Api;
+using Telegram.Views.Popups;
 using Windows.Foundation;
 using Windows.System.Display;
 using Windows.UI;
@@ -60,6 +63,8 @@ namespace Telegram.Views.Calls
         // A state change raised before OnWindowClosed unsubscribed can still be queued on the
         // dispatcher, and running it would start _discardedTimer on a window that is gone.
         private bool _closed;
+
+        private ChooseChatsPopup _addPeoplePopup;
 
         private readonly DisplayRequest _displayRequest = new();
 
@@ -262,6 +267,10 @@ namespace Telegram.Views.Calls
                 Screen.IsEnabled = args.ReadyState == VoipReadyState.Established || _call.Duration > 0;
                 Camera.IsEnabled = args.ReadyState == VoipReadyState.Established || _call.Duration > 0;
 
+                AddPeople.Visibility = Camera.IsEnabled && _call.State is CallStateReady { IsGroupCallSupported: true }
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+
                 if (args.ReadyState is VoipReadyState.Established && _call.State is CallStateReady ready)
                 {
                     TransitionToEnstablished(ready);
@@ -279,6 +288,8 @@ namespace Telegram.Views.Calls
             {
                 Screen.IsEnabled = false;
                 Camera.IsEnabled = false;
+
+                AddPeople.Visibility = Visibility.Collapsed;
 
                 State.Text = args.State switch
                 {
@@ -314,6 +325,9 @@ namespace Telegram.Views.Calls
 
         private void TransitionToDiscarded(CallStateDiscarded discarded)
         {
+            // It would stay on top of the group call that takes the window over.
+            _addPeoplePopup?.Hide();
+
             if (_call.IsUpgrading)
             {
                 // Not closing: the group call takes this window over once it has joined.
@@ -1180,6 +1194,102 @@ namespace Telegram.Views.Calls
                 presenter?.HideAllToasts();
 
                 _ = popup.ShowQueuedAsync(XamlRoot);
+            }
+        }
+
+        private async void AddPeople_Click(object sender, RoutedEventArgs e)
+        {
+            var link = new SettingsButton
+            {
+                Content = Strings.VoipConferenceShareLink,
+                Glyph = Icons.Link,
+                Style = BootStrapper.Current.Resources["GlyphBadgeButtonPopupStyle"] as Style,
+                Margin = new Thickness(12, 0, 12, 0)
+            };
+
+            // Already on: it carries over to the group call.
+            var video = new CheckBox
+            {
+                Content = Strings.ConferenceCallWithVideo,
+                Margin = new Thickness(24, 0, 24, 0),
+                Visibility = _call.VideoState == VoipVideoState.Inactive
+                    ? Visibility.Visible
+                    : Visibility.Collapsed
+            };
+
+            var header = new StackPanel();
+            header.Children.Add(link);
+            header.Children.Add(video);
+
+            var popup = new ChooseChatsPopup
+            {
+                RequestedTheme = PopupTheme,
+                Header = header
+            };
+
+            var shareLink = false;
+
+            void handler(object s, RoutedEventArgs args)
+            {
+                link.Click -= handler;
+                shareLink = true;
+                popup.Hide();
+            }
+
+            link.Click += handler;
+
+            _addPeoplePopup = popup;
+            var confirm = await this.ShowPopupAsync(_call.ClientService.Session, popup, new ChooseChatsConfigurationInviteToGroupCall(_call));
+            _addPeoplePopup = null;
+
+            if (_closed || _call.IsUpgrading)
+            {
+                return;
+            }
+
+            var userIds = new List<long>();
+
+            if (confirm == ModalPopupResult.Primary)
+            {
+                userIds.AddRange(popup.ViewModel.SelectedItems
+                    .Select(x => x.Type)
+                    .OfType<ChatTypePrivate>()
+                    .Select(x => x.UserId));
+            }
+
+            if (userIds.Count == 0 && !shareLink)
+            {
+                return;
+            }
+
+            AddPeople.IsEnabled = false;
+
+            if (userIds.Count > 0 && video.IsChecked is true && _call.VideoState == VoipVideoState.Inactive)
+            {
+                // Turned on here, and carried over with everything else.
+                var permissions = await MediaDevicePermissions.CheckAccessAsync(XamlRoot, MediaDeviceAccess.Video, PopupTheme);
+                if (_closed || _call.IsUpgrading)
+                {
+                    return;
+                }
+
+                if (permissions)
+                {
+                    _call.VideoState = VoipVideoState.Active;
+                }
+            }
+
+            var error = await LifetimeService.Current.Voip.UpgradeAsync(_call, userIds, _call.VideoState != VoipVideoState.Inactive, shareLink);
+            if (_closed)
+            {
+                return;
+            }
+
+            AddPeople.IsEnabled = true;
+
+            if (error != null)
+            {
+                ToastPopup.ShowError(XamlRoot, error);
             }
         }
 

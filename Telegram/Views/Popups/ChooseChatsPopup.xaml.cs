@@ -416,11 +416,22 @@ namespace Telegram.Views.Popups
     public record ChooseChatsOptionsInviteToGroupCall : ChooseChatsOptions
     {
         private readonly VoipGroupCall _call;
+        private readonly long _userId;
 
         public ChooseChatsOptionsInviteToGroupCall(VoipGroupCall call)
+            : this()
         {
             _call = call;
+        }
 
+        public ChooseChatsOptionsInviteToGroupCall(VoipCall call)
+            : this()
+        {
+            _userId = call.UserId;
+        }
+
+        private ChooseChatsOptionsInviteToGroupCall()
+        {
             AllowChannelChats = false;
             AllowGroupChats = false;
             AllowBotChats = false;
@@ -441,8 +452,9 @@ namespace Telegram.Views.Popups
         {
             return user.Type is UserTypeRegular
                 && user.Id != clientService.Options.MyId
-                && !_call.Participants.Contains(new MessageSenderUser(user.Id))
-                && !_call.Invitations.IsCalling(user.Id);
+                && user.Id != _userId
+                && (_call == null || !_call.Participants.Contains(new MessageSenderUser(user.Id)))
+                && (_call == null || !_call.Invitations.IsCalling(user.Id));
         }
     }
 
@@ -590,14 +602,32 @@ namespace Telegram.Views.Popups
 
     public partial class ChooseChatsConfigurationInviteToGroupCall : ChooseChatsConfiguration
     {
+        private readonly VoipCallBase _call;
+
         public ChooseChatsConfigurationInviteToGroupCall(VoipGroupCall call)
         {
-            Call = call;
+            _call = call;
         }
 
-        public VoipGroupCall Call { get; }
+        /// <summary>
+        /// For a private call, which becomes a group call with whoever is chosen.
+        /// </summary>
+        public ChooseChatsConfigurationInviteToGroupCall(VoipCall call)
+        {
+            _call = call;
+        }
 
-        public long MaxQuantity => Math.Max(0, Call.ClientService.Options.GroupCallParticipantCountMax - Call.ParticipantCount - Call.Invitations.CallingCount);
+        public ChooseChatsOptions CreateOptions()
+        {
+            return _call is VoipGroupCall groupCall
+                ? new ChooseChatsOptionsInviteToGroupCall(groupCall)
+                : new ChooseChatsOptionsInviteToGroupCall(_call as VoipCall);
+        }
+
+        // The two parties of a private call take a place each.
+        public long MaxQuantity => Math.Max(0, _call.ClientService.Options.GroupCallParticipantCountMax - (_call is VoipGroupCall groupCall
+            ? groupCall.ParticipantCount + groupCall.Invitations.CallingCount
+            : 2));
 
         public override bool CanBeSelected(ChooseChatsViewModel viewModel, Chat chat)
         {
