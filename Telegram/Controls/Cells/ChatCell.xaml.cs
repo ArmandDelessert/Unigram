@@ -2165,9 +2165,15 @@ namespace Telegram.Controls.Cells
                 draft = false;
                 return string.Empty;
             }
-            else if (chat.DraftMessage is not null)
+            else if (chat.DraftMessage is DraftMessage draftMessage)
             {
                 draft = true;
+
+                if (draftMessage.Content is DraftMessageContentText { Text.Text.Length: 0 })
+                {
+                    return Strings.Draft;
+                }
+
                 return string.Format("{0}: \u200B​​​", Strings.Draft);
             }
 
