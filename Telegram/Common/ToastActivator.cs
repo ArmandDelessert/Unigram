@@ -128,6 +128,12 @@ namespace Telegram.Common
 
         private static void Route(Activation activation)
         {
+            if (Program.IsExiting)
+            {
+                Logger.Info("Exiting");
+                return;
+            }
+
             var data = Toast.SplitArguments(activation.Arguments);
 
             foreach (var item in activation.Input)

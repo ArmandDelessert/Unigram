@@ -72,6 +72,10 @@ namespace Telegram.Common
                 // An exception cannot cross back into user32.
                 try
                 {
+                    // The process can outlive this message by seconds, still pumping: the main
+                    // window is destroyed without ConsolidateAsync, so WindowContext.Main keeps
+                    // naming it, and a toast clicked then would activate it.
+                    Program.BeginExit(force: true);
                     LifetimeService.Current.CloseAll();
                 }
                 catch (Exception ex)

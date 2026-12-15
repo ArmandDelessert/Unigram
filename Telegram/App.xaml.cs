@@ -81,8 +81,13 @@ namespace Telegram
             WatchDog.Initialize();
 
 #if WINUI3
-            if (Program.EndedUnresponsiveInstance)
+            if (Program.EndedInstance != null)
             {
+                // Logged rather than put in the message, which reports are grouped by. The old
+                // lines as debug, which Store builds keep out of the file they came from.
+                Logger.Debug("The log of the ended instance:\n" + Program.EndedInstanceLog);
+                Logger.Warning(Program.EndedInstance);
+
                 WatchDog.TrackError("The running instance took no launches and was ended");
             }
 #endif

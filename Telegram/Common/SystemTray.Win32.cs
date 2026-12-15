@@ -181,12 +181,23 @@ namespace Telegram.Common
             // the old behaviour rather than a click that does nothing.
             var queue = _queue ??= DispatcherQueue.GetForCurrentThread();
 
-            if (queue != null && queue.TryEnqueue(() => BootStrapper.Current.ActivateFromNotifyIcon()))
+            if (queue != null && queue.TryEnqueue(Activate))
             {
                 return;
             }
 
             Logger.Warning("No dispatcher for the notification area icon");
+            Activate();
+        }
+
+        private static void Activate()
+        {
+            if (Program.IsExiting)
+            {
+                Logger.Info("Exiting");
+                return;
+            }
+
             BootStrapper.Current.ActivateFromNotifyIcon();
         }
 

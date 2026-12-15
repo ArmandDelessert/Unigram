@@ -400,7 +400,7 @@ namespace Telegram.Services
         public bool CloseAll()
         {
             var closed = CloseAllAsync().Wait(CloseTimeout);
-            Logger.Info(closed ? "Closed" : "Timed out");
+            Logger.Warning(closed ? "Closed" : "Timed out");
             return closed;
         }
 

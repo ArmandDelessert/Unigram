@@ -7,8 +7,10 @@
 
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
@@ -51,9 +53,11 @@ namespace Telegram
         private static int _pendingLaunches;
         private static bool _exiting;
 
-        // Reset while the process is ending. A launch that arrives then waits on it in
-        // OnRedirected and never returns, unless the exit is called off.
-        private static readonly ManualResetEventSlim _takingLaunches = new(true);
+        // Not set until there is a dispatcher to queue a launch on: the SDK delivers them from the
+        // moment Activated is subscribed, well before XAML is up, and one held then goes through as
+        // soon as it is. Reset while the process is ending. A launch that arrives then waits on it
+        // in OnRedirected and never returns, unless the exit is called off.
+        private static readonly ManualResetEventSlim _takingLaunches = new(false);
 
         // Set while no share window is open or queued, and waited on by every process that
         // redirected a share here. Under _exitLock, with the counts it is set from.
@@ -61,10 +65,16 @@ namespace Telegram
         private static int _openShares;
 
         /// <summary>
-        /// This process started after the user ended a running instance that took no launches.
-        /// Read by App, which reports it once the crash reporter is up.
+        /// What the running instance looked like from here before the user ended it for taking no
+        /// launches, or null when this process ended none. Read by App, which reports it once the
+        /// crash reporter is up.
         /// </summary>
-        public static bool EndedUnresponsiveInstance { get; private set; }
+        public static string EndedInstance { get; private set; }
+
+        /// <summary>
+        /// The end of the log file of <see cref="EndedInstance"/>.
+        /// </summary>
+        public static string EndedInstanceLog { get; private set; }
 
         [STAThread]
         static void Main(string[] args)
@@ -119,6 +129,7 @@ namespace Telegram
             Application.Start(p =>
             {
                 _dispatcher = DispatcherQueue.GetForCurrentThread();
+                _takingLaunches.Set();
 
                 var context = new DispatcherQueueSynchronizationContext(_dispatcher);
                 SynchronizationContext.SetSynchronizationContext(context);
@@ -137,19 +148,42 @@ namespace Telegram
         /// Stops taking launches, because the process is about to end. False, and nothing changes,
         /// when a redirected launch is still queued and about to open a window, unless
         /// <paramref name="force"/> - which a restart is, as it brings the app back anyway.
+        ///
+        /// Logged as the caller, and as a warning like everything here: Store builds write nothing
+        /// below that to the log file, and a process that gets stuck after this is ended by the
+        /// next launch, which has only that file to tell why. See <see cref="EndedInstanceLog"/>.
         /// </summary>
-        internal static bool BeginExit(bool force = false)
+        internal static bool BeginExit(bool force = false, [CallerMemberName] string member = "", [CallerFilePath] string filePath = "", [CallerLineNumber] int line = 0)
         {
+            bool exiting;
+
             lock (_exitLock)
             {
-                if (_pendingLaunches > 0 && !force)
-                {
-                    return false;
-                }
+                exiting = _pendingLaunches == 0 || force;
 
-                _exiting = true;
-                _takingLaunches.Reset();
-                return true;
+                if (exiting)
+                {
+                    _exiting = true;
+                    _takingLaunches.Reset();
+                }
+            }
+
+            Logger.Warning(exiting ? "Exiting" : "Not exiting, a launch is queued", member, filePath, line);
+            return exiting;
+        }
+
+        /// <summary>
+        /// True from <see cref="BeginExit"/> on. TDLib is closed or closing by then and the main
+        /// window may be destroyed already, so nothing that arrives may activate the app.
+        /// </summary>
+        internal static bool IsExiting
+        {
+            get
+            {
+                lock (_exitLock)
+                {
+                    return _exiting;
+                }
             }
         }
 
@@ -164,6 +198,8 @@ namespace Telegram
                 _exiting = false;
                 _takingLaunches.Set();
             }
+
+            Logger.Warning("Not exiting after all");
         }
 
         /// <summary>
@@ -197,6 +233,11 @@ namespace Telegram
 
             while (true)
             {
+                if (IsExiting)
+                {
+                    Logger.Warning("Holding a launch, the process is exiting");
+                }
+
                 _takingLaunches.Wait();
 
                 lock (_exitLock)
@@ -206,7 +247,7 @@ namespace Telegram
                         continue;
                     }
 
-                    if (_dispatcher != null && _dispatcher.TryEnqueue(() => RunRedirected(activation)))
+                    if (_dispatcher.TryEnqueue(() => RunRedirected(activation)))
                     {
                         _pendingLaunches++;
 
@@ -240,6 +281,8 @@ namespace Telegram
                         return;
                     }
                 }
+
+                Logger.Warning(activation != null ? "Taking a link or a share" : "Taking a launch");
 
                 if (activation != null)
                 {
@@ -372,6 +415,8 @@ namespace Telegram
 
             using (owner)
             {
+                var launched = DateTime.Now;
+
                 // The user launched this process, so it may take the foreground and the running
                 // one, in the background, may not: its window would only flash on the taskbar.
                 // Handed over rather than used here, because the window to raise may not exist
@@ -388,6 +433,9 @@ namespace Telegram
                     case 1:
                         return false;
                 }
+
+                // While the question is up rather than before it: it can take seconds.
+                var instance = Task.Run(() => DescribeInstance(owner, launched));
 
                 // Not through Strings: the language pack is a database the running instance has
                 // open, and this process must not touch its data while it lives.
@@ -406,6 +454,8 @@ namespace Telegram
                     return false;
                 }
 
+                var description = instance.Result;
+
                 try
                 {
                     owner.Kill();
@@ -417,11 +467,72 @@ namespace Telegram
 
                 if (owner.WaitForExit(RedirectTimeout))
                 {
-                    EndedUnresponsiveInstance = true;
+                    EndedInstance = description;
+                    EndedInstanceLog = ReadInstanceLog();
                     return false;
                 }
 
                 return true;
+            }
+        }
+
+        /// <summary>
+        /// Tells apart the ways an instance stops taking launches: one that was still starting is
+        /// seconds old, one stuck in its exit has no window, and a single thread if it got as far
+        /// as ExitProcess, and one with a window that responds believes it is exiting when it is not.
+        /// </summary>
+        private static string DescribeInstance(Process instance, DateTime launched)
+        {
+            try
+            {
+                // The start is in the log's own format, so its lines can be told from those of the
+                // sessions before it.
+                var started = instance.StartTime;
+                var description = string.Format(CultureInfo.InvariantCulture,
+                    "The ended instance started at {0:F3}, {1:F1} s before this launch, CPU: {2:F1} s, threads: {3}",
+                    (started.ToUniversalTime() - DateTime.UnixEpoch).TotalSeconds,
+                    (launched - started).TotalSeconds,
+                    instance.TotalProcessorTime.TotalSeconds,
+                    instance.Threads.Count);
+
+                if (instance.MainWindowHandle == IntPtr.Zero)
+                {
+                    return description + ", no window";
+                }
+
+                // Waits up to five seconds for the window to answer.
+                return description + (instance.Responding ? ", window responding" : ", window not responding");
+            }
+            catch (Exception ex)
+            {
+                // It may exit at any point in between.
+                return "The ended instance could not be read: " + ex.Message;
+            }
+        }
+
+        /// <summary>
+        /// Before this process logs anything of its own, as both write to the same file.
+        /// </summary>
+        private static string ReadInstanceLog()
+        {
+            const int MaxLength = 8 * 1024;
+
+            try
+            {
+                using var stream = new FileStream(Path.Combine(AppPaths.LocalPath, Logger.LogFileName), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+
+                if (stream.Length > MaxLength)
+                {
+                    stream.Seek(-MaxLength, SeekOrigin.End);
+                    reader.ReadLine();
+                }
+
+                return reader.ReadToEnd();
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
             }
         }
 
