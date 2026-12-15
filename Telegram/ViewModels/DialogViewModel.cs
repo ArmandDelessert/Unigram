@@ -2414,6 +2414,13 @@ namespace Telegram.ViewModels
 
                     Items.UpdateMessageAlbum(group.Item1);
 
+                    // Older messages of the album take over its id. Not while one of them is being
+                    // sent: its id is still changing, and the caller moves the bubble afterwards.
+                    if (!returnAlbumRoot && group.Item1.Id != group.Item2)
+                    {
+                        Delegate?.UpdateMessageSendSucceeded(group.Item2, group.Item1);
+                    }
+
                     Handle(new UpdateMessageContent(group.Item1.ChatId, group.Item2, group.Item1.Content));
                     Handle(new UpdateMessageEdited(group.Item1.ChatId, group.Item2, group.Item1.EditDate, group.Item1.ReplyMarkup));
                     Handle(new UpdateMessageInteractionInfo(group.Item1.ChatId, group.Item2, group.Item1.InteractionInfo));

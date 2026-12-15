@@ -1086,8 +1086,17 @@ namespace Telegram.ViewModels
                                 continue;
                             }
 
+                            var oldMessageId = item.Id;
+
                             album.Invalidate();
                             item.UpdateAlbum(album.Messages[0]);
+
+                            // An album goes by the id of its first message, which may be gone.
+                            if (oldMessageId != item.Id)
+                            {
+                                Items.UpdateMessageSendSucceeded(oldMessageId, item);
+                                Delegate?.UpdateMessageSendSucceeded(oldMessageId, item);
+                            }
 
                             Handle(new UpdateMessageContent(item.ChatId, item.Id, album));
                             Handle(new UpdateMessageEdited(item.ChatId, item.Id, item.EditDate, item.ReplyMarkup));
