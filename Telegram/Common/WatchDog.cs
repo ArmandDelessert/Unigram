@@ -790,6 +790,27 @@ namespace Telegram
 
             var count = AppSettings.Diagnostics.UpdateCount;
 
+            string fontFamily;
+            string emojiSet;
+
+            // The first read migrates the appearance settings. If that is what crashed, it throws
+            // again here, and the report would be lost with it.
+            try
+            {
+                fontFamily = AppSettings.Appearance.FontFamily;
+                emojiSet = AppSettings.Appearance.EmojiSet;
+
+                if (string.IsNullOrEmpty(fontFamily))
+                {
+                    fontFamily = "default";
+                }
+            }
+            catch
+            {
+                fontFamily = "unknown";
+                emojiSet = "unknown";
+            }
+
             var status = MEMORYSTATUSEX.Create();
             GlobalMemoryStatusEx(&status);
 
@@ -808,7 +829,9 @@ namespace Telegram
                 $"Memory available: {memoryUsageAvailable}\n" +
                 $"Memory total: {memoryUsageTotal}\n" +
                 $"Commit available: {commitAvailable}\n" +
-                $"Update count: {count}\n";
+                $"Update count: {count}\n" +
+                $"Font family: {fontFamily}\n" +
+                $"Emoji set: {emojiSet}\n";
 
             var window = GetReportWindow();
             if (window != null)
