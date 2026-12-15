@@ -40,6 +40,7 @@
                 Margin="0,12,12,0">
             <controls:AnimatedGlyphButton x:Name="ToggleTips"
                                           Click="ToggleTips_Click"
+                                          IsTabStop="False"
                                           AutomationProperties.Name="{CustomResource LandingTips}"
                                           ToolTipService.ToolTip="{CustomResource LandingTips}"
                                           Foreground="{ThemeResource MessageServiceForegroundBrush}"

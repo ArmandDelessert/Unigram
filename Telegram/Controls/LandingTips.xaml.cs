@@ -34,7 +34,8 @@ namespace Telegram.Controls
 {
     /// <summary>
     /// The tips shown in the detail pane while no chat is open: one card at a time, stepped through
-    /// with the buttons under it, each carrying the setting it talks about.
+    /// with the buttons under it, each carrying the setting it talks about. Nothing here is a tab
+    /// stop, the button that toggles the tips included: they are in the way of screen reader users.
     /// </summary>
     public sealed partial class LandingTips : UserControl
     {
@@ -152,7 +153,7 @@ namespace Telegram.Controls
             Announce(sender as UIElement);
         }
 
-        // Focus stays on the button, so nothing else tells a screen reader that the card changed.
+        // Nothing else tells a screen reader that the card changed.
         private void Announce(UIElement source)
         {
             var peer = FrameworkElementAutomationPeer.CreatePeerForElement(source);
@@ -209,8 +210,8 @@ namespace Telegram.Controls
             return animation;
         }
 
-        // A card that is not showing is collapsed once it has faded: out of the tab order, and its
-        // stickers out of the viewport.
+        // A card that is not showing is collapsed once it has faded: out of reach of a screen
+        // reader, and its stickers out of the viewport.
         private void StepBatch_Completed(object sender, CompositionBatchCompletedEventArgs args)
         {
             if (sender is CompositionScopedBatch batch)
@@ -231,7 +232,8 @@ namespace Telegram.Controls
         {
             var hyperlink = new Hyperlink
             {
-                UnderlineStyle = UnderlineStyle.None
+                UnderlineStyle = UnderlineStyle.None,
+                IsTabStop = false
             };
 
             block.Inlines.Clear();
@@ -672,7 +674,7 @@ namespace Telegram.Controls
 
     /// <summary>
     /// A row of options that a screen reader treats as one named group: a plain panel has no
-    /// automation peer, so tabbing onto an option would say its label and nothing about what it sets.
+    /// automation peer, so moving onto an option would say its label and nothing about what it sets.
     /// </summary>
     public partial class LandingTipsOptions : Grid
     {

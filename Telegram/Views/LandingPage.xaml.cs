@@ -244,7 +244,7 @@ namespace Telegram.Views
             }
         }
 
-        // Collapsed once folded away, so that nothing on the cards takes focus or plays.
+        // Collapsed once folded away, so that nothing on the cards is read out or plays.
         private void HideBatch_Completed(object sender, CompositionBatchCompletedEventArgs args)
         {
             if (sender is CompositionScopedBatch batch)

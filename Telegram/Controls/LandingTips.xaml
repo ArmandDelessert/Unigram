@@ -49,6 +49,8 @@
              is a second border over the first, so checking it never changes the layout. -->
         <Style x:Key="LandingTipsOptionStyle"
                TargetType="RadioButton">
+            <Setter Property="IsTabStop"
+                    Value="False" />
             <Setter Property="Foreground"
                     Value="{ThemeResource ApplicationForegroundThemeBrush}" />
             <Setter Property="HorizontalAlignment"
@@ -146,6 +148,8 @@
         <Style x:Key="LandingTipsNavigationStyle"
                TargetType="Button"
                BasedOn="{StaticResource MessageServiceButtonStyle}">
+            <Setter Property="IsTabStop"
+                    Value="False" />
             <Setter Property="Height"
                     Value="32" />
             <Setter Property="Padding"
@@ -252,6 +256,8 @@
                             </ListView.ItemTemplate>
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="controls:MultipleListViewItem">
+                                    <Setter Property="IsTabStop"
+                                            Value="False" />
                                     <Setter Property="Padding"
                                             Value="0" />
                                     <Setter Property="CornerRadius"
@@ -387,6 +393,8 @@
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem"
                                        BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                    <Setter Property="IsTabStop"
+                                            Value="False" />
                                     <Setter Property="MinWidth"
                                             Value="0" />
                                     <Setter Property="Padding"
@@ -505,6 +513,8 @@
                         <GridView.ItemContainerStyle>
                             <Style TargetType="GridViewItem"
                                    BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                                <Setter Property="IsTabStop"
+                                        Value="False" />
                                 <Setter Property="Margin"
                                         Value="0" />
                                 <Setter Property="Padding"
