@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Td.Api;
@@ -14,13 +15,13 @@ using Telegram.Td.Api;
 namespace Telegram.Services.Calls
 {
     /// <summary>
-    /// The people invited to a call not bound to a chat who haven't joined it yet, in the order
-    /// they were invited.
+    /// The people invited to a call who haven't joined it yet, in the order they were invited.
     /// </summary>
     /// <remarks>
     /// TDLib doesn't report them: an invitation is a message in the private chat with each of them,
     /// and only its edits tell whether the call is still ringing. Other participants' invitations
-    /// are not known at all.
+    /// are not known at all. In a video chat nobody is called: whoever is invited is mentioned by a
+    /// service message in its chat, and there is nothing to stop or take back.
     /// </remarks>
     public partial class VoipGroupCallInvitations
     {
@@ -29,6 +30,10 @@ namespace Telegram.Services.Calls
 
         // Nobody has to answer: their app joins by itself.
         private static readonly TimeSpan ExpectedTimeout = TimeSpan.FromSeconds(30);
+
+        // The most users inviteVideoChatParticipants and addChatMembers take.
+        private const int InviteLimit = 10;
+        private const int AddLimit = 20;
 
         private readonly VoipGroupCall _call;
 
@@ -79,6 +84,17 @@ namespace Telegram.Services.Calls
             {
                 var index = IndexOf(userId);
                 return index != -1 && _entries[index].IsCalling;
+            }
+        }
+
+        /// <summary>
+        /// Whether someone was invited and hasn't joined yet, called or not.
+        /// </summary>
+        public bool IsInvited(long userId)
+        {
+            lock (_lock)
+            {
+                return IndexOf(userId) != -1;
             }
         }
 
@@ -146,6 +162,117 @@ namespace Telegram.Services.Calls
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Invites people to a video chat, adding to its chat those who aren't in it first. Who can't
+        /// be added isn't invited.
+        /// </summary>
+        public async Task<VoipGroupCallInviteResult> InviteToVideoChatAsync(IList<long> userIds, IList<long> nonMemberIds)
+        {
+            var result = new VoipGroupCallInviteResult();
+
+            if (nonMemberIds.Count > 0)
+            {
+                var added = await AddMembersAsync(nonMemberIds, result);
+                userIds = userIds.Where(x => added.Contains(x) || !nonMemberIds.Contains(x)).ToList();
+            }
+
+            for (int i = 0; i < userIds.Count; i += InviteLimit)
+            {
+                var slice = userIds.Skip(i).Take(InviteLimit).ToArray();
+
+                var response = await _call.ClientService.SendAsync(new InviteVideoChatParticipants(_call.Id, slice));
+                if (response is Error { Code: 400 } && slice.Length > 1)
+                {
+                    // All of them are refused because of any of them.
+                    foreach (var userId in slice)
+                    {
+                        response = await _call.ClientService.SendAsync(new InviteVideoChatParticipants(_call.Id, new[] { userId }));
+                        OnInvitedToVideoChat(new[] { userId }, response, result);
+                    }
+                }
+                else
+                {
+                    OnInvitedToVideoChat(slice, response, result);
+                }
+            }
+
+            return result;
+        }
+
+        private void OnInvitedToVideoChat(long[] userIds, Td.Api.Object response, VoipGroupCallInviteResult result)
+        {
+            if (response is Error error)
+            {
+                result.Error ??= error;
+                return;
+            }
+
+            result.InvitedUserIds.AddRange(userIds);
+
+            lock (_lock)
+            {
+                if (_closed)
+                {
+                    return;
+                }
+
+                foreach (var userId in userIds)
+                {
+                    if (IndexOf(userId) == -1)
+                    {
+                        _entries.Add(new Entry(userId) { IsCalling = false });
+                    }
+                }
+            }
+
+            // After adding them: who joined before the answer has already been looked for here.
+            foreach (var userId in userIds)
+            {
+                if (_call.Participants.Contains(new MessageSenderUser(userId)))
+                {
+                    Remove(userId);
+                }
+            }
+
+            RaiseChanged();
+        }
+
+        private async Task<HashSet<long>> AddMembersAsync(IList<long> userIds, VoipGroupCallInviteResult result)
+        {
+            var added = new HashSet<long>();
+
+            // Only supergroups take more than one at a time.
+            var supergroup = _call.Chat.Type is ChatTypeSupergroup;
+            var limit = supergroup ? AddLimit : 1;
+
+            for (int i = 0; i < userIds.Count; i += limit)
+            {
+                var slice = userIds.Skip(i).Take(limit).ToArray();
+
+                Function request = supergroup
+                    ? new AddChatMembers(_call.Chat.Id, slice)
+                    : new AddChatMember(_call.Chat.Id, slice[0], 100);
+
+                var response = await _call.ClientService.SendAsync(request);
+                if (response is FailedToAddMembers failed)
+                {
+                    added.UnionWith(slice);
+
+                    foreach (var member in failed.FailedToAddMembersValue)
+                    {
+                        added.Remove(member.UserId);
+                        result.FailedToAddMembers.Add(member);
+                    }
+                }
+                else if (response is Error error)
+                {
+                    result.Error ??= error;
+                }
+            }
+
+            return added;
         }
 
         /// <summary>
@@ -549,10 +676,20 @@ namespace Telegram.Services.Calls
     }
 
     /// <summary>
-    /// Who couldn't be invited, by reason.
+    /// Who was invited to a video chat, and who couldn't be invited, by reason.
     /// </summary>
     public partial class VoipGroupCallInviteResult
     {
+        /// <summary>
+        /// Who was invited to a video chat.
+        /// </summary>
+        public List<long> InvitedUserIds { get; } = new();
+
+        /// <summary>
+        /// Who couldn't be added to the chat of a video chat.
+        /// </summary>
+        public List<FailedToAddMember> FailedToAddMembers { get; } = new();
+
         public List<long> RestrictedUserIds { get; } = new();
 
         public List<long> AlreadyParticipantUserIds { get; } = new();

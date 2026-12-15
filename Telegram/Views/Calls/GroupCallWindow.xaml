@@ -420,7 +420,13 @@
                                     CornerRadius="8"
                                     MaxWidth="320"
                                     Margin="0,8,0,0">
-                            <controls:SettingsButton Click="AddMember_Click"
+                            <controls:SettingsButton x:Name="InviteMembersButton"
+                                                     Click="InviteMembers_Click"
+                                                     Content="{CustomResource VoipGroupInviteMember}"
+                                                     Glyph="&#xE8FA;"
+                                                     Style="{StaticResource GlyphBadgeButtonPopupStyle}" />
+                            <controls:SettingsButton x:Name="AddMemberButton"
+                                                     Click="AddMember_Click"
                                                      Content="{CustomResource VoipConferenceAddPeople}"
                                                      Glyph="&#xE8FA;"
                                                      Style="{StaticResource GlyphBadgeButtonPopupStyle}" />

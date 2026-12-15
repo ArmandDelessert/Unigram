@@ -2410,6 +2410,15 @@ namespace Telegram.Services.Calls
         public GroupCallParticipant CurrentUser => _currentUser;
 
         /// <summary>
+        /// True, if the current user can invite people to the video chat of a group. Who joined as
+        /// a chat can't: the server refuses it.
+        /// </summary>
+        public bool CanInviteMembers => _chat != null
+            && !IsChannel
+            && _currentUser?.ParticipantId is MessageSenderUser
+            && _chat.CanSendBasicMessages(ClientService);
+
+        /// <summary>
         /// Call duration, in seconds; for ended calls only.
         /// </summary>
         public int Duration { get; private set; }

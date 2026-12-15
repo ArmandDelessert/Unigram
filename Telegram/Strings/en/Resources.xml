@@ -4107,6 +4107,11 @@
     <string name="VoipGroupAllCanSpeak">New participants can speak</string>
     <string name="VoipGroupOnlyAdminsCanSpeak">New participants are muted</string>
     <string name="VoipGroupShareInviteLink">Share invite link</string>
+    <string name="VoipGroupInviteMember">Invite Members</string>
+    <string name="VoipGroupAddMemberTitle">Add Member</string>
+    <string name="VoipGroupAddMemberText">Do you want to add **{0}** to **{1}**?</string>
+    <string name="VoipGroupInvitedUser">You invited **{0}** to the video chat.</string>
+    <string name="VoipGroupInviteCanSpeak">Can speak</string>
     <string name="VoipGroupEndChat">End video chat</string>
 
     <string name="VoipChannelEndChat">End live stream</string>
@@ -4126,6 +4131,7 @@
 
 
     <string name="VoipGroupInviteText">Hey! Join our video chat: {0}</string>
+    <string name="VoipChannelInviteText">Hey! Join our live stream: {0}</string>
     <string name="VoipChannelLeaveAlertTitle">Leave live stream</string>
     <string name="VoipChannelLeaveAlertText">Do you want to leave this live stream?</string>
     <string name="VoipChannelEndAlertTitle">End live stream</string>

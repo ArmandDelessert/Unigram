@@ -135,6 +135,12 @@ namespace Telegram.Views.Calls
             MessageField.MaxLength = (int)_call.ClientService.Options.GroupCallMessageTextLengthMax;
             MessageReactions.Initialize(_call.ClientService);
 
+            if (_call.Chat != null)
+            {
+                // For the link to the chat, see GetChatInviteLink.
+                _call.ClientService.LoadFullInfo(_call.Chat);
+            }
+
             Update(call, call.CurrentUser);
             UpdateInvitations();
             ReportInitialInvite();
@@ -833,8 +839,17 @@ namespace Telegram.Views.Calls
                 UpdateScreen();
             }
 
-            // Video chats are joined from their chat: only a call without one has people called into it.
-            InvitePanel.Visibility = call.Chat == null && call.Id != 0
+            // People are called into a call without a chat, and invited to the video chat of one.
+            var canAddMember = call.Chat == null && call.Id != 0;
+            var canInviteMembers = call.CanInviteMembers || (currentUser != null && HasPublicChat());
+
+            InvitePanel.Visibility = canAddMember || canInviteMembers
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            AddMemberButton.Visibility = canAddMember
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            InviteMembersButton.Visibility = canInviteMembers
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             InviteLinkButton.Visibility = string.IsNullOrEmpty(call.InviteLink)
@@ -1526,7 +1541,10 @@ namespace Telegram.Views.Calls
                 flyout.CreateFlyoutItem(() => _call.IsNoiseSuppressionEnabled = !_call.IsNoiseSuppressionEnabled, Strings.VoipNoiseCancellation, _call.IsNoiseSuppressionEnabled ? Icons.Checkmark : null);
             }
 
-            //flyout.CreateFlyoutItem(ShareInviteLink, Strings.VoipGroupShareInviteLink, Icons.Link);
+            if (HasPublicChat() || GetChatInviteLink() != null)
+            {
+                flyout.CreateFlyoutItem(ShareInviteLink, Strings.VoipGroupShareInviteLink, Icons.Link);
+            }
 
             if (_call.CanBeManaged)
             {
@@ -1592,12 +1610,100 @@ namespace Telegram.Views.Calls
             }
         }
 
+        private bool HasPublicChat()
+        {
+            return _call.Chat != null && _call.ClientService.HasActiveUsername(_call.Chat, out _);
+        }
+
+        // Only the video chat of a public chat has a link of its own: a private one has to be joined
+        // first, with the link known to those who can invite others.
+        private string GetChatInviteLink()
+        {
+            if (_call.ClientService.TryGetSupergroupFull(_call.Chat, out SupergroupFullInfo supergroup))
+            {
+                return supergroup.InviteLink?.InviteLink;
+            }
+            else if (_call.ClientService.TryGetBasicGroupFull(_call.Chat, out BasicGroupFullInfo basicGroup))
+            {
+                return basicGroup.InviteLink?.InviteLink;
+            }
+
+            return null;
+        }
+
         private void ShareInviteLink()
         {
-            this.ShowPopup(_call.ClientService.Session, new ChooseChatsPopup(), new ChooseChatsConfigurationGroupCall(_call.Id, false));
+            var inviteLink = HasPublicChat()
+                ? null
+                : GetChatInviteLink();
+
+            var popup = new ChooseChatsPopup
+            {
+                RequestedTheme = ElementTheme.Dark
+            };
+
+            this.ShowPopup(_call.ClientService.Session, popup, new ChooseChatsConfigurationGroupCall(_call, inviteLink));
         }
 
         #region Invitations
+
+        private async void InviteMembers_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_call.CanInviteMembers)
+            {
+                if (HasPublicChat())
+                {
+                    ShareInviteLink();
+                }
+
+                return;
+            }
+
+            var configuration = new ChooseChatsConfigurationInviteToVideoChat(_call);
+            var popup = new ChooseChatsPopup
+            {
+                RequestedTheme = ElementTheme.Dark
+            };
+
+            var confirm = await this.ShowPopupAsync(_call.ClientService.Session, popup, configuration);
+            if (confirm != ModalPopupResult.Primary || _call.IsClosed || configuration.UserIds.Count == 0)
+            {
+                return;
+            }
+
+            var result = await _call.Invitations.InviteToVideoChatAsync(configuration.UserIds, configuration.NonMemberIds);
+            if (!_disposed)
+            {
+                ReportInviteToVideoChat(result);
+            }
+        }
+
+        private async void ReportInviteToVideoChat(VoipGroupCallInviteResult result)
+        {
+            // Even if some were invited: they are in the list, and nothing else tells about the others.
+            if (result.Error != null)
+            {
+                ToastPopup.ShowError(XamlRoot, result.Error);
+            }
+            else if (result.InvitedUserIds.Count == 1 && _call.ClientService.TryGetUser(result.InvitedUserIds[0], out User user))
+            {
+                ToastPopup.Show(XamlRoot, string.Format(Strings.VoipGroupInvitedUser, user.FullName()), ToastPopupIcon.Success);
+            }
+            else if (result.InvitedUserIds.Count > 0)
+            {
+                ToastPopup.Show(XamlRoot, Locale.Declension(Strings.R.BotInviteDoneMany, result.InvitedUserIds.Count, _call.GetTitle()), ToastPopupIcon.Success);
+            }
+
+            if (result.FailedToAddMembers.Count > 0)
+            {
+                var popup = new ChatInviteFallbackPopup(_call.ClientService, _call.Chat.Id, result.FailedToAddMembers.ToArray())
+                {
+                    RequestedTheme = ElementTheme.Dark
+                };
+
+                await popup.ShowQueuedAsync(XamlRoot);
+            }
+        }
 
         private async void AddMember_Click(object sender, RoutedEventArgs e)
         {
@@ -1853,6 +1959,12 @@ namespace Telegram.Views.Calls
 
         private void Invitation_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
         {
+            // Nothing to stop or take back in a video chat.
+            if (_call.Chat != null)
+            {
+                return;
+            }
+
             // They may have just joined, with the container still animating out.
             if (InvitationsHost.ItemFromContainer(sender) is not VoipGroupCallInvitation { IsExpected: false } invitation)
             {
