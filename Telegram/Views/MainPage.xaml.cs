@@ -3847,11 +3847,30 @@ namespace Telegram.Views
                 }
             }
 
+            MoveFocus(focused, container);
+        }
+
+        // Clearing the topics removes the focused one from the tree, and XAML's recovery lands on the first chat.
+        private void FocusClosedTopicList()
+        {
+            if (FocusManagerEx.TryGetFocusedElement(XamlRoot) is not DependencyObject focused || focused.GetParentOrSelf<ForumView>() != TopicListPresenter)
+            {
+                return;
+            }
+
+            if (ChatsList.TryGetContainer(ViewModel.Topics.ChatId, out SelectorItem container))
+            {
+                MoveFocus(focused, container);
+            }
+        }
+
+        private static void MoveFocus(DependencyObject focused, Control target)
+        {
             var state = focused is Control control && control.FocusState != FocusState.Unfocused
                 ? control.FocusState
                 : FocusState.Programmatic;
 
-            container.Focus(state);
+            target.Focus(state);
         }
 
         private static bool IsInLeavingPage(DependencyObject element)
@@ -4326,6 +4345,7 @@ namespace Telegram.Views
             }
             else
             {
+                FocusClosedTopicList();
                 ViewModel.Topics.SetChat(null);
             }
 
