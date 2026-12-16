@@ -213,8 +213,13 @@
                                                        SelectedIndex="{x:Bind ViewModel.FontFamily, Mode=TwoWay}">
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate x:DataType="viewModels:SettingsOptionFontFamily">
-                                        <TextBlock Text="{x:Bind Text}"
-                                                   FontFamily="{x:Bind FontFamily}" />
+                                        <Border Height="20">
+                                            <TextBlock Text="{x:Bind Text}"
+                                                       TextLineBounds="Tight"
+                                                       FontFamily="{x:Bind FontFamily}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,0,-1" />
+                                        </Border>
                                     </DataTemplate>
                                 </ComboBox.ItemTemplate>
                             </controls:SettingsComboBox>
