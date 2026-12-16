@@ -3004,6 +3004,11 @@ namespace Telegram.Views
             ArchivedChats.UpdateChatList(ViewModel.ClientService, new ChatListArchive());
         }
 
+        // Held for the life of the page. It is cleared below while the moves it animates still wait for
+        // the next frame, and XAML does not keep it alive for them: once collected, that frame fails
+        // with E_FAIL and the window never draws again.
+        private readonly RepositionThemeTransition _foldersLayoutTransition = new();
+
         public void UpdateChatFoldersLayout()
         {
             void handler(object sender, object e)
@@ -3013,7 +3018,7 @@ namespace Telegram.Views
             }
 
             ChatsList.ItemContainerTransitions.Clear();
-            ChatsList.ItemContainerTransitions.Add(new RepositionThemeTransition());
+            ChatsList.ItemContainerTransitions.Add(_foldersLayoutTransition);
 
             ChatsList.LayoutUpdated += handler;
             ChatsList.UpdateVisibleChats();
