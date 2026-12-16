@@ -201,9 +201,15 @@ namespace Telegram
                     // So attach both and let the dashboard see the pair, rather than picking.
                     AttachManagedFrames(stowed, ex);
 
-                    if (stackless)
+                    // An error that unwound through a managed override has a stack, but it ends at
+                    // the call into XAML: what failed below that is only in XAML's own capture.
+                    if (stackless || ex.HResult == unchecked((int)0x80004005))
                     {
                         Append(stowed, NativeUtils.GetXamlFailures());
+                    }
+
+                    if (stackless)
+                    {
                         AttachReporterFrames(stowed);
                     }
 
