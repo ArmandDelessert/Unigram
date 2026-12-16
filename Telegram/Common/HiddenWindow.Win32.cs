@@ -63,7 +63,7 @@ namespace Telegram.Common
         /// Being top level and never destroyed, this is the one window sure to hear that the
         /// session is ending, with or without a main window or the notification area icon. Windows
         /// may end the process any time after WM_ENDSESSION returns, and Main never resumes, so
-        /// TDLib is closed before it does.
+        /// TDLib is closed before it does, and the process ends with it.
         /// </summary>
         private static IntPtr OnMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
         {
@@ -76,7 +76,17 @@ namespace Telegram.Common
                     // window is destroyed without ConsolidateAsync, so WindowContext.Main keeps
                     // naming it, and a toast clicked then would activate it.
                     Program.BeginExit(force: true);
-                    LifetimeService.Current.CloseAll();
+
+                    // What is queued would still run after this returns, over the caches TDLib
+                    // emptied as it closed. Terminated, because exiting would tear XAML down from
+                    // inside this message; not on a timeout, where TDLib may still be writing.
+                    if (LifetimeService.Current.CloseAll())
+                    {
+                        // An update ends the app and not the session, and the icon of a terminated
+                        // process stays in the notification area until the pointer crosses it.
+                        _ = SystemTray.HideAsync();
+                        Win32.TerminateProcess(Win32.GetCurrentProcess(), 0);
+                    }
                 }
                 catch (Exception ex)
                 {
