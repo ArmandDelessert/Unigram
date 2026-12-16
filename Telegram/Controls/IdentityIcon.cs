@@ -381,6 +381,13 @@ namespace Telegram.Controls
         {
             if (element != null)
             {
+                // The template binding outlives the unload, and writing Foreground through it
+                // once the icon has been collected throws E_FAIL. Clearing the value detaches it.
+                if (element is CustomEmojiIcon icon)
+                {
+                    icon.ClearValue(AnimatedImage.ReplacementColorProperty);
+                }
+
                 XamlMarkupHelper.UnloadObject(element);
                 element = null;
             }
