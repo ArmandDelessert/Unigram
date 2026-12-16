@@ -146,11 +146,7 @@ namespace Telegram.Controls.Messages
             _generation++;
             _around = null;
 
-            if (Overlay != null)
-            {
-                Overlay.IsOpen = false;
-                Overlay.Child = null;
-            }
+            CloseOverlay();
 
             // OnPaused does not swap back once the button is out of the tree, and UpdateIcon keeps
             // the source of a button reused for the same reaction, so the next Animate would find
@@ -261,16 +257,31 @@ namespace Telegram.Controls.Messages
         {
             Logger.Info();
 
-            var popup = Overlay;
-            if (popup == null || view != _around)
+            if (view != _around)
             {
                 return;
             }
 
             _around = null;
 
-            popup.IsOpen = false;
-            popup.Child = null;
+            CloseOverlay();
+        }
+
+        private void CloseOverlay()
+        {
+            if (Overlay == null)
+            {
+                return;
+            }
+
+            Overlay.IsOpen = false;
+
+            // The popup keeps its root, emptied: XAML sometimes leaves a closed popup among the open
+            // ones, and the next layout pass crashes if that popup has no child to measure.
+            if (Overlay.Child is Panel root)
+            {
+                root.Children.Clear();
+            }
         }
     }
 
