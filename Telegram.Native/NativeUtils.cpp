@@ -18,6 +18,7 @@
 #endif
 
 #include <atomic>
+#include <intrin.h>
 #include <roerrorapi.h>
 #include <detours.h>
 #include <dxgi1_4.h>
@@ -1659,6 +1660,66 @@ namespace winrt::Telegram::Native::implementation
         }
 
         return result != E_NOTIMPL;
+    }
+
+    hstring NativeUtils::GetMissingInstructionSets(hstring& processor)
+    {
+#if defined(_M_X64) || defined(_M_IX86)
+        // Not IsProcessorFeaturePresent, which has no constant for POPCNT.
+        int info[4];
+        __cpuid(info, 1);
+
+        const auto ecx = static_cast<uint32_t>(info[2]);
+        const auto edx = static_cast<uint32_t>(info[3]);
+
+        const struct
+        {
+            bool present;
+            std::wstring_view name;
+        } required[] =
+        {
+            { (edx & (1u << 25)) != 0, L"SSE" },
+            { (edx & (1u << 26)) != 0, L"SSE2" },
+            { (ecx & (1u << 0)) != 0, L"SSE3" },
+            { (ecx & (1u << 9)) != 0, L"SSSE3" },
+            { (ecx & (1u << 19)) != 0, L"SSE4.1" },
+            { (ecx & (1u << 20)) != 0, L"SSE4.2" },
+            { (ecx & (1u << 23)) != 0, L"POPCNT" },
+        };
+
+        std::wstring missing;
+        for (const auto& set : required)
+        {
+            if (!set.present)
+            {
+                if (!missing.empty())
+                {
+                    missing += L", ";
+                }
+
+                missing += set.name;
+            }
+        }
+
+        __cpuid(info, 0x80000000);
+
+        if (static_cast<uint32_t>(info[0]) >= 0x80000004)
+        {
+            char brand[49] = {};
+            for (int i = 0; i < 3; i++)
+            {
+                __cpuid(info, 0x80000002 + i);
+                memcpy(brand + i * sizeof(info), info, sizeof(info));
+            }
+
+            processor = winrt::to_hstring(brand);
+        }
+
+        return hstring(missing);
+#else
+        // On ARM64 it only needs AdvSimd, which Windows needs too.
+        return {};
+#endif
     }
 
     // The override holds for the calling thread. That is one view on UWP and every window on WinUI.

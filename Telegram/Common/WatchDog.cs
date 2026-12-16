@@ -133,6 +133,7 @@ namespace Telegram
 
             Read();
             LoadReports();
+            ReportUnsupportedProcessor();
 
             //TaskScheduler.UnobservedTaskException += (s, args) =>
             //{
@@ -405,7 +406,7 @@ namespace Telegram
             return null;
         }
 
-        private static string ProcessException(FatalError ex, string supersede = null, bool defer = false)
+        private static string ProcessException(FatalError ex, string supersede = null, bool defer = false, bool survivable = false)
         {
             // A superseding report overwrites one already on disk, so it needs neither a token
             // nor a new id: reusing both is what stops it becoming a second report.
@@ -416,7 +417,10 @@ namespace Telegram
 
                 var reportPath = GetErrorReportPath(reportId);
 
-                File.WriteAllText(_crashLog, reportId);
+                if (!survivable)
+                {
+                    File.WriteAllText(_crashLog, reportId);
+                }
 
                 File.WriteAllText(reportPath, report);
 
@@ -468,6 +472,34 @@ namespace Telegram
         public static void TrackError(string message)
         {
             ProcessException(NativeUtils.GetBackTrace("TrackErrorException", message));
+        }
+
+        /// <summary>
+        /// Reports, once per version, a CPU the app could not start on if it were built for .NET 11.
+        /// </summary>
+        private static void ReportUnsupportedProcessor()
+        {
+            // Runs from the App constructor, so a throw here would stop every launch on these CPUs.
+            try
+            {
+                var missing = NativeUtils.GetMissingInstructionSets(out string processor);
+                if (missing.Length == 0 || AppSettings.Diagnostics.LastProcessorReportVersion == Constants.BuildNumber)
+                {
+                    return;
+                }
+
+                // Logged rather than put in the message, which reports are grouped by.
+                Logger.Warning($"{processor} is missing {missing}");
+
+                var error = NativeUtils.GetBackTrace("UnsupportedProcessor", "The CPU can't run .NET 11");
+                if (ProcessException(error, survivable: true) != null)
+                {
+                    AppSettings.Diagnostics.LastProcessorReportVersion = Constants.BuildNumber;
+                }
+            }
+            catch
+            {
+            }
         }
 
         private static void LoadReports()

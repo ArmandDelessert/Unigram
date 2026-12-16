@@ -107,6 +107,10 @@ namespace Telegram.Native
 
         static Boolean IsMediaSupported();
 
+        // What this CPU lacks of the instruction sets .NET 11 fails fast without, before any
+        // managed code runs. Empty when it can run it.
+        static String GetMissingInstructionSets(out String processor);
+
         static void OverrideScaleForCurrentView(Int32 value);
         static void ResetScaleForCurrentView();
         static Int32 GetScaleForCurrentView();

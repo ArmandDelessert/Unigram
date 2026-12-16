@@ -94,6 +94,13 @@ namespace Telegram.Services.Settings
             set => AddOrUpdateValue(ref _lastUpdateVersion, "LastUpdateVersion", value);
         }
 
+        private int? _lastProcessorReportVersion;
+        public int LastProcessorReportVersion
+        {
+            get => _lastProcessorReportVersion ??= GetValueOrDefault("LastProcessorReportVersion", 0);
+            set => AddOrUpdateValue(ref _lastProcessorReportVersion, "LastProcessorReportVersion", value);
+        }
+
         private bool? _enableWebViewDevTools;
         public bool EnableWebViewDevTools
         {

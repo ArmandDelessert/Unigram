@@ -74,6 +74,8 @@ namespace winrt::Telegram::Native::implementation
 
         static bool IsMediaSupported();
 
+        static hstring GetMissingInstructionSets(hstring& processor);
+
         static void OverrideScaleForCurrentView(int32_t value);
         static void ResetScaleForCurrentView();
         static int32_t GetScaleForCurrentView();
