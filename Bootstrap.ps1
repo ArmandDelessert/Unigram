@@ -40,7 +40,7 @@ Set-StrictMode -Version 3
 # The WinUI app draws text and 3D scenes through a per-element render callback that only this
 # build of Microsoft.ui.xaml.dll has, so a commit the app relies on is a bump here.
 $WinUIRepository = "https://github.com/UnigramDev/microsoft-ui-xaml.git"
-$WinUICommit = "bc4f292a6b2efb18405b6a6856084122ea57a6e2"
+$WinUICommit = "61f186b4e66a18e94d1754d1a7a7191cc06b3e75"
 
 $VcpkgRepository = "https://github.com/microsoft/vcpkg.git"
 
