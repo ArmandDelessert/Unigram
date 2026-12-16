@@ -515,9 +515,17 @@ namespace Telegram.Navigation
 
         public bool IsCompactOverlay => ApplicationView.GetForCurrentView().ViewMode == ApplicationViewMode.CompactOverlay;
 
-        public Task<bool> TryExitCompactOverlayAsync()
+        public async Task<bool> TryExitCompactOverlayAsync(Size size)
         {
-            return ApplicationView.GetForCurrentView().TryEnterViewModeAsync(ApplicationViewMode.Default).AsTask();
+            var view = ApplicationView.GetForCurrentView();
+            var exited = await view.TryEnterViewModeAsync(ApplicationViewMode.Default);
+
+            if (exited)
+            {
+                view.TryResizeView(size);
+            }
+
+            return exited;
         }
 
         /// <summary>

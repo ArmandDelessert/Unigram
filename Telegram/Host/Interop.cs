@@ -246,6 +246,7 @@ namespace Telegram.Host
         public const int SW_HIDE = 0;
         public const int SW_SHOWMINIMIZED = 2;
         public const int SW_SHOWMAXIMIZED = 3;
+        public const int SW_SHOWNOACTIVATE = 4;
 
         public const int WPF_RESTORETOMAXIMIZED = 0x0002;
 

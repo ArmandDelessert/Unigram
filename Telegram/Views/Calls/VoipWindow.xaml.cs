@@ -314,9 +314,14 @@ namespace Telegram.Views.Calls
                     VoipState.Waiting => Strings.VoipWaiting,
                     VoipState.Ringing => _call.IsInvitation
                         ? Strings.ConferenceCallIncoming
-                        : Strings.VoipRinging,
+                        : _call.IsOutgoing
+                        ? Strings.VoipRinging
+                        : _call.IsVideo
+                        ? Strings.CallMessageVideoIncoming
+                        : Strings.CallMessageIncoming,
                     VoipState.Connecting => Strings.VoipConnecting,
                     //VoipState.HangingUp => Strings.VoipHangingUp,
+                    _ when !_call.IsOutgoing && _call.Duration == 0 => string.Empty,
                     _ => _call.Duration.ToDuration(),
                 };
 
@@ -376,8 +381,8 @@ namespace Telegram.Views.Calls
             {
                 Title.Text = discarded.Reason switch
                 {
-                    CallDiscardReasonDeclined => Strings.VoipCallBusy2,
-                    CallDiscardReasonMissed => Strings.VoipCallBusy2,
+                    CallDiscardReasonDeclined when _call.IsOutgoing => Strings.VoipCallBusy2,
+                    CallDiscardReasonMissed when _call.IsOutgoing => Strings.VoipCallBusy2,
                     _ => Strings.VoipCallEnded2
                 };
             }
@@ -1105,6 +1110,7 @@ namespace Telegram.Views.Calls
 
         private void Discard_Click(object sender, RoutedEventArgs e)
         {
+            Accept.IsEnabled = false;
             _call.Discard();
 
             // The call has ended already, so no state change is coming to close the window.
@@ -1540,16 +1546,11 @@ namespace Telegram.Views.Calls
 
         #endregion
 
-        private async void RestoreWindow()
+        private void RestoreWindow()
         {
-            if (!Window.IsCompactOverlay)
+            if (Window.IsCompactOverlay)
             {
-                return;
-            }
-
-            if (await Window.TryExitCompactOverlayAsync())
-            {
-                Window.TryResizeView(new Size(720, 540));
+                _ = Window.TryExitCompactOverlayAsync(new Size(720, 540));
             }
         }
     }

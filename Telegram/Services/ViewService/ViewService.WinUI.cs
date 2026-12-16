@@ -138,6 +138,12 @@ namespace Telegram.Services
             var context = new WindowContext(window);
             BootStrapper.Current.WatchActivation(context);
 
+            // The presenter replaces the size asked for with one of its own.
+            if (mode == ViewServiceMode.CompactOverlay && width > 0 && height > 0)
+            {
+                context.TryResizeView(new Size((float)width, (float)height));
+            }
+
             return context;
         }
     }

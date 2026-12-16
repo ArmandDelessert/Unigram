@@ -176,6 +176,18 @@ namespace Telegram.Common
             }
         }
 
+        public static void TryNotifyCallAccepted(this VoipPhoneCall call, VoipPhoneCallMedia media)
+        {
+            try
+            {
+                call.NotifyCallAccepted(media);
+            }
+            catch
+            {
+                // All the remote procedure calls must be wrapped in a try-catch block
+            }
+        }
+
         public static void TryNotifyCallEnded(this VoipPhoneCall call)
         {
             try

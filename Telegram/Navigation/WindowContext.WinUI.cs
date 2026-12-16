@@ -553,9 +553,26 @@ namespace Telegram.Navigation
 
         public bool IsCompactOverlay => _window.AppWindow.Presenter.Kind == AppWindowPresenterKind.CompactOverlay;
 
-        public Task<bool> TryExitCompactOverlayAsync()
+        public Task<bool> TryExitCompactOverlayAsync(Size size)
         {
-            _window.AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
+            var appWindow = _window.AppWindow;
+
+            appWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
+            TryResizeView(size);
+
+            // Resizing keeps the top left corner, which can leave most of the window off screen.
+            var area = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+            var bounds = appWindow.Size;
+
+            appWindow.Move(new PointInt32(
+                area.X + Math.Max(0, (area.Width - bounds.Width) / 2),
+                area.Y + Math.Max(0, (area.Height - bounds.Height) / 2)));
+
+            if (WindowLayout.Restore(_handle, PersistedId))
+            {
+                Win32.ShowWindow(_handle, Win32.SW_SHOWMAXIMIZED);
+            }
+
             return Task.FromResult(true);
         }
 

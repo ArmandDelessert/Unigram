@@ -501,6 +501,10 @@ namespace Telegram.Services.Calls
             }
         }
 
+#if WINUI3
+        private int _accepted;
+#endif
+
         public void Accept(bool video)
         {
             var media = VoipPhoneCallMedia.Audio;
@@ -516,6 +520,12 @@ namespace Telegram.Services.Calls
                 return;
             }
 
+#if WINUI3
+            // This raises AnswerRequested too, but nothing documents that for a call the app rings
+            // for itself, so answering doesn't wait for it.
+            systemCall.TryNotifyCallAccepted(media);
+            Accept();
+#else
             try
             {
                 systemCall.NotifyCallAccepted(media);
@@ -527,10 +537,18 @@ namespace Telegram.Services.Calls
                 Logger.Error(ex);
                 Accept();
             }
+#endif
         }
 
         public void Accept()
         {
+#if WINUI3
+            if (Interlocked.Exchange(ref _accepted, 1) != 0)
+            {
+                return;
+            }
+#else
+            // Not on WinUI: Windows doesn't support it for desktop apps.
             try
             {
                 _systemCall?.TryShowAppUI();
@@ -539,6 +557,7 @@ namespace Telegram.Services.Calls
             {
                 // All the remote procedure calls must be wrapped in a try-catch block
             }
+#endif
 
             // NotifyCallActive causes the main app window to be focused
             // We call it immediately, so that the focus can move to the call window.
@@ -1073,6 +1092,15 @@ namespace Telegram.Services.Calls
             }
         }
 
+        /// <summary>
+        /// True if an incoming call rings in the app's own window, rather than in the system's.
+        /// </summary>
+#if WINUI3
+        private bool RingsInWindow => true;
+#else
+        private bool RingsInWindow => _systemCall == null;
+#endif
+
         private async Task TransitionToRequestingOrRinging()
         {
             if (ClientService.TryGetUser(UserId, out User user))
@@ -1082,7 +1110,7 @@ namespace Telegram.Services.Calls
             }
 
             // If the system request fails, we still want to ring and show the call window
-            if (_systemCall == null || IsOutgoing)
+            if (RingsInWindow || IsOutgoing)
             {
                 SoundEffects.Play(IsOutgoing ? SoundEffect.VoipRingback : SoundEffect.VoipIncoming);
                 CreateWindow(IsOutgoing);
@@ -1105,8 +1133,19 @@ namespace Telegram.Services.Calls
 
             SoundEffects.Play(SoundEffect.VoipConnecting);
 
-            if (_systemCall == null || IsOutgoing)
+            if (IsOutgoing)
             {
+                return;
+            }
+
+            if (RingsInWindow)
+            {
+                // CreatePresentation left the camera off while the call was ringing.
+                if (IsVideo && _videoState == VoipVideoState.Inactive)
+                {
+                    SetVideoState(VoipVideoState.Active);
+                }
+
                 return;
             }
 
@@ -1209,7 +1248,7 @@ namespace Telegram.Services.Calls
             var options = new ViewServiceOptions
             {
                 Width = newOutgoingCall ? 720 : 320,
-                Height = newOutgoingCall ? 540 : 320,
+                Height = newOutgoingCall ? 540 : 400,
                 PersistedId = "Call",
                 Content = CreatePresentation,
                 ViewMode = newOutgoingCall
@@ -1228,8 +1267,9 @@ namespace Telegram.Services.Calls
 
             lock (_managerLock)
             {
-                // Not once a group call has taken this over, along with the camera.
-                if (IsVideo && _camera == null && !_isUpgrading)
+                // Not once a group call has taken this over, along with the camera, and not before
+                // an incoming call is answered.
+                if (IsVideo && _camera == null && !_isUpgrading && (IsOutgoing || _state != VoipState.Ringing))
                 {
                     _camera = new VoipVideoCapture(_videoInputId);
                     _camera.FatalErrorOccurred += OnFatalErrorOccurred;
@@ -1443,6 +1483,16 @@ namespace Telegram.Services.Calls
                     }
                     else
                     {
+#if WINUI3
+                        // RequestNewIncomingCall would have Windows ring, in a notification that
+                        // can't bring a desktop app's window to the front once answered.
+                        _systemCall = _coordinator.RequestNewAppInitiatedCall(
+                            $"{user.Id}",
+                            GetTitle(),
+                            IsInvitation ? Strings.ConferenceCallIncoming : user.PhoneNumber,
+                            Strings.AppName,
+                            VoipPhoneCallMedia.Audio | VoipPhoneCallMedia.Video);
+#else
                         static Uri GetPhoto(User user)
                         {
                             if (user.ProfilePhoto != null && user.ProfilePhoto.Small.Local.IsDownloadingCompleted)
@@ -1465,6 +1515,7 @@ namespace Telegram.Services.Calls
                             null,
                             VoipPhoneCallMedia.Audio | VoipPhoneCallMedia.Video,
                             TimeSpan.FromSeconds(120));
+#endif
                         _systemCall.AnswerRequested += OnAnswerRequested;
                         _systemCall.RejectRequested += OnRejectRequested;
                     }
@@ -1503,7 +1554,12 @@ namespace Telegram.Services.Calls
 
         private void OnAnswerRequested(VoipPhoneCall sender, CallAnswerEventArgs args)
         {
+#if WINUI3
+            // Can only turn video off: answering an audio call must not open the camera.
+            IsVideo &= args.AcceptedMedia.HasFlag(VoipPhoneCallMedia.Video);
+#else
             IsVideo = args.AcceptedMedia.HasFlag(VoipPhoneCallMedia.Video);
+#endif
             Accept();
         }
 

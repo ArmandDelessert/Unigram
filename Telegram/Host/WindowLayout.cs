@@ -99,11 +99,12 @@ namespace Telegram.Host
 
             // SW_HIDE, not SW_SHOWNORMAL: this runs before the window is first shown, and asking
             // for a normal show here would put it on screen before its caller does. The restored
-            // bounds are recorded either way, and the caller's show uses them.
+            // bounds are recorded either way, and the caller's show uses them. Only the call window
+            // is on screen already, leaving compact overlay.
             var placement = new WINDOWPLACEMENT
             {
                 length = Marshal.SizeOf<WINDOWPLACEMENT>(),
-                showCmd = Win32.SW_HIDE,
+                showCmd = Win32.IsWindowVisible(hwnd) ? Win32.SW_SHOWNOACTIVATE : Win32.SW_HIDE,
                 rcNormalPosition = rect
             };
 
