@@ -169,6 +169,14 @@ namespace Telegram
             }
 
             Logger.Warning(exiting ? "Exiting" : "Not exiting, a launch is queued", member, filePath, line);
+
+            if (exiting)
+            {
+                // Here rather than once Main is done, which a restart and the end of the session
+                // never reach. A crash later in the exit names its own report again.
+                WatchDog.Suspend();
+            }
+
             return exiting;
         }
 

@@ -909,11 +909,19 @@ namespace Telegram
             return Path.Combine(_reports, reportId + ".json");
         }
 
+        /// <summary>
+        /// The app made it to a suspension, or to its exit on WinUI, which is never suspended: the
+        /// last error reported did not end it.
+        /// </summary>
         public static void Suspend()
         {
-            if (File.Exists(_crashLog))
+            try
             {
                 File.Delete(_crashLog);
+            }
+            catch
+            {
+                // The callers still have TDLib to close, or a deferral to complete.
             }
         }
 
