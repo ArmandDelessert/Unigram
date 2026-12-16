@@ -11,6 +11,7 @@
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                      mc:Ignorable="d"
                      Padding="0,24,0,0"
+                     Closed="OnClosed"
                      PrimaryButtonClick="OnPrimaryButtonClick">
 
     <Grid>
