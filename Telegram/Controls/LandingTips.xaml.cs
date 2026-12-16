@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using Microsoft.Graphics.Canvas.Geometry;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -282,10 +283,32 @@ namespace Telegram.Controls
             _appearance = _navigationService.Session.Resolve<SettingsAppearanceViewModel>();
             _appearance.NavigationService = _navigationService;
 
-            await _appearance.NavigatedToAsync(null, NavigationMode.New, new NavigationState());
+            // Only a theme that remembers a wallpaper has anything to wait for.
+            var loading = _appearance.NavigatedToAsync(null, NavigationMode.New, new NavigationState());
+            if (loading.IsCompleted is false)
+            {
+                ShowThemesSkeleton();
+            }
+
+            await loading;
 
             Themes.ItemsSource = _appearance.ChatThemes;
             SyncSelectedTheme();
+
+            VisualUtilities.HideSkeleton(Themes);
+        }
+
+        // The cells as the list lays them out, the last one cut by the edge of the card.
+        private void ShowThemesSkeleton()
+        {
+            var shapes = new CanvasGeometry[4];
+
+            for (int i = 0; i < shapes.Length; i++)
+            {
+                shapes[i] = CanvasGeometry.CreateRoundedRectangle(null, 16 + i * 91, 0, 87, 104, 4, 4);
+            }
+
+            VisualUtilities.SetSkeleton(Themes, new Vector2(318, 104), shapes);
         }
 
         private void SyncSelectedTheme()
@@ -404,6 +427,8 @@ namespace Telegram.Controls
 
         private async Task LoadStickerSetsAsync()
         {
+            ShowStickerSetsSkeleton();
+
             var response = await _clientService.SendAsync(new GetTrendingStickerSets(new StickerTypeRegular(), 0, StickerSetsLimit));
             if (response is TrendingStickerSets trending)
             {
@@ -421,6 +446,21 @@ namespace Telegram.Controls
 
                 StickerSets.ItemsSource = sets;
             }
+
+            VisualUtilities.HideSkeleton(StickerSetsSkeleton);
+        }
+
+        private void ShowStickerSetsSkeleton()
+        {
+            var shapes = new CanvasGeometry[StickerSetsLimit * 2];
+
+            for (int i = 0; i < StickerSetsLimit; i++)
+            {
+                shapes[i * 2] = CanvasGeometry.CreateRoundedRectangle(null, 12 + i * 96, 4, 72, 72, 8, 8);
+                shapes[i * 2 + 1] = CanvasGeometry.CreateRoundedRectangle(null, 20 + i * 96, 84, 56, 12, 4, 4);
+            }
+
+            VisualUtilities.SetSkeleton(StickerSetsSkeleton, new Vector2(286, 102), shapes);
         }
 
         private void UpdateSuggestOptions()
@@ -586,6 +626,8 @@ namespace Telegram.Controls
                     : _chatsFilter;
             }
 
+            // Collapsed until here: which filters there are is only known once the chats load.
+            ChatsFilters.Visibility = Visibility.Visible;
             ChatsFilters.ColumnDefinitions.Clear();
 
             var column = 0;

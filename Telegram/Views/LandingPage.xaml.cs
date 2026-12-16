@@ -7,7 +7,6 @@
 
 using System;
 using System.Numerics;
-using System.Threading.Tasks;
 using Telegram.Common;
 using Telegram.Controls;
 using Telegram.Controls.Media;
@@ -28,17 +27,11 @@ namespace Telegram.Views
     /// </summary>
     public sealed partial class LandingPage : NavigationPage, IActivablePage
     {
-        // The tips stay folded until their content has landed, so they never appear half built,
-        // but not for longer than this when a request is slow.
-        private static readonly TimeSpan RevealTimeout = TimeSpan.FromSeconds(2);
-
         private INavigationService _navigationService;
         private IClientService _clientService;
         private IEventAggregator _aggregator;
 
         private MasterDetailView _masterDetail;
-
-        private bool _revealed;
 
         public LandingPage()
         {
@@ -154,23 +147,18 @@ namespace Telegram.Views
                 FindName(nameof(Tips));
 
                 Tips.Initialize(_navigationService);
-                ShowHideTips(false, false);
 
-                Reveal();
+                // Where the entrance starts from.
+                if (animate)
+                {
+                    ShowHideTips(false, false);
+                }
+
+                // Not awaited: some of it may come from the server, and the cards keep room for it.
+                _ = Tips.LoadAsync();
             }
-            else if (_revealed)
-            {
-                ShowHideTips(!collapsed, animate);
-            }
-        }
 
-        private async void Reveal()
-        {
-            var load = Tips.LoadAsync();
-            await Task.WhenAny(load, Task.Delay(RevealTimeout));
-
-            _revealed = true;
-            ShowHideTips(!AppSettings.AreLandingTipsCollapsed, true);
+            ShowHideTips(!collapsed, animate);
         }
 
         private void ShowHideSelectChat(bool show)
