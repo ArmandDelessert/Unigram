@@ -414,17 +414,29 @@ namespace winrt::Telegram::Native::implementation
         return count;
     }
 
+    // Not VirtualProtect on UWP: there the SDK makes it an inline wrapper, and calling it leaves a
+    // public VirtualProtect in this object. The linker then gives that one to Detours instead of
+    // kernel32's, and it refuses executable memory, so every hook in the app fails.
+    static BOOL ProtectImport(PVOID* import, DWORD protection, DWORD* previous)
+    {
+#ifdef WINUI3
+        return VirtualProtect(import, sizeof(void*), protection, previous);
+#else
+        return VirtualProtectFromApp(import, sizeof(void*), protection, previous);
+#endif
+    }
+
     static BOOL CALLBACK ReplaceCaptureStackBackTrace(PVOID, DWORD, LPCSTR function, PVOID* import)
     {
         if (function != nullptr && import != nullptr && strcmp(function, "RtlCaptureStackBackTrace") == 0)
         {
             DWORD protection;
-            if (VirtualProtect(import, sizeof(void*), PAGE_READWRITE, &protection))
+            if (ProtectImport(import, PAGE_READWRITE, &protection))
             {
                 s_RtlCaptureStackBackTrace = reinterpret_cast<PFN_RtlCaptureStackBackTrace>(*import);
                 InterlockedExchangePointer(import, reinterpret_cast<PVOID>(RtlCaptureStackBackTraceHook));
 
-                VirtualProtect(import, sizeof(void*), protection, &protection);
+                ProtectImport(import, protection, &protection);
             }
         }
 
