@@ -18,21 +18,13 @@ namespace Telegram.Common
     /// cannot take the rest of the page's bindings with it.
     /// </summary>
     /// <remarks>
-    /// Native XAML returns a bare E_FAIL out of put_IsChecked on a small number of machines, from
-    /// every kind of ToggleButton and from every path that changes it, and nothing in the crash
-    /// report names the failing frame. So this is not the fix: it is containment plus the
-    /// measurement that decides what the fix is. Today the throw escapes the generated
-    /// Bindings.Loading and abandons every remaining binding on the page - that, not the toggle
-    /// itself, is what the user sees. Bound here instead, the write is caught, probed, retried
-    /// once, and still reported.
-    ///
-    /// It reports and it repairs, and it no longer probes. The probes answered what they were for -
-    /// the element is not broken, the value applies before the throw, the failure is a state and not
-    /// a window, and only a write of true fails - which leaves the RadioButton group walk, and that
-    /// is answered in a spike. One of them answered its question and then left a live user looking
-    /// at an unchecked radio, because restoring the value fails the same way the write did.
-    ///
-    /// Delete this, and the probes with it, once the cause is known.
+    /// Checking a RadioButton makes XAML look up the root of every other checked button in its
+    /// group, in any page this view ever built. For a page that is gone that root may be collected
+    /// but not released yet, and then put_IsChecked returns a bare E_FAIL after the value was
+    /// applied. A GroupName that no two instances of a page share avoids it; here it is contained:
+    /// a throw would escape the generated Bindings.Loading and abandon every remaining binding on
+    /// the page. The same E_FAIL has been reported from CheckBox, which has no group, and that one
+    /// is not explained.
     /// </remarks>
     public static class ToggleHelper
     {
@@ -141,9 +133,6 @@ namespace Telegram.Common
             // applies the value before it throws, so most of the time there is nothing to repair.
             var current = toggle.IsChecked;
 
-            // The group name is the one thing left worth collecting. Only a write of true fails,
-            // clearing the same property works, and unchecking is the one that does not walk the
-            // group - so the walk is the suspect, and every failing radio so far is in a group.
             Logger.Error(string.Format("IsChecked = {0} failed on {1} '{2}' group '{3}', now {4} -> {5} 0x{6:X8}, loaded {7}, root {8}, parent {9}",
                 value,
                 toggle.GetType().Name,

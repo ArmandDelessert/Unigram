@@ -193,7 +193,6 @@
                         </Grid.ColumnDefinitions>
                         <RadioButton x:Name="ThemeSystem"
                                      Click="ThemeSystem_Click"
-                                     GroupName="LandingTipsTheme"
                                      AutomationProperties.Name="{CustomResource LandingTipsSystem}"
                                      Style="{StaticResource LandingTipsOptionStyle}">
                             <StackPanel Orientation="Horizontal">
@@ -205,7 +204,6 @@
                         </RadioButton>
                         <RadioButton x:Name="ThemeDark"
                                      Click="ThemeDark_Click"
-                                     GroupName="LandingTipsTheme"
                                      AutomationProperties.Name="{CustomResource ThemeDark}"
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="1">
@@ -218,7 +216,6 @@
                         </RadioButton>
                         <RadioButton x:Name="ThemeLight"
                                      Click="ThemeLight_Click"
-                                     GroupName="LandingTipsTheme"
                                      AutomationProperties.Name="{CustomResource LandingTipsLight}"
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="2">
@@ -314,7 +311,6 @@
                         </Grid.ColumnDefinitions>
                         <RadioButton x:Name="SuggestNone"
                                      Click="SuggestNone_Click"
-                                     GroupName="LandingTipsSuggest"
                                      AutomationProperties.Name="{CustomResource SuggestStickersNone}"
                                      Style="{StaticResource LandingTipsOptionStyle}">
                             <StackPanel Orientation="Horizontal">
@@ -326,7 +322,6 @@
                         </RadioButton>
                         <RadioButton x:Name="SuggestInstalled"
                                      Click="SuggestInstalled_Click"
-                                     GroupName="LandingTipsSuggest"
                                      AutomationProperties.Name="{CustomResource SuggestStickersInstalled}"
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="1">
@@ -339,7 +334,6 @@
                         </RadioButton>
                         <RadioButton x:Name="SuggestAll"
                                      Click="SuggestAll_Click"
-                                     GroupName="LandingTipsSuggest"
                                      AutomationProperties.Name="{CustomResource SuggestStickersAll}"
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="2">
@@ -446,7 +440,6 @@
                         </Grid.ColumnDefinitions>
                         <RadioButton x:Name="ChatsPopular"
                                      Click="ChatsPopular_Click"
-                                     GroupName="LandingTipsChats"
                                      AutomationProperties.Name="{CustomResource LandingTipsPopular}"
                                      Style="{StaticResource LandingTipsOptionStyle}">
                             <StackPanel Orientation="Horizontal">
@@ -458,7 +451,6 @@
                         </RadioButton>
                         <RadioButton x:Name="ChatsSearched"
                                      Click="ChatsSearched_Click"
-                                     GroupName="LandingTipsChats"
                                      AutomationProperties.Name="{CustomResource LandingTipsSearched}"
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="1">
@@ -471,7 +463,6 @@
                         </RadioButton>
                         <RadioButton x:Name="ChatsClosed"
                                      Click="ChatsClosed_Click"
-                                     GroupName="LandingTipsChats"
                                      AutomationProperties.Name="{CustomResource LandingTipsClosed}"
                                      Style="{StaticResource LandingTipsOptionStyle}"
                                      Grid.Column="2">

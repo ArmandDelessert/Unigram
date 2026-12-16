@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Common;
 using Telegram.Controls.Cells;
@@ -55,6 +56,8 @@ namespace Telegram.Controls
 
         private static readonly TimeSpan StepDuration = TimeSpan.FromMilliseconds(300);
 
+        private static int _instances;
+
         private readonly Grid[] _cards;
         private readonly TextBlock[] _titles;
         private int _index;
@@ -76,6 +79,7 @@ namespace Telegram.Controls
         public LandingTips()
         {
             InitializeComponent();
+            InitializeGroups();
 
             _cards = new[] { AppearanceCard, StickersCard, ChatsCard };
             _titles = new[] { AppearanceTitle, StickersTitle, ChatsTitle };
@@ -88,6 +92,19 @@ namespace Telegram.Controls
                 ElementCompositionPreview.SetIsTranslationEnabled(_cards[i], true);
                 _cards[i].Visibility = i == _index ? Visibility.Visible : Visibility.Collapsed;
             }
+        }
+
+        // Group names are shared by the whole view, and checking a radio button looks up the root of
+        // every other checked one in its group. For the tips of a page that is gone that root may be
+        // collected but not released yet, and IsChecked then throws E_FAIL: no two instances can share
+        // a name, so it is not set in XAML.
+        private void InitializeGroups()
+        {
+            var instance = Interlocked.Increment(ref _instances);
+
+            ThemeSystem.GroupName = ThemeDark.GroupName = ThemeLight.GroupName = "LandingTipsTheme" + instance;
+            SuggestNone.GroupName = SuggestInstalled.GroupName = SuggestAll.GroupName = "LandingTipsSuggest" + instance;
+            ChatsPopular.GroupName = ChatsSearched.GroupName = ChatsClosed.GroupName = "LandingTipsChats" + instance;
         }
 
         public void Initialize(INavigationService navigationService)
@@ -334,9 +351,9 @@ namespace Telegram.Controls
             var system = AppSettings.Appearance.NightMode == NightMode.System;
             var dark = NightModeService.Current.IsDarkTheme();
 
-            ThemeSystem.IsChecked = system;
-            ThemeDark.IsChecked = !system && dark;
-            ThemeLight.IsChecked = !system && !dark;
+            ToggleHelper.SetIsChecked(ThemeSystem, system);
+            ToggleHelper.SetIsChecked(ThemeDark, !system && dark);
+            ToggleHelper.SetIsChecked(ThemeLight, !system && !dark);
         }
 
         private void ThemeSystem_Click(object sender, RoutedEventArgs e)
@@ -410,9 +427,9 @@ namespace Telegram.Controls
         {
             var mode = AppSettings.Stickers.SuggestionMode;
 
-            SuggestNone.IsChecked = mode == StickersSuggestionMode.None;
-            SuggestInstalled.IsChecked = mode == StickersSuggestionMode.Installed;
-            SuggestAll.IsChecked = mode == StickersSuggestionMode.All;
+            ToggleHelper.SetIsChecked(SuggestNone, mode == StickersSuggestionMode.None);
+            ToggleHelper.SetIsChecked(SuggestInstalled, mode == StickersSuggestionMode.Installed);
+            ToggleHelper.SetIsChecked(SuggestAll, mode == StickersSuggestionMode.All);
         }
 
         private void SuggestNone_Click(object sender, RoutedEventArgs e)
@@ -595,7 +612,7 @@ namespace Telegram.Controls
             Grid.SetColumn(button, column++);
 
             button.Visibility = Visibility.Visible;
-            button.IsChecked = filter == _chatsFilter;
+            ToggleHelper.SetIsChecked(button, filter == _chatsFilter);
         }
 
         private void ChatsPopular_Click(object sender, RoutedEventArgs e)
