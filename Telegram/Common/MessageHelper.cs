@@ -554,6 +554,11 @@ namespace Telegram.Common
             return IsTelegramScheme(uri);
         }
 
+        public static bool IsWebUrl(Uri uri)
+        {
+            return uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps;
+        }
+
         public static bool IsTelegramScheme(Uri uri)
         {
             return string.Equals(uri.Scheme, "tg", StringComparison.OrdinalIgnoreCase)
@@ -563,7 +568,7 @@ namespace Telegram.Common
         public static async void OpenTelegramUrl(IClientService clientService, INavigationService navigation, Uri uri, OpenUrlSource source = null)
         {
             var url = uri.ToString();
-            if (url.Contains("telegra.ph"))
+            if (IsWebUrl(uri) && (uri.Host == "telegra.ph" || uri.Host.EndsWith(".telegra.ph")))
             {
                 navigation.NavigateToInstant(url);
                 return;
@@ -2516,6 +2521,12 @@ namespace Telegram.Common
                     {
                         tl.NavigateToWeb3(magic);
                     }
+                }
+                else if (IsTelegramScheme(uri))
+                {
+                    // Windows would hand the link straight back to the app as one opened from
+                    // outside it, which is what OpenUrlSourceExternal trusts to start a login.
+                    Logger.Error("Telegram link without a session");
                 }
                 else
                 {
