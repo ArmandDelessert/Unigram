@@ -565,7 +565,7 @@ namespace Telegram.Common
                 || string.Equals(uri.Scheme, "tc", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static async void OpenTelegramUrl(IClientService clientService, INavigationService navigation, Uri uri, OpenUrlSource source = null)
+        public static async void OpenTelegramUrl(IClientService clientService, INavigationService navigation, Uri uri, OpenUrlSource source = null, bool untrust = false)
         {
             var url = uri.ToString();
             if (IsWebUrl(uri) && (uri.Host == "telegra.ph" || uri.Host.EndsWith(".telegra.ph")))
@@ -577,7 +577,7 @@ namespace Telegram.Common
             var response = await clientService.SendAsync(new GetInternalLinkType(url));
             if (response is InternalLinkType internalLink)
             {
-                OpenTelegramUrl(clientService, navigation, internalLink, source);
+                OpenTelegramUrl(clientService, navigation, internalLink, source, untrust);
             }
             else
             {
@@ -613,8 +613,10 @@ namespace Telegram.Common
             }
         }
 
-        public static void OpenTelegramUrl(IClientService clientService, INavigationService navigation, InternalLinkType internalLink, OpenUrlSource source = null)
+        public static void OpenTelegramUrl(IClientService clientService, INavigationService navigation, InternalLinkType internalLink, OpenUrlSource source = null, bool untrust = false)
         {
+            var webAppOrigin = untrust ? WebAppLaunchOrigin.HiddenLink : WebAppLaunchOrigin.Link;
+
             switch (internalLink)
             {
                 case InternalLinkTypeAuthenticationCode authenticationCode:
@@ -737,10 +739,10 @@ namespace Telegram.Common
                     NavigateToUsername(clientService, navigation, videoChat.ChatUsername, videoChat.InviteHash, null);
                     break;
                 case InternalLinkTypeWebApp webApp:
-                    NavigateToWebApp(clientService, navigation, webApp.BotUsername, webApp.StartParameter, webApp.WebAppShortName, webApp.Mode, source);
+                    NavigateToWebApp(clientService, navigation, webApp.BotUsername, webApp.StartParameter, webApp.WebAppShortName, webApp.Mode, source, webAppOrigin);
                     break;
                 case InternalLinkTypeMainWebApp mainWebApp:
-                    NavigateToMainWebApp(clientService, navigation, mainWebApp.BotUsername, mainWebApp.StartParameter, mainWebApp.Mode, source);
+                    NavigateToMainWebApp(clientService, navigation, mainWebApp.BotUsername, mainWebApp.StartParameter, mainWebApp.Mode, source, webAppOrigin);
                     break;
                 case InternalLinkTypeChatAffiliateProgram chatAffiliateProgram:
                     NavigateToUsername(clientService, navigation, chatAffiliateProgram.Username, referrer: chatAffiliateProgram.Referrer);
@@ -1574,37 +1576,12 @@ namespace Telegram.Common
         {
             if (bot.ShowDisclaimerInSideMenu || !clientService.IsBotAddedToAttachmentMenu(bot.BotUserId))
             {
-                var textBlock = new TextBlock();
-
-                var markdown = ClientEx.ParseMarkdown(Strings.BotWebAppDisclaimerCheck);
-                if (markdown != null && markdown.Entities.Count == 1)
-                {
-                    markdown.Entities[0].Type = new TextEntityTypeTextUrl(Strings.WebAppDisclaimerUrl);
-                    TextBlockHelper.SetFormattedText(textBlock, markdown);
-                }
-                else
-                {
-                    textBlock.Text = Strings.BotWebAppDisclaimerCheck;
-                }
-
-                var popup = new MessagePopup
-                {
-                    Title = Strings.TermsOfUse,
-                    Message = Strings.BotWebAppDisclaimerSubtitle,
-                    CheckBoxLabel = textBlock,
-                    PrimaryButtonText = Strings.Continue,
-                    SecondaryButtonText = Strings.Cancel,
-                    IsCheckedRequired = true
-                };
-
-                var confirm = await navigation.ShowPopupAsync(popup);
-                if (confirm != ModalPopupResult.Primary)
+                var accepted = await WebAppLaunchConfirmation.AcceptTermsAsync(clientService, navigation, bot.BotUserId);
+                if (!accepted)
                 {
                     continuation?.Invoke(false);
                     return;
                 }
-
-                await clientService.SendAsync(new ToggleBotIsAddedToAttachmentMenu(bot.BotUserId, true, true));
             }
 
             continuation?.Invoke(true);
@@ -1692,7 +1669,7 @@ namespace Telegram.Common
             }
         }
 
-        public static async void NavigateToWebApp(IClientService clientService, INavigationService navigation, string botUsername, string startParameter, string webAppShortName, WebAppOpenMode mode, OpenUrlSource source)
+        public static async void NavigateToWebApp(IClientService clientService, INavigationService navigation, string botUsername, string startParameter, string webAppShortName, WebAppOpenMode mode, OpenUrlSource source, WebAppLaunchOrigin origin = WebAppLaunchOrigin.Link)
         {
             var response = await clientService.SendAsync(new SearchPublicChat(botUsername));
             if (response is Chat chat && clientService.TryGetUser(chat, out User botUser))
@@ -1705,38 +1682,28 @@ namespace Telegram.Common
                 var responss = await clientService.SendAsync(new SearchWebApp(botUser.Id, webAppShortName));
                 if (responss is FoundWebApp foundWebApp)
                 {
-                    var popup = new MessagePopup
-                    {
-                        Title = Strings.AppName,
-                        Message = Strings.BotWebViewStartPermission,
-                        PrimaryButtonText = Strings.Start,
-                        SecondaryButtonText = Strings.Cancel,
-                    };
+                    bool allowWriteAccess;
 
-                    if (foundWebApp.RequestWriteAccess)
+                    var menuBot = await GetAttachmentMenuBotAsync(clientService, botUser);
+                    if (menuBot?.IsAdded is false)
                     {
-                        var textBlock = new TextBlock
+                        var accepted = await WebAppLaunchConfirmation.AcceptTermsAsync(clientService, navigation, botUser.Id);
+                        if (!accepted)
                         {
-                            TextWrapping = TextWrapping.Wrap
-                        };
-
-                        var markdown = ClientEx.ParseMarkdown(string.Format(Strings.OpenUrlOption2, botUser.FirstName));
-                        if (markdown != null)
-                        {
-                            TextBlockHelper.SetFormattedText(textBlock, markdown);
-                        }
-                        else
-                        {
-                            textBlock.Text = Strings.OpenUrlOption2;
+                            return;
                         }
 
-                        popup.CheckBoxLabel = textBlock;
+                        allowWriteAccess = true;
                     }
-
-                    var confirm = await navigation.ShowPopupAsync(popup);
-                    if (confirm != ModalPopupResult.Primary)
+                    else
                     {
-                        return;
+                        var consent = await WebAppLaunchConfirmation.ConfirmLinkAsync(clientService, navigation, botUser, foundWebApp, origin);
+                        if (consent == WebAppLaunchConsent.Cancelled)
+                        {
+                            return;
+                        }
+
+                        allowWriteAccess = consent == WebAppLaunchConsent.AllowedToWrite;
                     }
 
                     var chatId = source switch
@@ -1745,7 +1712,7 @@ namespace Telegram.Common
                         _ => 0
                     };
 
-                    var responsa = await clientService.SendAsync(new GetWebAppLinkUrl(chatId, botUser.Id, webAppShortName, startParameter, foundWebApp.RequestWriteAccess && popup.IsChecked is true, new WebAppOpenParameters(navigation.Window.ThemeParameters, Constants.WebAppHostName, mode)));
+                    var responsa = await clientService.SendAsync(new GetWebAppLinkUrl(chatId, botUser.Id, webAppShortName, startParameter, allowWriteAccess, new WebAppOpenParameters(navigation.Window.ThemeParameters, Constants.WebAppHostName, mode)));
                     if (responsa is WebAppUrl webAppUrl)
                     {
                         navigation.NavigateToWebApp(botUser, webAppUrl, openMode: mode, source: source, sourceLink: new InternalLinkTypeWebApp(botUsername, webAppShortName, startParameter, mode));
@@ -1762,12 +1729,12 @@ namespace Telegram.Common
             }
         }
 
-        public static async void NavigateToMainWebApp(IClientService clientService, INavigationService navigation, string botUsername, string startParameter, WebAppOpenMode mode, OpenUrlSource source = null)
+        public static async void NavigateToMainWebApp(IClientService clientService, INavigationService navigation, string botUsername, string startParameter, WebAppOpenMode mode, OpenUrlSource source = null, WebAppLaunchOrigin origin = WebAppLaunchOrigin.Link)
         {
             var response = await clientService.SendAsync(new SearchPublicChat(botUsername));
             if (response is Chat chat && clientService.TryGetUser(chat, out User botUser))
             {
-                NavigateToMainWebApp(clientService, navigation, botUser, startParameter, mode, source);
+                NavigateToMainWebApp(clientService, navigation, botUser, startParameter, mode, source, origin);
             }
             else
             {
@@ -1775,51 +1742,37 @@ namespace Telegram.Common
             }
         }
 
-        public static async void NavigateToMainWebApp(IClientService clientService, INavigationService navigation, User botUser, string startParameter, WebAppOpenMode mode, OpenUrlSource source = null)
+        public static async void NavigateToMainWebApp(IClientService clientService, INavigationService navigation, User botUser, string startParameter, WebAppOpenMode mode, OpenUrlSource source = null, WebAppLaunchOrigin origin = WebAppLaunchOrigin.Shortcut)
         {
             if (botUser.Type is not UserTypeBot { HasMainWebApp: true })
             {
                 return;
             }
 
-            AttachmentMenuBot menuBot = null;
-            if (botUser.Type is UserTypeBot { CanBeAddedToAttachmentMenu: true })
+            var menuBot = await GetAttachmentMenuBotAsync(clientService, botUser);
+
+            if (origin is WebAppLaunchOrigin.Link or WebAppLaunchOrigin.HiddenLink)
             {
-                menuBot = await clientService.SendAsync(new GetAttachmentMenuBot(botUser.Id)) as AttachmentMenuBot;
-            }
-
-            if (menuBot?.RequestWriteAccess is true)
-            {
-                var popup = new MessagePopup
+                if (menuBot?.IsAdded is false)
                 {
-                    Title = Strings.AppName,
-                    Message = Strings.BotWebViewStartPermission,
-                    PrimaryButtonText = Strings.Start,
-                    SecondaryButtonText = Strings.Cancel,
-                };
-
-                var textBlock = new TextBlock
-                {
-                    TextWrapping = TextWrapping.Wrap
-                };
-
-                var markdown = ClientEx.ParseMarkdown(string.Format(Strings.OpenUrlOption2, botUser.FirstName));
-                if (markdown != null)
-                {
-                    TextBlockHelper.SetFormattedText(textBlock, markdown);
+                    var accepted = await WebAppLaunchConfirmation.AcceptTermsAsync(clientService, navigation, botUser.Id);
+                    if (!accepted)
+                    {
+                        return;
+                    }
                 }
                 else
                 {
-                    textBlock.Text = Strings.OpenUrlOption2;
+                    var confirmed = await WebAppLaunchConfirmation.ConfirmAsync(clientService, navigation, botUser, origin == WebAppLaunchOrigin.HiddenLink);
+                    if (!confirmed)
+                    {
+                        return;
+                    }
                 }
-
-                popup.CheckBoxLabel = textBlock;
-
-                var confirm = await navigation.ShowPopupAsync(popup);
-                if (confirm != ModalPopupResult.Primary)
-                {
-                    return;
-                }
+            }
+            else if (origin == WebAppLaunchOrigin.Profile)
+            {
+                WebAppLaunchConfirmation.SetTrusted(clientService, botUser.Id);
             }
 
             var chatId = source switch
@@ -1833,6 +1786,17 @@ namespace Telegram.Common
             {
                 navigation.NavigateToWebApp(botUser, webApp.Url, menuBot: menuBot, openMode: webApp.Mode, sourceLink: new InternalLinkTypeMainWebApp(botUser.ActiveUsername(), startParameter, webApp.Mode));
             }
+        }
+
+        private static async Task<AttachmentMenuBot> GetAttachmentMenuBotAsync(IClientService clientService, User botUser)
+        {
+            if (botUser.Type is UserTypeBot { CanBeAddedToAttachmentMenu: true })
+            {
+                var response = await clientService.SendAsync(new GetAttachmentMenuBot(botUser.Id));
+                return response as AttachmentMenuBot;
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -2370,16 +2334,8 @@ namespace Telegram.Common
         {
             if (result is ChatJoinResultGuardBotApprovalRequired approvalRequired && clientService.TryGetUser(approvalRequired.BotUserId, out User botUser))
             {
-                var popup = new MessagePopup
-                {
-                    Title = Strings.AppName,
-                    Message = Strings.BotWebViewStartPermission,
-                    PrimaryButtonText = Strings.Start,
-                    SecondaryButtonText = Strings.Cancel,
-                };
-
-                var confirm = await navigation.ShowPopupAsync(popup);
-                if (confirm != ModalPopupResult.Primary)
+                var confirmed = await WebAppLaunchConfirmation.ConfirmAsync(clientService, navigation, botUser);
+                if (!confirmed)
                 {
                     return;
                 }
@@ -2513,7 +2469,7 @@ namespace Telegram.Common
                 var telegramUrl = IsTelegramUrl(uri);
                 if (telegramUrl && clientService != null && navigationService != null)
                 {
-                    OpenTelegramUrl(clientService, navigationService, uri, source);
+                    OpenTelegramUrl(clientService, navigationService, uri, source, untrust);
                 }
                 else if (clientService != null && navigationService != null && TonSite.TryCreate(clientService, uri, out string magic))
                 {

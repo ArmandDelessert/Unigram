@@ -1633,7 +1633,7 @@ namespace Telegram.ViewModels
                 return;
             }
 
-            MessageHelper.NavigateToMainWebApp(ClientService, NavigationService, user, string.Empty, new WebAppOpenModeFullSize());
+            MessageHelper.NavigateToMainWebApp(ClientService, NavigationService, user, string.Empty, new WebAppOpenModeFullSize(), origin: WebAppLaunchOrigin.Profile);
         }
 
         public async void DeleteReaction()
