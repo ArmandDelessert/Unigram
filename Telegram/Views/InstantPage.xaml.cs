@@ -58,7 +58,10 @@ namespace Telegram.Views
 
         public InstantPage()
         {
-            _renderer = new PageBlockRenderer(this);
+            _renderer = new PageBlockRenderer(this)
+            {
+                ParagraphSpacing = 8
+            };
 
             InitializeComponent();
             Transition = PageTransition.None;
@@ -180,22 +183,31 @@ namespace Telegram.Views
                 var element = _renderer.ProcessBlock(block);
                 if (element != null)
                 {
-                    var spacing = PageBlockRenderer.SpacingBetweenBlocks(previousBlock, block);
-                    var padding = PaddingForBlock(block);
+                    var margin = _renderer.MarginForBlock(previousBlock, block);
+                    var invisible = PageBlockRenderer.IsInvisible(block);
 
-                    element.Margin = new Thickness(padding, spacing, padding, 0);
+                    // Away from the header, which only a cover touches.
+                    if (previousBlock == null && !invisible)
+                    {
+                        margin.Top = block is PageBlockCover ? 0 : 12;
+                    }
+
+                    element.Margin = margin;
 
                     // How a tapped medium finds the block it came from — the delegate
                     // walks up from the tapped control until it hits a Tag like this.
                     element.Tag = block;
 
                     ScrollingHost.Items.Add(element);
+
+                    if (!invisible)
+                    {
+                        previousBlock = block;
+                    }
+
+                    firstElement ??= element;
+                    previousElement = element;
                 }
-
-                firstElement ??= element;
-
-                previousBlock = block;
-                previousElement = element;
             }
 
             if (firstElement != null)
@@ -279,18 +291,6 @@ namespace Telegram.Views
         }
 
         #endregion
-
-        private double PaddingForBlock(PageBlock block)
-        {
-            if (block is PageBlockCover or PageBlockPreformatted or
-                PageBlockPhoto or PageBlockVideo or
-                PageBlockSlideshow or PageBlockChatLink)
-            {
-                return 0.0;
-            }
-
-            return 12;
-        }
 
         private async void Hyperlink_Click(RichTextAnchorLink anchorLinkText)
         {

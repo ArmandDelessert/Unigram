@@ -80,6 +80,12 @@ namespace Telegram.Common
 
         public double HorizontalPadding { get; set; } = 12;
 
+        /// <summary>
+        /// The gap between two paragraphs. None in a message, where each typed line is one; a web
+        /// page has nothing else to tell its own apart.
+        /// </summary>
+        public double ParagraphSpacing { get; set; }
+
         public PageBlockRenderer(IPageBlockContext context)
         {
             _context = context;
@@ -280,7 +286,7 @@ namespace Telegram.Common
             var content = new LocationContent(message);
             SetMediaLayout(content, HorizontalAlignment.Center);
 
-            return WithCaption(content, map.Caption, 0);
+            return WithCaption(content, map.Caption, 12);
         }
 
         private FrameworkElement ProcessRelatedArticles(PageBlockRelatedArticles relatedArticles)
@@ -1681,12 +1687,17 @@ namespace Telegram.Common
                 var subLayout = ProcessBlock(subBlock, block);
                 if (subLayout != null)
                 {
-                    subLayout.Margin = new Thickness(HorizontalPadding, SpacingBetweenBlocks(previousBlock, subBlock), HorizontalPadding, 0);
+                    var padding = subBlock is PageBlockTable ? 0 : HorizontalPadding;
+
+                    subLayout.Margin = new Thickness(padding, SpacingAboveBlock(previousBlock, subBlock), padding, SpacingBelowBlock(subBlock));
                     subLayout.Tag = subBlock;
                     element.Children.Add(subLayout);
-                }
 
-                previousBlock = subBlock;
+                    if (!IsInvisible(subBlock))
+                    {
+                        previousBlock = subBlock;
+                    }
+                }
             }
 
             return element;
@@ -1730,18 +1741,22 @@ namespace Telegram.Common
                 }
 
                 var block = blocks[i];
-                var padding = PaddingForBlock(block);
+                var margin = MarginForBlock(previousBlock, block);
 
-                var top = i > 0
-                    ? SpacingAboveBlock(previousBlock, block)
-                    : block is PageBlockAudio ? 4 : 0;
+                if (i == 0)
+                {
+                    margin.Top = block is PageBlockAudio ? 4 : 0;
+                }
 
-                var bottom = block is PageBlockDivider ? 4 : i == count - 1 && !IsFullMedia(block) ? 6 : 0;
+                if (i == count - 1 && block is not PageBlockDivider && !IsFullMedia(block))
+                {
+                    margin.Bottom = 6;
+                }
 
-                element.Margin = new Thickness(padding, top, padding, bottom);
+                element.Margin = margin;
                 element.Tag = block;
 
-                if (block is not PageBlockAnchor)
+                if (!IsInvisible(block))
                 {
                     previousBlock = block;
                 }
@@ -1763,40 +1778,51 @@ namespace Telegram.Common
                     continue;
                 }
 
-                element.Margin = new Thickness(0, first ? 0 : SpacingAboveBlock(previousBlock, block), 0, block is PageBlockDivider ? 4 : 0);
+                element.Margin = new Thickness(0, first ? 0 : SpacingAboveBlock(previousBlock, block), 0, SpacingBelowBlock(block));
                 element.Tag = block;
 
                 panel.Children.Add(element);
                 first = false;
 
-                if (block is not PageBlockAnchor)
+                if (!IsInvisible(block))
                 {
                     previousBlock = block;
                 }
             }
         }
 
-        private static double SpacingAboveBlock(PageBlock upper, PageBlock lower)
+        /// <summary>
+        /// The margin of a host's own block below another one, the edges of the content aside.
+        /// </summary>
+        public Thickness MarginForBlock(PageBlock upper, PageBlock block)
+        {
+            var padding = PaddingForBlock(block);
+            return new Thickness(padding, SpacingAboveBlock(upper, block), padding, SpacingBelowBlock(block));
+        }
+
+        /// <summary>
+        /// Whether a block has nothing to see, so that the spacing goes by the ones around it.
+        /// </summary>
+        public static bool IsInvisible(PageBlock block)
+        {
+            return block is PageBlockAnchor or PageBlockChatLink;
+        }
+
+        private double SpacingAboveBlock(PageBlock upper, PageBlock lower)
         {
             return (upper, lower) switch
             {
-                (_, PageBlockAnchor) => 0,
-                (PageBlockParagraph, PageBlockParagraph) => 0,
+                (_, PageBlockAnchor or PageBlockChatLink) => 0,
+                (PageBlockParagraph, PageBlockParagraph) => ParagraphSpacing,
                 (PageBlockButtonRow, PageBlockButtonRow) => 4,
                 (_, PageBlockDivider) => 12,
                 _ => 8
             };
         }
 
-        /// <summary>The gap between two blocks of an instant view, which is wider than a message's.</summary>
-        public static double SpacingBetweenBlocks(PageBlock upper, PageBlock lower)
+        private static double SpacingBelowBlock(PageBlock block)
         {
-            return (upper, lower) switch
-            {
-                (_, PageBlockCover or PageBlockChatLink) => 0,
-                (PageBlockDetails, PageBlockDetails) => 0,
-                _ => 12
-            };
+            return block is PageBlockDivider ? 4 : 0;
         }
 
         private double PaddingForBlock(PageBlock block)
