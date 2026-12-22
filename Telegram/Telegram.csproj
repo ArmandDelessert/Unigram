@@ -1014,6 +1014,7 @@
     <Compile Include="Common\VisualUtilities.cs" />
     <Compile Include="Common\WatchDog.cs" />
     <Compile Include="Common\XamlResourceLoader.cs" />
+    <Compile Include="Common\PlaceholderListHandler.cs" />
     <Compile Include="Common\ZoomableListHandler.cs" />
     <Compile Include="Constants.Secret.cs" />
     <Compile Include="Controls\AnimatedIconButton.cs" />
