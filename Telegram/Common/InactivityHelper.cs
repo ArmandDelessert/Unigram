@@ -46,13 +46,20 @@ namespace Telegram.Common
         private static void OnTick(object state)
         {
             var lastInput = NativeUtils.GetLastInputTime();
-            var idleTime = Environment.TickCount - lastInput;
 
-            if (idleTime >= _timeout && _lastTime < lastInput)
+            // Zero means that the time of the last input couldn't be read.
+            if (lastInput != 0 && lastInput != _lastTime && GetIdleTime(lastInput) >= _timeout)
             {
                 _lastTime = lastInput;
                 Detected?.Invoke(null, EventArgs.Empty);
             }
+        }
+
+        // Both times are 32-bit and wrap every 49.7 days, so only their 32-bit difference is right.
+        // It's signed because injected input can be stamped ahead of the clock.
+        private static int GetIdleTime(uint lastInput)
+        {
+            return unchecked(Environment.TickCount - (int)lastInput);
         }
 
         public static event EventHandler Detected;
@@ -62,9 +69,8 @@ namespace Telegram.Common
             get
             {
                 var lastInput = NativeUtils.GetLastInputTime();
-                var idleTime = Environment.TickCount - lastInput;
 
-                if (idleTime >= 60 * 1000)
+                if (GetIdleTime(lastInput) >= 60 * 1000)
                 {
                     return false;
                 }
